@@ -34,7 +34,7 @@ export default function HomePage() {
     <HomeLayout {...baseOptions()}>
       <main className="mx-auto flex w-full max-w-5xl flex-col gap-12 px-6 py-16">
         <section className="flex flex-col gap-4">
-          <h1 className="text-4xl font-bold tracking-tight">
+          <h1 className="font-serif text-4xl tracking-tight">
             Sorcery Documentation
           </h1>
           <p className="max-w-2xl text-lg text-fd-muted-foreground">
