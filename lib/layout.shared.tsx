@@ -5,8 +5,14 @@ export function baseOptions(): BaseLayoutProps {
     nav: {
       title: (
         <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="" className="-my-2 h-8 w-auto" />
+          {/* eslint-disable @next/next/no-img-element */}
+          <img src="/logo.svg" alt="" className="-my-2 h-8 w-auto dark:hidden" />
+          <img
+            src="/logo-dark.svg"
+            alt=""
+            className="-my-2 hidden h-8 w-auto dark:block"
+          />
+          {/* eslint-enable @next/next/no-img-element */}
           <span className="font-semibold tracking-tight">Sorcery</span>
         </>
       ),

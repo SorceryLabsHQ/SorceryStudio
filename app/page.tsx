@@ -38,8 +38,14 @@ export default function HomePage() {
     <HomeLayout {...baseOptions()}>
       <main className="mx-auto flex w-full max-w-5xl flex-col gap-12 px-6 py-16">
         <section className="flex flex-col items-start gap-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="Sorcery" className="h-16 w-auto" />
+          {/* eslint-disable @next/next/no-img-element */}
+          <img src="/logo.svg" alt="Sorcery" className="h-16 w-auto dark:hidden" />
+          <img
+            src="/logo-dark.svg"
+            alt="Sorcery"
+            className="hidden h-16 w-auto dark:block"
+          />
+          {/* eslint-enable @next/next/no-img-element */}
           <h1 className="font-serif text-4xl tracking-tight">
             Sorcery Documentation
           </h1>
