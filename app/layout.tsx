@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Poppins, Young_Serif } from "next/font/google";
 import { RootProvider } from "fumadocs-ui/provider/next";
+import { TopBanner } from "@/components/top-banner";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-screen flex-col">
+        <TopBanner />
         <RootProvider>{children}</RootProvider>
       </body>
     </html>

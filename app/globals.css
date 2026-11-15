@@ -190,3 +190,31 @@
     #544d3d 12px
   );
 }
+
+/* site-wide stripe topbar — labs "launching soon" band */
+.stripe-topbar {
+  border-bottom: 1px solid #ddd5c7;
+  padding: 0.5rem 1.5rem;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 0.025em;
+  color: #4a463e;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #e9e2d5,
+    #e9e2d5 6px,
+    #e2d7c0 6px,
+    #e2d7c0 12px
+  );
+}
+.dark .stripe-topbar {
+  border-bottom-color: #544d3d;
+  color: #e8e2d5;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #4a453a,
+    #4a453a 6px,
+    #544d3d 6px,
+    #544d3d 12px
+  );
+}
