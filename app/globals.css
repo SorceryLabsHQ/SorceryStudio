@@ -237,23 +237,3 @@
     #544d3d 12px
   );
 }
-
-/* active sidebar item = labs stripe band */
-#nd-sidebar div[data-state] [data-active="true"] {
-  background-image: repeating-linear-gradient(
-    135deg,
-    #e9e2d5,
-    #e9e2d5 6px,
-    #e2d7c0 6px,
-    #e2d7c0 12px
-  );
-}
-.dark #nd-sidebar div[data-state] [data-active="true"] {
-  background-image: repeating-linear-gradient(
-    135deg,
-    #4a453a,
-    #4a453a 6px,
-    #544d3d 6px,
-    #544d3d 12px
-  );
-}
