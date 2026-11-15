@@ -168,8 +168,10 @@
 
 .prose mark {
   color: #13110e;
-  padding: 0.05em 0.3em;
-  border-radius: 0.3em;
+  padding: 0 0.25em;
+  border-radius: 0.25em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
   border-bottom: 1px solid #ddd5c7;
   background-image: repeating-linear-gradient(
     135deg,
