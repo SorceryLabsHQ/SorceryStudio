@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { baseOptions } from "@/lib/layout.shared";
+import { LABS_URL } from "@/lib/config";
 import { ArrowRight, UserPlus } from "lucide-react";
 
 export default function HomePage() {
@@ -33,7 +34,7 @@ export default function HomePage() {
               <ArrowRight className="size-4" />
             </Link>
             <a
-              href="http://localhost:5406/login"
+              href={`${LABS_URL}/login`}
               target="_blank"
               rel="noreferrer"
               className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 font-medium text-fd-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
