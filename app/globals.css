@@ -182,7 +182,7 @@
   border-radius: 0.25em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
-  animation: stripe-slide 1.2s linear infinite;
+  animation: stripe-slide 0.5s linear infinite;
   border-bottom: 1px solid #dcc98f;
   background-image: repeating-linear-gradient(
     135deg,
