@@ -237,3 +237,26 @@
     #544d3d 12px
   );
 }
+
+/* stripes on the actively-viewed sidebar entry — the page leaf inside
+ * the open folder content, plus the matching top nav link */
+#nd-sidebar div[data-state] [data-active="true"],
+#nd-sidebar a[data-active="true"]:not([data-state] *) {
+  background-image: repeating-linear-gradient(
+    135deg,
+    #e9e2d5,
+    #e9e2d5 6px,
+    #e2d7c0 6px,
+    #e2d7c0 12px
+  );
+}
+.dark #nd-sidebar div[data-state] [data-active="true"],
+.dark #nd-sidebar a[data-active="true"]:not([data-state] *) {
+  background-image: repeating-linear-gradient(
+    135deg,
+    #4a453a,
+    #4a453a 6px,
+    #544d3d 6px,
+    #544d3d 12px
+  );
+}
