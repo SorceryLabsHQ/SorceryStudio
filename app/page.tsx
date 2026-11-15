@@ -23,13 +23,21 @@ export default function HomePage() {
             Sorcery — from the Studio desktop app to the Bio Bot mobile
             client and the Extension Hub.
           </p>
-          <div>
+          <div className="flex gap-3">
             <Link
               href="/docs"
               className="mt-2 inline-flex items-center rounded-lg bg-fd-primary px-4 py-2 font-medium text-fd-primary-foreground"
             >
               Get started
             </Link>
+            <a
+              href="https://sorcery-labs.com"
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex items-center rounded-lg border border-fd-border px-4 py-2 font-medium text-fd-foreground transition-colors hover:bg-fd-accent"
+            >
+              Sorcery Labs ↗
+            </a>
           </div>
         </section>
       </main>
