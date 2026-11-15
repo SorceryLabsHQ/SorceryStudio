@@ -138,6 +138,34 @@
 }
 
 /* highlight = labs banner stripes (repeating-linear-gradient 135deg) */
+.stripe-bar {
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  border: 1px solid #ddd5c7;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  letter-spacing: 0.025em;
+  color: #4a463e;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #e9e2d5,
+    #e9e2d5 6px,
+    #e2d7c0 6px,
+    #e2d7c0 12px
+  );
+}
+.dark .stripe-bar {
+  border-color: #544d3d;
+  color: #e8e2d5;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #4a453a,
+    #4a453a 6px,
+    #544d3d 6px,
+    #544d3d 12px
+  );
+}
+
 .prose mark {
   color: #13110e;
   padding: 0.05em 0.3em;
