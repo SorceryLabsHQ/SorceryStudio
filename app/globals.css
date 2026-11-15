@@ -138,6 +138,16 @@
 }
 
 /* highlight = labs banner stripes (repeating-linear-gradient 135deg) */
+@keyframes stripe-slide {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    /* one full stripe period along x (12px / sin45deg ≈ 16.97px) */
+    background-position: 16.97px 0;
+  }
+}
+
 .stripe-bar {
   margin: 1rem 0;
   padding: 0.5rem 1rem;
@@ -172,6 +182,7 @@
   border-radius: 0.25em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
+  animation: stripe-slide 1.2s linear infinite;
   border-bottom: 1px solid #dcc98f;
   background-image: repeating-linear-gradient(
     135deg,
@@ -191,6 +202,12 @@
     #6b5a30 6px,
     #6b5a30 12px
   );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prose mark {
+    animation: none;
+  }
 }
 
 /* site-wide stripe topbar — labs "launching soon" band */
