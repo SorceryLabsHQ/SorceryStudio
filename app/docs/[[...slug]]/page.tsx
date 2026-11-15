@@ -9,12 +9,23 @@ import { notFound } from "next/navigation";
 import { getMDXComponents } from "@/components/mdx";
 import type { Metadata } from "next";
 import { createRelativeLink } from "fumadocs-ui/mdx";
+import { Suspense } from "react";
 
-export default async function Page(
-  props: PageProps<"/docs/[[...slug]]">,
-) {
-  const params = await props.params;
-  const page = source.getPage(params.slug);
+export default function Page(props: PageProps<"/docs/[[...slug]]">) {
+  return (
+    <Suspense>
+      <DocsContent params={props.params} />
+    </Suspense>
+  );
+}
+
+async function DocsContent({
+  params,
+}: {
+  params: Promise<{ slug?: string[] }>;
+}) {
+  const { slug } = await params;
+  const page = source.getPage(slug);
   if (!page) notFound();
 
   const MDX = page.data.body;
