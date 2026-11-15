@@ -33,7 +33,7 @@ export default function HomePage() {
               <ArrowRight className="size-4" />
             </Link>
             <a
-              href="https://sorcery-labs.com/signup"
+              href="http://localhost:5406/login"
               target="_blank"
               rel="noreferrer"
               className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 font-medium text-fd-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
