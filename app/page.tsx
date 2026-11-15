@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { baseOptions } from "@/lib/layout.shared";
-import { ArrowRight, ExternalLink, UserPlus } from "lucide-react";
+import { ArrowRight, UserPlus } from "lucide-react";
 
 export default function HomePage() {
   return (
@@ -40,15 +40,6 @@ export default function HomePage() {
             >
               <UserPlus className="size-4" />
               Create Sorcery account
-            </a>
-            <a
-              href="https://sorcery-labs.com"
-              target="_blank"
-              rel="noreferrer"
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-fd-border px-4 py-2 font-medium text-fd-foreground transition-colors hover:bg-fd-accent"
-            >
-              Sorcery Labs
-              <ExternalLink className="size-4" />
             </a>
           </div>
         </section>
