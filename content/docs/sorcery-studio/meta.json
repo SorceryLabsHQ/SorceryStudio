@@ -1,3 +1,12 @@
 {
-  "pages": ["index", "getting-started", "canvas", "remote-access", "extensions"]
+  "pages": [
+    "index",
+    "getting-started",
+    "canvas",
+    "runbooks",
+    "notebooks",
+    "agent",
+    "remote-access",
+    "extensions"
+  ]
 }
