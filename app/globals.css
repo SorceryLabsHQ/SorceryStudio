@@ -183,24 +183,24 @@
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   animation: stripe-slide 0.9s linear infinite;
-  border-bottom: 1px solid #dcc98f;
+  border-bottom: 1px solid #ddd5c7;
   background-image: repeating-linear-gradient(
     135deg,
-    #f3e3b0,
-    #f3e3b0 6px,
-    #ecd79a 6px,
-    #ecd79a 12px
+    #e9e2d5,
+    #e9e2d5 6px,
+    #e2d7c0 6px,
+    #e2d7c0 12px
   );
 }
 .dark .prose mark {
   color: #f5f2ea;
-  border-bottom-color: #7a6838;
+  border-bottom-color: #544d3d;
   background-image: repeating-linear-gradient(
     135deg,
-    #5d4d28,
-    #5d4d28 6px,
-    #6b5a30 6px,
-    #6b5a30 12px
+    #4a453a,
+    #4a453a 6px,
+    #544d3d 6px,
+    #544d3d 12px
   );
 }
 
