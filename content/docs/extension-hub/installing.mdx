@@ -1,0 +1,20 @@
+---
+title: Installing Packs
+description: Browse and install extensions in Studio.
+---
+
+## From Studio
+
+Open the Extensions panel and search. Each listing shows the pack's
+description, its nodes, and the version history. Installing pins a version;
+updates are explicit.
+
+## What a pack can contain
+
+- **Node packs** — new nodes that appear in your catalog, with typed ports
+  validated at install time.
+- **Dependency bundles** — Python environments the nodes need, managed per
+  pack so packs can't break each other.
+
+Every node spec is validated server-side before it reaches your canvas, so a
+malformed pack fails loudly at install — never silently at run time.

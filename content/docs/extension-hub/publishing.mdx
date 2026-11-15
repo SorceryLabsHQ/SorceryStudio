@@ -1,0 +1,25 @@
+---
+title: Publishing a Pack
+description: Share your extension with the Hub.
+---
+
+Extension packs are git repositories pushed to the Hub over HTTPS.
+
+<Steps>
+  <Step>
+    Scaffold a pack — a manifest, a `nodes/` directory, and an optional
+    environment spec.
+  </Step>
+  <Step>Validate the node specs locally.</Step>
+  <Step>
+    Push to the Hub's git endpoint under your account namespace.
+  </Step>
+  <Step>
+    The Hub indexes the pack; it becomes searchable in Studio immediately.
+  </Step>
+</Steps>
+
+## Versioning
+
+Tags are releases. Push a tag and that version becomes installable; existing
+installs stay pinned until the user upgrades.

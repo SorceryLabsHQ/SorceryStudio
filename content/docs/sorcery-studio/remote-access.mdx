@@ -1,0 +1,37 @@
+---
+title: Remote Access
+description: Reach your Studio from anywhere.
+---
+
+Studio can accept connections from Bio Bot and the hosted web client even when
+it's behind a NAT — your machine dials **out** to the Sorcery relay, and
+clients dial **in** through it.
+
+## Pairing with a QR code
+
+From Settings → Remote access, generate a pairing QR. The code is a five-minute,
+single-use credential — it contains no account secrets and can't be used to
+register a device on its own.
+
+Scan it with Bio Bot and you're connected. Redeeming the code also mints a
+30-day re-dial credential so the phone can reconnect without scanning again.
+
+## How it works
+
+<Steps>
+  <Step>Your Studio keeps an outbound WebSocket to the relay.</Step>
+  <Step>
+    Bio Bot attaches with the pairing code; the relay splices the two
+    connections together.
+  </Step>
+  <Step>
+    Traffic is forwarded as opaque frames — the relay never sees your API
+    protocol.
+  </Step>
+</Steps>
+
+## Sessions
+
+Every remote connection shows up as a session in Settings, with open/close
+times and byte counts journaled to your account. You can revoke a device at
+any time.

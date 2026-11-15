@@ -1,0 +1,33 @@
+---
+title: The Canvas
+description: Building pipelines with nodes.
+---
+
+The canvas is where pipelines live. Each node wraps a tool or a step of your
+analysis; edges carry data between them.
+
+## Nodes
+
+Nodes come from the system catalog or from Extension Hub packs. Every node
+declares typed input and output ports — connect an output to a compatible
+input and the runtime feeds results through automatically.
+
+When the agent authors a node for you, the ports are derived from the
+function signature, so a node's inputs always match what its code expects.
+
+## Loops and blueprints
+
+Loop nodes repeat a body of nodes over a list of items. The scheduler tracks
+each iteration independently — an item that fails is skipped without stalling
+the rest of the loop.
+
+## HiGlass viewer
+
+Genomic track nodes (`.mcool`, `.cool`, bigWig, and friends) render in an
+embedded HiGlass viewer. The tile server ships inside Studio, so tracks work
+fully offline.
+
+## Running a pipeline
+
+Press run on a node to execute it and everything it depends on. Results are
+cached per node — re-running only recomputes what changed.

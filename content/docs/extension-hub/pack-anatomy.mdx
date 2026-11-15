@@ -1,0 +1,27 @@
+---
+title: Pack Anatomy
+description: What goes inside an extension pack.
+---
+
+A pack is a small git repo:
+
+```text
+my-pack/
+  pack.json        # manifest: name, version, description
+  nodes/
+    fetch_pdb.py   # a node: a typed function + spec metadata
+    align.py
+  environment.yml  # optional conda environment for the nodes
+```
+
+## Node specs
+
+Each node is validated against the nodepack spec — its input/output ports are
+derived from the function signature, and its parameters are declared
+explicitly. A node whose signature doesn't match its spec is rejected.
+
+## Environments
+
+Packs that need third-party libraries declare them in `environment.yml`.
+Studio resolves each pack's environment independently — two packs can pin
+conflicting versions of the same library.
