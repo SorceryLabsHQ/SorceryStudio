@@ -239,7 +239,7 @@
 }
 
 /* active sidebar item = labs stripe band */
-#nd-sidebar [data-active] {
+#nd-sidebar [data-state] [data-active] {
   background-image: repeating-linear-gradient(
     135deg,
     #e9e2d5,
@@ -248,7 +248,7 @@
     #e2d7c0 12px
   );
 }
-.dark #nd-sidebar [data-active] {
+.dark #nd-sidebar [data-state] [data-active] {
   background-image: repeating-linear-gradient(
     135deg,
     #4a453a,
