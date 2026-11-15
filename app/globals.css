@@ -136,3 +136,29 @@
 #nd-page > h1 {
   font-family: var(--font-young-serif);
 }
+
+/* highlight = labs banner stripes (repeating-linear-gradient 135deg) */
+.prose mark {
+  color: #13110e;
+  padding: 0.05em 0.3em;
+  border-radius: 0.3em;
+  border-bottom: 1px solid #ddd5c7;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #e9e2d5,
+    #e9e2d5 6px,
+    #e2d7c0 6px,
+    #e2d7c0 12px
+  );
+}
+.dark .prose mark {
+  color: #f5f2ea;
+  border-bottom-color: #544d3d;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #4a453a,
+    #4a453a 6px,
+    #544d3d 6px,
+    #544d3d 12px
+  );
+}
