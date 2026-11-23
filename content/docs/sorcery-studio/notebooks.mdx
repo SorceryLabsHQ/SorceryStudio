@@ -1,13 +1,60 @@
 ---
 title: Notebooks
-description: Exploratory analysis next to your pipelines.
+description: A digital lab notebook beside your pipelines — for you and the agent.
 ---
 
-A notebook gives you a scratch space beside the canvas — notes, queries, and
-quick plots that don't belong in a committed pipeline yet.
+A <mark>`.nbook`</mark> (or `.nbk`) is Studio's digital lab notebook — a
+rich document that lives in your workspace next to your runbooks and
+data. Write notes, drop in structured blocks, link files — and let
+pipelines and the agent write into it too.
 
 ## Create one
 
-From the workspace, choose **New → Notebook**. Write markdown, run ad-hoc
-cells against your workspace files, and promote anything that works into a
-real node when it's ready.
+Choose **New → Notebook** in the workspace. Type `/` anywhere for the
+block menu:
+
+<Bleed>
+
+![The notebook block menu — type / for blocks, @ to link a workspace file](/assets/notebook-blocks.png)
+
+</Bleed>
+
+Blocks cover what a lab notebook actually needs — plain tables and
+tables rendered from a file, images, **structures** (PDB/mmCIF), **SQL
+queries** over your workspace files, datasheets, checklists, buffer
+recipes, timers, and a **sequence viewer** for FASTA. Type `@` to link
+any workspace file inline.
+
+## Pipelines and the agent write into it
+
+A notebook isn't just for typing — it's a place results can *land*:
+
+- **Pipeline nodes** can record a run straight into a notebook — the
+  docking demo ends with a `Notebook: Docking Lab Record` step that
+  appends the run summary, SMILES, descriptor tables, and
+  drug-likeness results.
+- **The agent** edits notebooks directly with `notebook_op` — create,
+  append, replace, or ingest a file's contents as blocks. Embedded
+  viewers (structures, HiGlass, datasheets, node outputs) are never
+  rewritten — edits flow around them.
+
+<Bleed>
+
+![A notebook written by a pipeline — docking run summary, ligand descriptors, and drug-likeness tables](/assets/notebook-results.png)
+
+</Bleed>
+
+*This page was written by a pipeline, not a person — the run record
+appended itself at the end of a docking campaign.*
+
+## It's a file, like everything else
+
+A notebook is one `.nbook` file in the workspace tree — rename it,
+duplicate it, download it, or **share it as a spell** through Sorcery
+Hub from the same context menu as any other file.
+
+![The file-explorer menu on a notebook — Share notebook…](/assets/notebook-share.png)
+
+Inside, it's JSON around a TipTap document — markdown in, structured
+blocks out — so the file stays diffable and the agent never has to
+screenshot it to understand it.

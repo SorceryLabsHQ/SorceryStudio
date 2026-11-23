@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@fontsource-variable/geist";
 @import "fumadocs-ui/css/shadcn.css";
 @import "fumadocs-ui/css/preset.css";
 
@@ -37,9 +38,12 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --font-sans: var(--font-poppins);
-  --font-serif: var(--font-young-serif);
+  /* display face: font-serif/font-heading are the site's heading
+   * utilities — Studio's Geist Variable (fontsource, same package the
+   * app bundles), with Archivo as the fallback cut */
+  --font-serif: "Geist Variable", var(--font-archivo), sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-young-serif);
+  --font-heading: "Geist Variable", var(--font-archivo), sans-serif;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -50,12 +54,12 @@
 }
 
 :root {
-  /* labs landing warm-cream surface (#f7f5f2), not pure white */
-  --background: #f7f5f2;
+  /* labs landing surface — neutral-50 monochrome */
+  --background: #fafafa;
   --foreground: oklch(0.145 0 0);
-  --card: #fdfcfa;
+  --card: #ffffff;
   --card-foreground: oklch(0.145 0 0);
-  --popover: #fdfcfa;
+  --popover: #ffffff;
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
@@ -66,23 +70,30 @@
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #ddd5c7;
-  --input: #ddd5c7;
-  --ring: #b3a88f;
+  --border: #e4e4e7;
+  --input: #e4e4e7;
+  --ring: #a1a1aa;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: #f1ede6;
+  --radius: 0px;
+  --sidebar: #fafafa;
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: #e8e2d5;
+  --sidebar-accent: #f4f4f5;
   --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: #ddd5c7;
-  --sidebar-ring: #b3a88f;
+  --sidebar-border: #e4e4e7;
+  --sidebar-ring: #a1a1aa;
+
+  /* hatch motif — the canvas node-header crosshatch (dtypes.ts
+   * crossPattern: 45°+135° 2px lines on a 12px tile), tinted python
+   * blue like the studio's script-node stripe; stripes stay on mark */
+  --hatch: rgb(37 99 235 / 0.14);
+  --stripe-a: #fbcfe8;
+  --stripe-b: #f9a8d4;
 }
 
 .dark {
@@ -117,6 +128,10 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  --hatch: rgb(96 165 250 / 0.22);
+  --stripe-a: #701a45;
+  --stripe-b: #9d174d;
 }
 
 @layer base {
@@ -131,10 +146,11 @@
   }
 }
 
-/* Labs heading voice — Young Serif on prose + page titles */
+/* Labs heading voice — Archivo grotesque on prose + page titles */
 .prose :is(h1, h2, h3, h4),
 #nd-page > h1 {
-  font-family: var(--font-young-serif);
+  font-family: var(--font-archivo);
+  letter-spacing: -0.02em;
 }
 
 /* highlight = labs banner stripes (repeating-linear-gradient 135deg) */
@@ -150,58 +166,89 @@
 
 .stripe-bar {
   margin: 1rem 0;
-  padding: 0.5rem 1rem;
-  border: 1px solid #ddd5c7;
-  border-radius: 0.5rem;
+  border: 1px solid #e4e4e7;
+  overflow: hidden;
   font-size: 0.8125rem;
   letter-spacing: 0.025em;
-  color: #4a463e;
-  background-image: repeating-linear-gradient(
-    135deg,
-    #e9e2d5,
-    #e9e2d5 6px,
-    #e2d7c0 6px,
-    #e2d7c0 12px
-  );
+  color: #52525b;
 }
 .dark .stripe-bar {
-  border-color: #544d3d;
-  color: #e8e2d5;
-  background-image: repeating-linear-gradient(
-    135deg,
-    #4a453a,
-    #4a453a 6px,
-    #544d3d 6px,
-    #544d3d 12px
-  );
+  border-color: #3f3f46;
+  color: #d4d4d8;
 }
 
+/* stripe head — the title band carries the diagonal stripes;
+ * the body below stays plain */
+.stripe-bar-title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 1rem;
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  border-bottom: 1px solid #e4e4e7;
+  background-image: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 10px,
+      var(--hatch) 10px,
+      var(--hatch) 12px
+    ),
+    repeating-linear-gradient(
+      135deg,
+      transparent,
+      transparent 10px,
+      var(--hatch) 10px,
+      var(--hatch) 12px
+    );
+}
+.dark .stripe-bar-title {
+  border-bottom-color: #3f3f46;
+}
+
+.stripe-bar:has(> .stripe-bar-title) > :not(.stripe-bar-title) {
+  padding: 0.5rem 1rem;
+}
+
+/* bare StripeBar (no title) — all-over crosshatch */
+.stripe-bar:not(:has(> .stripe-bar-title)) {
+  padding: 0.5rem 1rem;
+  background-image: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 10px,
+      var(--hatch) 10px,
+      var(--hatch) 12px
+    ),
+    repeating-linear-gradient(
+      135deg,
+      transparent,
+      transparent 10px,
+      var(--hatch) 10px,
+      var(--hatch) 12px
+    );
+}
+
+/* mark keeps the stripe motif — recolored to the zinc pair */
 .prose mark {
-  color: #13110e;
+  color: #09090b;
   padding: 0 0.25em;
-  border-radius: 0.25em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
   animation: stripe-slide 0.9s linear infinite;
-  border-bottom: 1px solid #ddd5c7;
+  border-bottom: 1px solid #e4e4e7;
   background-image: repeating-linear-gradient(
     135deg,
-    #e9e2d5,
-    #e9e2d5 6px,
-    #e2d7c0 6px,
-    #e2d7c0 12px
+    var(--stripe-a),
+    var(--stripe-a) 6px,
+    var(--stripe-b) 6px,
+    var(--stripe-b) 12px
   );
 }
 .dark .prose mark {
-  color: #f5f2ea;
-  border-bottom-color: #544d3d;
-  background-image: repeating-linear-gradient(
-    135deg,
-    #4a453a,
-    #4a453a 6px,
-    #544d3d 6px,
-    #544d3d 12px
-  );
+  color: #fafafa;
+  border-bottom-color: #3f3f46;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -210,53 +257,50 @@
   }
 }
 
-/* site-wide stripe topbar — labs "launching soon" band */
-.stripe-topbar {
-  border-bottom: 1px solid #ddd5c7;
-  padding: 0.5rem 1.5rem;
-  text-align: center;
-  font-size: 12px;
-  letter-spacing: 0.025em;
-  color: #4a463e;
+/* crosshatch on the actively-viewed sidebar entry — page leaves inside
+ * folders, top-level links, and open folder triggers; covers the
+ * desktop sidebar and the mobile drawer */
+:is(#nd-sidebar, #nd-sidebar-mobile) [data-active="true"] {
+  background-color: transparent;
   background-image: repeating-linear-gradient(
-    135deg,
-    #e9e2d5,
-    #e9e2d5 6px,
-    #e2d7c0 6px,
-    #e2d7c0 12px
-  );
-}
-.dark .stripe-topbar {
-  border-bottom-color: #544d3d;
-  color: #e8e2d5;
-  background-image: repeating-linear-gradient(
-    135deg,
-    #4a453a,
-    #4a453a 6px,
-    #544d3d 6px,
-    #544d3d 12px
-  );
+      45deg,
+      transparent,
+      transparent 10px,
+      var(--hatch) 10px,
+      var(--hatch) 12px
+    ),
+    repeating-linear-gradient(
+      135deg,
+      transparent,
+      transparent 10px,
+      var(--hatch) 10px,
+      var(--hatch) 12px
+    );
 }
 
-/* stripes on the actively-viewed sidebar entry — the page leaf inside
- * the open folder content, plus the matching top nav link */
-#nd-sidebar div[data-state] [data-active="true"],
-#nd-sidebar a[data-active="true"]:not([data-state] *) {
-  background-image: repeating-linear-gradient(
-    135deg,
-    #e9e2d5,
-    #e9e2d5 6px,
-    #e2d7c0 6px,
-    #e2d7c0 12px
-  );
+/* fumadocs.dev chrome, scoped to docs pages — soft corners (their
+ * default radius) and the spacious layout's 760px content column
+ * (+ the 64px px-8 padding = 824 on the box). The landing keeps its
+ * own sharp, wide style. */
+body:has(#nd-docs-layout) {
+  --radius: 0.5rem;
 }
-.dark #nd-sidebar div[data-state] [data-active="true"],
-.dark #nd-sidebar a[data-active="true"]:not([data-state] *) {
-  background-image: repeating-linear-gradient(
-    135deg,
-    #4a453a,
-    #4a453a 6px,
-    #544d3d 6px,
-    #544d3d 12px
-  );
+
+#nd-page {
+  max-width: 824px;
+}
+
+/* fumadocs.dev's text density — both sites spec 16px body, but Poppins
+ * reads ~6% larger than their Geist; --tw-prose-size is the typography
+ * plugin's own scale knob, so body text, code, and prose spacing all
+ * scale together */
+#nd-page .prose {
+  --tw-prose-size: 0.9375;
+}
+
+/* fumadocs.dev's layout is full-bleed — the sidebar hugs the left edge
+ * and the toc the right, with the content column centered between them
+ * (the stock layout caps the whole grid at 97rem) */
+#nd-docs-layout {
+  --fd-layout-width: 100%;
 }

@@ -1,0 +1,93 @@
+---
+title: Tracebook & Minitrace
+description: The journal a Blueprint campaign writes — every candidate, constraint, and verdict.
+---
+
+Turn a Blueprint node's loop on and it becomes a <mark>campaign</mark> —
+a constraint-based search: candidates are proposed inside the domains
+you declared, rules and validation reject the illegal ones *before* the
+expensive pipeline runs, and each survivor is bound, evaluated, and
+scored. Two files record all of it:
+
+- **`.tracebook`** — the campaign journal. One record per iteration:
+  the bindings tried, who proposed them, scores, energy, outcome.
+- **`.minitrace`** — the node-level detail for a single iteration,
+  written next to the tracebook (`it0000.minitrace`, `it0001`, …).
+
+![The Blueprint node's campaign config — trace name, optimizer, bind, budget](/assets/blueprint-node.png)
+
+*The node's config IS the constraint spec: `bind` names the tunable
+sockets and their domains, `optimizer` picks how candidates are
+proposed, `stop when`/`budget` bound the search, and `trace` names the
+journal.*
+
+<Callout>
+  The full campaign config is an [experimental
+  surface](./runbooks#experimental-features) — the runbook needs
+  `schema_hints.experimental` on for the loop/optimizer/`bind` fields to
+  appear.
+</Callout>
+
+## Summary — every candidate at a glance
+
+<Bleed>
+
+![The tracebook Summary tab — one row per iteration with bindings, proposer, outcome, energy, and scores](/assets/tracebook-summary.png)
+
+</Bleed>
+
+One row per iteration: the candidate `VALUE`, `PROPOSED BY` (`scout`
+for the built-in agent, `grid`/`random`/seed for deterministic
+sources), `OUTCOME` (`accepted` or `failed` — plus `REJECTED_BY` when a
+rule or domain check killed it cheap), the `ENERGY` the campaign
+minimizes, per-score columns like `AFFINITY`, status, and duration.
+The `best` marker lands on the current optimum.
+
+## Trace — the full audit trail
+
+<Bleed>
+
+![The Trace tab — the iteration tree, an AI proposal's prompt and reply, every node call, and the span's bindings and scores](/assets/tracebook-trace.png)
+
+</Bleed>
+
+The left rail is the span tree — `run` → `# iter N` with timings. Open
+an iteration and you see everything it did, in order:
+
+- **The proposal** — what was bound (`ligand_smiles.value = …`), and if
+  an agent proposed it, *the exact prompt it saw and the reply it
+  gave* — the audit trail keeps the whole exchange, not just the
+  bindings that survived validation.
+- **Every node call** — each step of the body run, with status,
+  timestamp, and duration.
+- **The verdict** — `PARAMETERS` (the bindings), `energy`, `scores`,
+  `outcome`, `rejected_by`, `proposed_by`.
+
+## Log and Graph
+
+<Bleed>
+
+![The Log tab — structured span lines: scores, items, proposals, node calls](/assets/tracebook-log.png)
+
+</Bleed>
+
+<Bleed>
+
+![The Graph tab — score-per-iteration chart, latency, distribution, and the body graph](/assets/tracebook-graph.png)
+
+</Bleed>
+
+The **Log** tab is the same spans as a filterable stream — `score`,
+`item`, `proposal`, `iteration`, `node_call` lines you can grep. The
+**Graph** tab turns scores into charts: affinity per iteration,
+latency, the score distribution, a node × iteration heatmap, and the
+body graph itself.
+
+## Why it matters
+
+The journal is what makes a campaign **auditable and resumable** —
+constraint-based search only works if you can see *why* each candidate
+ran or didn't. An interrupted campaign reads its own tracebook and
+picks up where it left off, and the agent reads these files
+structurally — ask it to summarize a campaign or find the failing
+iteration and it queries the records, not a paste of the file.

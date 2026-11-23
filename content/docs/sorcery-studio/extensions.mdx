@@ -1,19 +1,32 @@
 ---
-title: Extensions
-description: Install node packs from the Extension Hub.
+title: Sorcery Hub
+description: The package manager — install node packs into the nodes panel.
 ---
 
-Extension packs add new nodes to Studio — fetchers for public databases,
-wrappers for external tools, visualization nodes, and more.
+<mark>Sorcery Hub</mark> is Studio's package manager — packs of nodes
+built by the community or your own team. Install one and its nodes land
+in the **Custom Nodes** tab of the nodes panel, tagged with their pack
+name and runtime (`rdkit`, `peptides`, `bio_databases` — `PYTHON`,
+`BASH`), searchable and draggable onto the canvas like system nodes.
+
+![The Custom Nodes tab — pack nodes with their tags, runtimes, and pack names](/assets/custom-nodes.png)
 
 ## Installing a pack
 
-Open the Extensions panel, search the Hub, and install. Packs are versioned
-git repositories; Studio validates every node spec on install — ports,
-parameters, and signatures are checked before the node appears in your
-catalog.
+Open the Extensions panel, search the Hub, and install. Packs are
+versioned git repositories; Studio validates every node spec on
+install — ports, parameters, and signatures are checked before the
+node appears in your catalog.
+
+## What packs look like
+
+Each node in the tab shows what it is at a glance — a description, its
+tags, the pack it came from (top-right), and the language it runs in.
+Group-by-pack keeps a pack's nodes together, so an `rdkit` install
+reads as one tidy section.
 
 ## Building your own
 
-See [Publishing a pack](../extension-hub/publishing) for the authoring and
+Your own pipelines can become packs too — see
+[Publishing a pack](/docs/sorcery-hub/publishing) for the authoring and
 release flow.

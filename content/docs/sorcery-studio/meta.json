@@ -1,13 +1,19 @@
 {
+  "title": "Sorcery Studio",
+  "description": "The desktop workbench",
+  "root": true,
   "pages": [
     "index",
     "getting-started",
-    "canvas",
     "runbooks",
     "notebooks",
     "agent",
-    "drug-discovery",
+    "tracebook",
+    "knowledge-graph",
+    "extensions",
+    "custom-nodes",
+    "examples",
     "remote-access",
-    "extensions"
+    "help"
   ]
 }

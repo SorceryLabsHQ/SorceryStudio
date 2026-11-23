@@ -1,0 +1,89 @@
+---
+title: Custom nodes
+description: Write a node in Python, R, or Bash — the entry function is the contract.
+---
+
+A node is <mark>one self-contained function plus an entry point</mark>.
+You declare which function is the entry — `function_name` — and Studio
+derives the ports from its signature: parameters become inputs, what it
+returns becomes outputs. Three languages are supported: **Python**,
+**R**, and **Bash**.
+
+## Python
+
+Write one function and name it via `function_name`. Its parameters
+become input sockets; the dict it returns becomes the output sockets.
+
+```python
+def shout(value: str) -> dict:
+    return {"shouted": value.upper()}
+```
+
+Set `function_name: "shout"` — `value` → an input port, `shouted` → an
+output port. When the code has exactly one public `def`, the name is
+inferred for you; with several, declare it explicitly (prefix helpers
+with `_` to keep them out of the running). Type hints shape each
+socket's `dtype`.
+
+<Note>
+No call at module level — not even under `if __name__ == "__main__":`.
+The runtime calls the entry function for you with whatever is wired in.
+Imports go inside the body, and `print()` what the node produced before
+returning so it shows in the console.
+</Note>
+
+## R
+
+R has no decorators — mark the entry function with a `# @node` comment
+(or wrap it as `node(function(...))`), and declare `function_name`
+alongside it. Params become inputs; `return()` becomes outputs.
+
+```r
+# @node
+shout <- function(value) {
+  shouted <- toupper(value)
+  return(list(shouted = shouted))
+}
+```
+
+## Bash
+
+Bash has no function signature to read — it uses a header convention
+instead:
+
+- `VAR=value` assignments in the **initial block** (before the first
+  control structure) become input sockets — UPPERCASE names only. A
+  wired edge overrides the script's own default.
+- `echo "__BASH_OUTPUT__ name=$VAR"` anywhere declares an output socket
+  named `name`.
+
+```bash
+SAMPLE=""
+THRESHOLD=10
+
+set -e
+count=$(grep -c "^>" "$SAMPLE" || true)
+echo "__BASH_OUTPUT__ count=$count"
+echo "__BASH_OUTPUT__ done=true"
+```
+
+`SAMPLE` and `THRESHOLD` are inputs; `count` and `done` are outputs.
+
+## What gets validated
+
+Every node — authored on the canvas, installed from the Hub, or written
+by the agent — passes the same gate before it exists:
+
+- `function_name` resolves to a real entry point in the source
+- Declared `inputs`/`outputs` match real parameters and produced values
+- `dtype`s on declared ports don't contradict the derived ones
+- `tunables` name real input ports (a typo fails at publish, not mid-campaign)
+
+## Where they live
+
+- **Canvas** — a `Script` node keeps code + `function_name` in its
+  params; the signature drives the sockets.
+- **Agent** — `add_node` validates your spec the same way a Hub pack
+  does, so ask the agent to draft the node and iterate.
+- **Packs** — bundle nodes and ship them through
+  [Sorcery Hub](./extensions) for everyone else.

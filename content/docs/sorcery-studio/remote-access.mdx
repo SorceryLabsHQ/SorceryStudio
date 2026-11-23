@@ -3,9 +3,28 @@ title: Remote Access
 description: Reach your Studio from anywhere.
 ---
 
-Studio can accept connections from Bio Bot and the hosted web client even when
+Studio can accept connections from Sorcery Bot and the hosted web client even when
 it's behind a NAT — your machine dials **out** to the Sorcery relay, and
 clients dial **in** through it.
+
+![Settings → Remote access — device name, relay, status, and the pairing QR](/assets/remote-access.png)
+
+## The relay server
+
+The tunnel runs through a WebSocket <mark>relay</mark> — a dumb pipe
+that splices your machine's outbound connection to a client's inbound
+one. Two things to know:
+
+- **The relay address is configurable.** It defaults to the hosted
+  Sorcery relay, but the field takes any `ws://`/`wss://` URL — point
+  it at your own relay deployment and the whole path stays on your
+  infrastructure.
+- **It never sees your data.** Sessions are forwarded as opaque frames;
+  the relay can't read the app protocol inside them.
+
+Enabling remote access gives you a `/tun/…` URL clients attach to —
+they sign in with your Sorcery account. The status line shows `Online`
+with your device id, and **Disable** drops the tunnel entirely.
 
 ## Pairing with a QR code
 
@@ -13,7 +32,7 @@ From Settings → Remote access, generate a pairing QR. The code is a five-minut
 single-use credential — it contains no account secrets and can't be used to
 register a device on its own.
 
-Scan it with Bio Bot and you're connected. Redeeming the code also mints a
+Scan it with Sorcery Bot and you're connected. Redeeming the code also mints a
 30-day re-dial credential so the phone can reconnect without scanning again.
 
 ## How it works
@@ -21,7 +40,7 @@ Scan it with Bio Bot and you're connected. Redeeming the code also mints a
 <Steps>
   <Step>Your Studio keeps an outbound WebSocket to the relay.</Step>
   <Step>
-    Bio Bot attaches with the pairing code; the relay splices the two
+    Sorcery Bot attaches with the pairing code; the relay splices the two
     connections together.
   </Step>
   <Step>

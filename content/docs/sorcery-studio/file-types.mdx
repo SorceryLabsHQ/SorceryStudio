@@ -1,0 +1,40 @@
+---
+title: File Types
+description: The files Sorcery Studio makes.
+---
+
+Studio keeps everything a workspace needs in a handful of file types.
+Here is what each one holds and when it appears.
+
+## [`.runbook`](./runbooks)
+
+<mark>The pipeline file.</mark> A runbook stores your canvas — nodes, edges,
+and node settings. Double-click one to open the pipeline and run it.
+
+## `.blueprint`
+
+<mark>A reusable body.</mark> A blueprint is a runbook meant to be called by
+another pipeline: a Blueprint node runs it as a single step, once per
+candidate in a campaign.
+
+## [`.nbk` / `.nbook`](./notebooks)
+
+<mark>The notebook.</mark> Notes, queries, and captured outputs kept beside
+the canvas — the file a Notebook node writes results into.
+
+## [`.tracebook`](./tracebook)
+
+<mark>The campaign journal.</mark> A full record of a campaign run — every
+iteration's candidate, bindings, scores, and errors — so a run is auditable
+and resumable.
+
+## [`.minitrace`](./tracebook)
+
+<mark>One iteration's detail.</mark> A compact trace written next to a
+`.tracebook` for each campaign iteration — the fine-grained view the journal
+summarizes.
+
+<Note>
+A hidden `.sorcery/` folder inside a workspace is Studio's own — it keeps
+per-workspace skills and settings. Leave it alone.
+</Note>

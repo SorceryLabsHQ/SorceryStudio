@@ -13,22 +13,14 @@ export function baseOptions(): BaseLayoutProps {
             className="-my-2 hidden h-8 w-auto dark:block"
           />
           {/* eslint-enable @next/next/no-img-element */}
-          <span className="font-semibold tracking-tight">Sorcery</span>
+          <span className="font-serif font-semibold tracking-tight">Sorcery Docs</span>
         </>
       ),
     },
     links: [
       {
-        text: "Studio",
-        url: "/docs/sorcery-studio",
-      },
-      {
-        text: "Bio Bot",
-        url: "/docs/bio-bot",
-      },
-      {
-        text: "Extension Hub",
-        url: "/docs/extension-hub",
+        text: "Changelog",
+        url: "/changelog",
       },
     ],
   };

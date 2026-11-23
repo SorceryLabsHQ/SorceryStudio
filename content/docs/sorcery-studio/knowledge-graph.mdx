@@ -1,0 +1,66 @@
+---
+title: Knowledge Graph
+description: The agent's growing map of the biology in your runs.
+---
+
+As the agent works — fetching records, screening compounds, reading
+results — it builds a <mark>knowledge graph</mark>: a map of the
+biological entities it has seen and how they relate. Genes, proteins,
+pathways, compounds, diseases, variants, structures, papers — each
+becomes a node; the relationships between them become edges.
+
+<Bleed>
+
+![The knowledge-graph tab — a pancreatic cancer graph with 304 entities, colored by type](/assets/knowledge-graph.png)
+
+</Bleed>
+
+## Explore it
+
+Graphs open in the **Experiments** panel — one tab per graph. Pan,
+zoom, and drag the canvas; nodes are colored by entity type and sized
+by how connected they are, with a legend counting each type. Filter by
+confidence with the **Extracted / Inferred / Ambiguous** chips, or
+search for an entity by name. Click a node for its detail card and
+relations.
+
+## What it holds
+
+Every node has a type (`gene`, `compound`, `pathway`, `paper`, ...) and
+every edge a relation — `is_a`, `part_of`, `interacts_with`, and so on.
+Edges also carry two tags:
+
+- **Confidence** — where the claim came from: `extracted` (seen in a
+  record), `inferred` (deduced by the agent), or `ambiguous` (worth a
+  second look).
+- **Source** — which provider or dataset the fact came from.
+
+So the graph never blurs the line between what was *measured* and what
+was *guessed* — you can always ask why an edge exists.
+
+## What the agent does with it
+
+The graph is the agent's long-term memory for a project. It can answer
+questions a file listing can't:
+
+- **Neighbours** — everything directly tied to a gene or compound.
+- **Paths** — how two entities connect, hop by hop.
+- **Neighbourhoods** — the cluster around a target, N hops out.
+- **Communities** — groups of densely linked entities (pathways,
+  complexes).
+- **Diffs** — what changed between two points in a project.
+
+## Graph ingest
+
+Records flow in automatically — the agent parses every fetched record
+into entities and merges them. **Agent settings → Graph ingest**
+controls this per chat: `auto` saves fetched records to that chat's
+graph as they arrive; switch it off and the graph only grows when you
+ingest explicitly.
+
+![Agent settings — the Graph ingest control, set to auto](/assets/kg-ingest.png)
+
+## Where it lives
+
+The graph persists per user — it survives restarts, and every run adds
+to the same map rather than starting over.

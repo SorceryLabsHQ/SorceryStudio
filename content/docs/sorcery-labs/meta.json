@@ -1,3 +1,7 @@
 {
+  "title": "Sorcery Labs",
+  "description": "The cloud platform",
+  "icon": "Cloud",
+  "root": true,
   "pages": ["index"]
 }

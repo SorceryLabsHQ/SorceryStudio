@@ -1,19 +1,129 @@
 ---
 title: Runbooks
-description: Repeatable, step-by-step protocols bound to real nodes.
+description: Protocols that read like documents and run like pipelines.
 ---
 
-A runbook is a checklist your pipeline can actually execute — prose steps
-paired with nodes on the canvas, so a protocol reads like a document and runs
-like a pipeline.
+A <mark>`.runbook`</mark> is a saved pipeline — the canvas, as a file.
+Every node, edge, and parameter lives inside it, so the pipeline you
+built is the artifact you keep, share, and rerun.
 
-## Create one
+<Bleed>
 
-From the workspace, choose **New → Runbook**. Write your protocol as numbered
-steps; attach a node to any step that should execute.
+![A runbook open in Studio — the node palette on the left, the campaign canvas on the right](/assets/runbook-studio.png)
 
-## Running
+</Bleed>
 
-Steps with attached nodes run in order; manual steps pause for you to check
-them off. Every run is recorded, so you can see exactly which steps executed
-and what they produced.
+*A runbook in Studio — the node palette on the left, a docking
+campaign on the canvas: a Blueprint node fed by a string and a list,
+fanning its outputs out to downstream steps.*
+
+## What's inside
+
+A runbook is plain JSON — readable, diffable, safe in git:
+
+- **Nodes** — each step, with its kind, catalog ref, and parameters
+- **Edges** — the wires carrying data between ports
+- **Ports** — the file's own inputs and outputs, when you expose them
+- **Meta** — name, author, tags, timestamps
+
+Because it's just data, the agent can read and write runbooks too —
+`canvas_apply` edits the graph directly, never screenshots.
+
+## Create and run
+
+Choose **New → Runbook** in the workspace, or ask the agent to draft
+one. Build on the canvas — add nodes, wire outputs to inputs — then
+press run. See [The Canvas](./canvas) for nodes, edges, and caching.
+
+## Reuse and share
+
+Two ways a runbook earns its keep twice:
+
+- **Blueprint** — a Blueprint node runs another runbook as a single
+  step. The inner file's ports become the node's sockets, so any
+  protocol becomes a building block — or, with its loop on, a campaign
+  that sweeps parameters and journals to a `.tracebook`.
+- **Share** — publish a runbook as a spell through Sorcery Hub so a
+  teammate (or Sorcery Bot) can pull the same protocol into their
+  workspace.
+
+## Experimental features
+
+Some surfaces are still works in progress — a runbook opts into them
+individually. Open the runbook's **settings** and flip **Show
+experimental features**:
+
+![Runbook settings — the Experimental section with the show-experimental toggle](/assets/experimental-features.png)
+
+The flag lives in the file at `schema_hints.experimental`, so it
+travels with the runbook — and it's per file, not global. Turning it on
+surfaces work-in-progress nodes and options for that runbook; the
+Blueprint node's full campaign config (loop, optimizer, `bind`, `stop
+when`) is the flagship example — without the flag you get the plain
+sub-runbook node. The agent can set it too, via `set_hints`.
+
+## The `.runbook` file
+
+A `.runbook` is plain JSON — the whole canvas serialized. Open one in
+any text editor and you'll see the same graph the canvas draws.
+
+### Top level
+
+| Field | What it holds |
+| --- | --- |
+| `format` | Always `"sorcery-runbook"`. |
+| `format_version` | Schema version — `2` today. |
+| `id`, `name` | The pipeline's identity and display name. |
+| `meta` | `created`, `modified`, `author`, `tags`. |
+| `ports` | Declares the file's interface mode — `"typed"`. |
+| `nodes` | Every node on the canvas (below). |
+| `edges` | The wires between nodes (below). |
+| `view` | Saved camera — `pan` and `zoom`. |
+| `schema_hints` | Runtime hints — `"execution_mode": "dag"`, `"experimental": true`. |
+
+### Nodes
+
+Each node is a small record:
+
+```json
+{
+  "id": "n_shout",
+  "kind": "script",
+  "ref": "sys:script:python",
+  "params": { "code": "…" },
+  "in":  [{ "id": "value",   "dtype": "string" }],
+  "out": [{ "id": "shouted", "dtype": "string" }],
+  "ui":  { "x": 240, "y": 0 }
+}
+```
+
+- `ref` — the catalog definition the node instantiates
+  (`sys:script:python`, `sys:data:string`, …)
+- `params` — its configured values; for script nodes the `@node`
+  function itself lives here
+- `in` / `out` — typed ports; `dtype` decides what can wire to what
+- `ui` — canvas position
+
+<Bleed>
+
+![Node records on the canvas — each card on screen is a `nodes` entry in the file](/assets/runbook-canvas.png)
+
+</Bleed>
+
+*Every card on the canvas is one `nodes` entry — its title bar is the
+`ref`, its fields are `params`, its sockets are `in`/`out`.*
+
+### Edges
+
+```json
+{ "id": "e_src_shout", "from": "n_src.value", "to": "n_shout.value" }
+```
+
+`from` and `to` are `node.port` — an output socket to an input socket.
+
+### Why it's JSON
+
+Because the file *is* the pipeline, everything can work on it directly:
+git diffs a parameter change like any other edit, and the agent reads
+and writes runbooks through `canvas_apply` — no screenshots, no
+clicking.

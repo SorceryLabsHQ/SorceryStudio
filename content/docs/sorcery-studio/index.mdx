@@ -3,21 +3,79 @@ title: Sorcery Studio
 description: The desktop workbench for bioinformatics pipelines.
 ---
 
-Sorcery Studio is a desktop application that combines a visual node-canvas
-pipeline builder with an embedded AI agent. It runs as a local server
-on your machine — <mark>your data and compute stay on your hardware.</mark>
+Sorcery Studio is a desktop app for building bioinformatics pipelines on a
+visual canvas, with a built-in AI agent. It runs entirely on your machine —
+<mark>your data and your compute stay with you.</mark>
 
-<Cards>
-  <Card title="Create a runbook" href="./runbooks" />
-  <Card title="Create a notebook" href="./notebooks" />
-  <Card title="The AI agent" href="./agent" />
-  <Card
+<Cards className="sm:grid-cols-3">
+  <ImageCard
+    title="Create a runbook"
+    href="/docs/sorcery-studio/runbooks"
+    sketch="canvas"
+  >
+    Protocols that read like documents and run like pipelines.
+  </ImageCard>
+  <ImageCard
+    title="Create a notebook"
+    href="/docs/sorcery-studio/notebooks"
+    sketch="doc"
+  >
+    A scratch space next to the canvas — notes, queries, quick plots.
+  </ImageCard>
+  <ImageCard
+    title="File types"
+    href="/docs/sorcery-studio/file-types"
+    sketch="files"
+  >
+    Every file Studio makes and understands — pipelines to data formats.
+  </ImageCard>
+  <ImageCard
+    title="System nodes"
+    href="/docs/sorcery-studio/system-nodes"
+    sketch="grid"
+  >
+    The built-in catalog — data, scripts, blueprints, viewers, I/O.
+  </ImageCard>
+  <ImageCard
+    title="The AI agent"
+    href="/docs/sorcery-studio/agent"
+    sketch="chat"
+  >
+    Describe the analysis; the agent builds and runs the pipeline.
+  </ImageCard>
+  <ImageCard
+    title="Agents — routines on a trigger"
+    href="/docs/sorcery-studio/agent#routines"
+    sketch="routine"
+  >
+    Scheduled and event-driven jobs that run the agent for you.
+  </ImageCard>
+  <ImageCard
+    title="Knowledge graph"
+    href="/docs/sorcery-studio/knowledge-graph"
+    sketch="graph"
+  >
+    The agent's map of your project's biology — entities and edges.
+  </ImageCard>
+  <ImageCard
     title="Automate drug discovery workflows"
-    href="./drug-discovery"
-  />
-  <Card title="Remote access" href="./remote-access" />
-  <Card
-    title="Bio Bot — your research from anywhere"
-    href="../bio-bot"
-  />
+    href="/docs/sorcery-studio/examples/drug-discovery"
+    sketch="pipeline"
+  >
+    Screening, docking, and analysis as one repeatable pipeline.
+  </ImageCard>
+  <ImageCard
+    title="Remote access"
+    href="/docs/sorcery-studio/remote-access"
+    sketch="link"
+  >
+    Reach your Studio from anywhere.
+  </ImageCard>
+  <ImageCard
+    title="Sorcery Bot — your research from anywhere"
+    href="/docs/sorcery-bot"
+    sketch="phone"
+  >
+    Your research, from your phone.
+  </ImageCard>
 </Cards>

@@ -1,0 +1,35 @@
+---
+title: System Nodes
+description: The built-in node catalog.
+---
+
+System nodes ship with Studio — no install needed. They live in the Nodes
+panel grouped by category, next to whatever extension packs you've added.
+
+Every node declares <mark>typed input and output ports</mark> — the canvas
+only lets you wire compatible types, and the runtime feeds results through
+the edge automatically.
+
+## Categories
+
+- **Data** — sources and fetchers that pull files and records onto the
+  canvas.
+- **Scripts** — Python, R, and custom code nodes. Ports derive from the
+  function signature, so a node's inputs always match what its code expects.
+- **Blueprints** — the reusable-flow family: **Blueprint** runs another
+  `.runbook` as a step (a campaign when its loop is on), **Gate** pauses a
+  run for human approval, **Notebook** journals tagged outputs into a
+  `.nbook` record.
+- **AI Agent** — the Router node, which steers a run through an agent
+  routine.
+- **Chemistry, Proteins, Spatial, Genomics** — domain nodes like the
+  Ketcher structure editor, the NGL structure viewer, and the embedded
+  HiGlass track viewer.
+- **I/O** — write results back to the workspace.
+
+## Custom and authored nodes
+
+Two more node sources behave exactly like system ones once they're on the
+canvas: nodes **authored for you by the agent** (the spec comes from your
+function's signature and docstring) and nodes from **Sorcery Hub packs**,
+which are validated on install.

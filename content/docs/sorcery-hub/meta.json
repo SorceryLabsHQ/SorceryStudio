@@ -1,0 +1,6 @@
+{
+  "title": "Sorcery Hub",
+  "description": "Node packs and spells",
+  "root": true,
+  "pages": ["index", "installing", "publishing", "pack-anatomy", "spells"]
+}

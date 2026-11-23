@@ -2,46 +2,140 @@ import Link from "next/link";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { baseOptions } from "@/lib/layout.shared";
 import { LABS_URL } from "@/lib/config";
-import { ArrowRight, UserPlus } from "lucide-react";
+
+const PRODUCTS = [
+  {
+    index: "01",
+    name: "Sorcery Studio",
+    description:
+      "The desktop IDE — pipelines, notebooks, and visualization on one canvas, running entirely on your machine.",
+    href: "/docs/sorcery-studio",
+    icon: "cards/icon-09",
+  },
+  {
+    index: "02",
+    name: "Sorcery Bot",
+    description:
+      "The mobile client — monitor and steer long-running analyses from your phone over the relay.",
+    href: "/docs/sorcery-bot",
+    icon: "cards/icon-15",
+  },
+  {
+    index: "03",
+    name: "Sorcery Hub",
+    description:
+      "The package registry — community node packs, tools, and published runbooks that extend the studio.",
+    href: "/docs/sorcery-hub",
+    icon: "cards/icon-20",
+  },
+];
 
 export default function HomePage() {
   return (
     <HomeLayout {...baseOptions()}>
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-12 px-6 py-16">
-        <section className="flex flex-col items-start gap-4">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 sm:px-8">
+        <section className="relative overflow-hidden border-x border-b border-fd-border">
           {/* eslint-disable @next/next/no-img-element */}
-          <img src="/logo.svg" alt="Sorcery" className="h-16 w-auto dark:hidden" />
           <img
-            src="/logo-dark.svg"
-            alt="Sorcery"
-            className="hidden h-16 w-auto dark:block"
+            src="/assets/notebook-share.png"
+            alt=""
+            className="absolute inset-0 h-full w-full translate-x-[5%] object-cover object-bottom"
           />
           {/* eslint-enable @next/next/no-img-element */}
-          <h1 className="font-serif text-4xl tracking-tight">
-            Sorcery Documentation
-          </h1>
-          <p className="max-w-2xl text-lg text-fd-muted-foreground">
-            Everything you need to run bioinformatics workflows with
-            Sorcery — from the Studio desktop app to the Bio Bot mobile
-            client and the Extension Hub.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
+          {/* theme-aware veil — lets the screenshot show through */}
+          <div className="absolute inset-0 bg-fd-background/30" />
+          {/* grain texture — inline SVG turbulence noise */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-15 mix-blend-soft-light"
+            style={{
+              backgroundImage:
+                "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E\")",
+            }}
+          />
+          {/* legibility scrim — near-solid on the left, fades to nothing
+           * toward the right */}
+          <div className="absolute inset-0 bg-gradient-to-r from-fd-background from-25% via-fd-background/70 via-55% to-transparent" />
+          <div className="relative px-6 pb-16 pt-14 sm:px-10 sm:pt-20">
+            <div className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.22em] text-fd-muted-foreground">
+              <span>Sorcery Labs</span>
+              <span className="hidden sm:inline">Documentation</span>
+            </div>
+            <h1 className="mt-10 max-w-4xl font-serif text-[clamp(2.4rem,6vw,5rem)] font-semibold leading-[0.98] tracking-[-0.03em]">
+              Every analysis,
+              <br />
+              documented.
+            </h1>
+            <p className="mt-6 max-w-xl text-[15px] leading-7 text-fd-muted-foreground">
+              Everything you need to run bioinformatics workflows with
+              Sorcery — from the Studio desktop app to the Sorcery Bot mobile
+              client and the Sorcery Hub.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
             <Link
               href="/docs"
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-fd-primary px-4 py-2 font-medium text-fd-primary-foreground"
+              className="bg-fd-primary px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-fd-primary-foreground transition-colors hover:bg-fd-primary/80"
             >
               Get started
-              <ArrowRight className="size-4" />
             </Link>
             <a
               href={`${LABS_URL}/login`}
               target="_blank"
               rel="noreferrer"
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 font-medium text-fd-foreground transition-colors hover:bg-fd-accent hover:text-fd-accent-foreground"
+              className="border border-fd-border bg-fd-background/50 px-5 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] backdrop-blur-sm transition-colors hover:bg-fd-accent"
             >
-              <UserPlus className="size-4" />
               Create Sorcery account
             </a>
+          </div>
+          </div>
+        </section>
+
+        <section className="border-x border-b border-fd-border">
+          <header className="flex items-baseline justify-between border-b border-fd-border px-6 py-5 sm:px-10">
+            <div className="flex items-baseline gap-4">
+              <span className="font-mono text-[12px] text-fd-muted-foreground">
+                01
+              </span>
+              <h2 className="font-serif text-[clamp(1.6rem,3.4vw,2.6rem)] font-semibold tracking-tight">
+                The products
+              </h2>
+            </div>
+            <span className="hidden font-mono text-[10.5px] uppercase tracking-[0.2em] text-fd-muted-foreground sm:inline">
+              Pick a product to explore
+            </span>
+          </header>
+          <div className="grid divide-y divide-fd-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {PRODUCTS.map((p) => (
+              <Link
+                key={p.name}
+                href={p.href}
+                className="group flex flex-col px-6 py-8 transition-colors hover:bg-fd-accent/50 sm:px-10 sm:py-10"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[11px] text-fd-muted-foreground">
+                    {p.index}
+                  </span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/${p.icon}-light.svg`}
+                    alt=""
+                    className="h-9 w-9 object-contain opacity-80 dark:hidden"
+                  />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`/${p.icon}-dark.svg`}
+                    alt=""
+                    className="hidden h-9 w-9 object-contain opacity-80 dark:block"
+                  />
+                </div>
+                <span className="mt-4 font-serif text-[22px] font-semibold tracking-tight group-hover:underline group-hover:underline-offset-4">
+                  {p.name}
+                </span>
+                <span className="mt-2 text-[13.5px] leading-6 text-fd-muted-foreground">
+                  {p.description}
+                </span>
+              </Link>
+            ))}
           </div>
         </section>
       </main>

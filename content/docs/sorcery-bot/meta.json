@@ -1,0 +1,6 @@
+{
+  "title": "Sorcery Bot",
+  "description": "Your research, anywhere",
+  "root": true,
+  "pages": ["index", "pairing", "using-the-app"]
+}

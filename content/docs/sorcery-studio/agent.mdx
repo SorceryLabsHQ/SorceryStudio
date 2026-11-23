@@ -1,19 +1,163 @@
 ---
-title: The AI Agent
-description: Describe the analysis; the agent builds the pipeline.
+title: AI Agents
+description: A chat agent that builds pipelines — and standing routines that run it for you.
 ---
 
 The chat surface in Studio is a full agent — it can read your workspace,
-author nodes, wire them into a pipeline, and run them.
+author nodes, wire them into a pipeline, and run them. On top of that,
+you can stand up <mark>agents</mark>: named routines that fire on a
+schedule or an event and use the same agent to do the work.
 
-## What it can do
+## The chat
+
+![The chat pane — ask about your pipeline, files, or data](/assets/agent-chat.png)
+
+Ask in plain language — about the open file, the pipeline, or your
+data. Suggestion chips cover the common asks, attachments add files,
+and the mode + model pickers sit at the bottom of the input.
+
+What it can do:
 
 - **Plan an analysis** from a plain-language prompt.
-- **Author nodes** — the ports are derived from the function signature, so
-  agent-written nodes behave like catalog ones.
+- **Author nodes** — the ports are derived from the function signature,
+  so agent-written nodes behave like catalog ones.
 - **Run and iterate** — it watches node results and fixes what breaks.
+- **Read run traces** — it understands `.tracebook` and `.minitrace`
+  structurally, so ask it to summarize a campaign, find the failing
+  iteration, or compare scores across runs and it reads the records
+  directly instead of pasting the file into context.
 
-## Pick a model
+## The tool belt
 
-The model picker in chat lists your configured providers. Hosted models are
-available on paid [Sorcery Labs](../sorcery-labs) plans.
+Fifteen tools, each a small dispatcher — the agent calls them by name
+and they map onto Studio itself:
+
+| Tool | What it reaches |
+|---|---|
+| `file_op` | Read/write/move workspace files |
+| `terminal_op` | Shell commands and terminal sessions |
+| `runbook_op` | Run, inspect, and manage `.runbook` pipelines |
+| `canvas_apply` | Mutate the canvas — add, wire, and edit nodes |
+| `canvas_read` | Inspect the canvas — nodes, edges, errors |
+| `notebook_op` | Structured edits to `.nbk`/`.nbook` documents |
+| `trace_op` | Read `.tracebook` + `.minitrace` journals as structure |
+| `db_query` | Structured queries into Studio's local stores (below) |
+| `bio_fetch` | External biological databases (below) |
+| `web_op` | Web search and page fetch |
+| `studio_control` | The Studio app itself — panels, runs, settings |
+| `agent_op` | The agent's own utilities |
+| `task_op` | Background tasks and sub-agent sessions |
+| `review_op` | The file-review queue — every write is snapshotted for audit |
+| `ask_user` | Structured questions rendered as a questionnaire |
+
+Modes and feature flags gate these — a read-only Apprentice never gets
+`canvas_apply`, and `web_op`/`bio_fetch`/`db_query` can each be switched
+off in settings.
+
+## What it can query
+
+`db_query` never sends SQL — each store exposes <mark>named
+operations</mark> with bound parameters, which is what keeps it fast and
+injection-proof:
+
+| Store | Holds | Example ops |
+|---|---|---|
+| `nodes` | The node catalog — system + installed | `search`, `get`, `by_pack` |
+| `runs` | Pipeline runs and their events | `status`, `artifacts`, `events_after` |
+| `campaigns` | Blueprint campaign records | `list`, `tree`, `history` |
+| `graph` | The knowledge graph | `neighbors`, `path`, `communities`, `ingest` |
+| `memory` | Things the agent remembered across chats | `recall`, `remember`, `forget` |
+| `profile` | Learned rules about how you work | `observe`, `add_rule`, `promote` |
+| `knowledge` | Saved references and instructions | `search`, `add`, `instructions` |
+| `skills` | Skills — yours and the Hub's | `search`, `invoke`, `hub_search` |
+| `tasks` | Background task records | `list`, `get`, `cancel` |
+| `state` | Studio state — workspaces, sessions, envs | `workspaces`, `recents`, `envs` |
+| `bio` | The provider catalog itself | `endpoints`, `search`, `get` |
+| `hub` | Sorcery Hub packs | `search`, `install`, `installed`, `nodes` |
+
+`bio_fetch` reaches external biology databases through a self-describing
+catalog — the agent calls `operations(provider)` to learn the endpoint
+templates, then `call(provider, endpoint, params)`:
+
+<mark>UniProt</mark>, <mark>PubChem</mark>, <mark>PubMed</mark>,
+<mark>PDB</mark>/<mark>RCSB</mark>/<mark>PDBe</mark>/<mark>EMDB</mark>,
+<mark>AlphaFold</mark>, <mark>Ensembl</mark>, <mark>dbSNP</mark>,
+<mark>ClinVar</mark>, <mark>gnomAD</mark>, <mark>GEO</mark>,
+<mark>ENCODE</mark>, <mark>UCSC</mark>, <mark>KEGG</mark>,
+<mark>Reactome</mark>, <mark>STRING</mark>, <mark>ChEMBL</mark>,
+<mark>UniChem</mark>, <mark>Open Targets</mark>, <mark>GWAS
+Catalog</mark>, <mark>cBioPortal</mark>, <mark>ClinicalTrials</mark>,
+<mark>openFDA</mark>, <mark>DailyMed</mark>, <mark>Guide to
+Pharmacology</mark>, <mark>InterPro</mark>, <mark>QuickGO</mark>,
+<mark>JASPAR</mark>, <mark>REMAP</mark>, <mark>Monarch</mark>,
+<mark>PRIDE</mark>, <mark>MPD</mark>, <mark>Paleobiology DB</mark>,
+<mark>WoRMS</mark>, <mark>IUCN</mark>
+
+Replies are digested to keep context small, cached to stay under
+provider rate limits, and — when graph ingest is on — folded into the
+chat's knowledge graph automatically.
+
+## Autonomy modes
+
+How much the agent may do without asking is a per-chat setting:
+
+![The mode picker — Apprentice, Adept, Scribe, Archmage](/assets/agent-modes.png)
+
+- **Apprentice** — read-only; suggests, never acts.
+- **Adept** — asks before acting.
+- **Scribe** — acts inside the canvas.
+- **Archmage** — full autonomy.
+
+The model picker next to it lists your configured providers — hosted
+models come with paid [Sorcery Labs](../sorcery-labs) plans.
+
+<a id="routines" />
+
+## Agents — routines on a trigger
+
+An **agent** is a standing routine — describe the job once and Studio
+runs it on a trigger: on a schedule, when files change, when it's
+mentioned, or on demand. Each agent has its own persistent chat, so
+refinements and run history live in one thread. Two built-ins ship with
+Studio — **Quill** (notebook analyst for Notebook nodes) and **Scout**
+(candidate proposer for Blueprint campaigns).
+
+<Bleed>
+
+![The Agents dialog — creating a new agent from a plain-language job description](/assets/agents-dialog.png)
+
+</Bleed>
+
+<Steps>
+  <Step>
+    Name it and describe the job in plain language — presets cover
+    common shapes like folder watches and scheduled cross-checks. The
+    dice button on the avatar re-rolls its icon.
+  </Step>
+  <Step>
+    **Compile settings** — Studio compiles your description into a spec
+    (trigger, watch path, hooks, model) and shows exactly what will be
+    saved before anything exists.
+  </Step>
+  <Step>
+    Approve. The agent's chat becomes its home — refinements continue
+    the same thread and run results land there too.
+  </Step>
+</Steps>
+
+Triggers:
+
+- **Manual** — runs only when you fire it.
+- **Schedule** — a recurring cadence, in plain language ("every 2 h",
+  "Mon/Wed 09:00").
+- **Watch** — a workspace path; new or changed files start a run.
+- **Mention** — fires when you @-mention it in chat.
+
+A **personality** line shapes how the agent writes — tone, style, role —
+without changing the job itself. Each run can share the agent's
+persistent chat or open a fresh one, and a cooldown keeps watch agents
+from refiring in a tight loop.
+
+Blueprint campaigns can delegate a step to an agent (`params.ai` on the
+Blueprint node) — proposing the next candidate or deciding when to
+stop — with every prompt and reply journaled on the campaign's trace.

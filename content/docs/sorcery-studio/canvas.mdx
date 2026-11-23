@@ -8,18 +8,33 @@ analysis; edges carry data between them.
 
 ## Nodes
 
-Nodes come from the system catalog or from Extension Hub packs. Every node
+Nodes come from the system catalog or from Sorcery Hub packs. Every node
 declares <mark>typed input and output ports</mark> — connect an output to
 a compatible input and the runtime feeds results through automatically.
 
 When the agent authors a node for you, the ports are derived from the
 function signature, so a node's inputs always match what its code expects.
 
-## Loops and blueprints
+## Blueprints and campaigns
 
-Loop nodes repeat a body of nodes over a list of items. The scheduler tracks
-each iteration independently — an item that fails is skipped without stalling
-the rest of the loop.
+A **Blueprint** node runs another `.runbook` as a step — the inner file's
+interface becomes this node's sockets, so any pipeline is reusable as a
+building block.
+
+Enable its **loop** and the same node becomes a campaign: propose → bind →
+run → score → select, once per iteration. Candidates come from a wired list
+(several lists zip in lockstep), a `count`/`range`/`plan`/`step` source, or
+the seeded **optimizer** — grid, random, evolutionary, or MCMC search over
+declared tunable domains, scoring each iteration toward a target.
+
+Iteration can stay purely deterministic, or an **agent routine**
+(`params.ai`) can propose bindings or decide when to stop — rules and domain
+validation always run first, so model calls only see legal candidates.
+
+<mark>Every campaign journals to a `.tracebook`</mark> — one record per
+iteration with its bindings, scores, and errors — plus a `.minitrace` per
+iteration for node-level detail. You can inspect the whole run after the
+fact, and an interrupted campaign resumes where it left off.
 
 ## HiGlass viewer
 

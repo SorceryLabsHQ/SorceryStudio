@@ -10,6 +10,8 @@ import { getMDXComponents } from "@/components/mdx";
 import type { Metadata } from "next";
 import { createRelativeLink } from "fumadocs-ui/mdx";
 import { Suspense } from "react";
+import { MarkdownCopyButton } from "fumadocs-ui/layouts/docs/page";
+import { OpenInStudio } from "@/components/open-in-studio";
 
 export default function Page(props: PageProps<"/docs/[[...slug]]">) {
   return (
@@ -29,11 +31,16 @@ async function DocsContent({
   if (!page) notFound();
 
   const MDX = page.data.body;
+  const mdPath = `${page.url}.md`;
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
+      <div className="flex flex-row flex-wrap items-center gap-2 border-b pb-6 mb-4">
+        <MarkdownCopyButton markdownUrl={`/llms.mdx${mdPath}`} />
+        <OpenInStudio />
+      </div>
       <DocsBody>
         <MDX
           components={getMDXComponents({
