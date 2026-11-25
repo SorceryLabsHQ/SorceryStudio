@@ -1,3 +1,7 @@
+/* Copyright (c) 2026 Sorcery Labs, Inc. All rights reserved.
+ * Proprietary and confidential — unauthorized copying, distribution,
+ * or use of this file, via any medium, is strictly prohibited. */
+
 /* server module — only imported by server components
 
 Published Studio releases — read through the listPublicReleases

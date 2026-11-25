@@ -1,6 +1,11 @@
+/* Copyright (c) 2026 Sorcery Labs, Inc. All rights reserved.
+ * Proprietary and confidential — unauthorized copying, distribution,
+ * or use of this file, via any medium, is strictly prohibited. */
+
 import type { Metadata } from "next";
 import { Archivo, Geist_Mono, Poppins } from "next/font/google";
 import { RootProvider } from "fumadocs-ui/provider/next";
+import { Telemetry } from "@/components/telemetry";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -39,6 +44,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-screen flex-col">
         <RootProvider>{children}</RootProvider>
+        <Telemetry />
       </body>
     </html>
   );

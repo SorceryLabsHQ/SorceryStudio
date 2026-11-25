@@ -1,3 +1,7 @@
+/* Copyright (c) 2026 Sorcery Labs, Inc. All rights reserved.
+ * Proprietary and confidential — unauthorized copying, distribution,
+ * or use of this file, via any medium, is strictly prohibited. */
+
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import { ImageZoom } from "fumadocs-ui/components/image-zoom";
 import { Step, Steps } from "fumadocs-ui/components/steps";
