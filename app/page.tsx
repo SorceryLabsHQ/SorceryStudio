@@ -143,6 +143,27 @@ export default function HomePage() {
           </div>
         </section>
       </main>
+
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-x border-b border-fd-border px-6 py-5 sm:px-10">
+        <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-fd-muted-foreground">
+          © {new Date().getFullYear()} Sorcery Labs, Inc.
+        </span>
+        <nav className="flex flex-wrap gap-x-6 gap-y-2">
+          {[
+            { label: "Terms", href: `${LABS_URL}/terms` },
+            { label: "Privacy", href: `${LABS_URL}/privacy` },
+            { label: "Contact", href: "mailto:hello@sorcery-labs.com" },
+          ].map((l) => (
+            <a
+              key={l.label}
+              href={l.href}
+              className="font-mono text-[11px] uppercase tracking-[0.16em] text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+            >
+              {l.label}
+            </a>
+          ))}
+        </nav>
+      </footer>
     </HomeLayout>
   );
 }

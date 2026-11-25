@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import { Archivo, Geist_Mono, Poppins } from "next/font/google";
 import { RootProvider } from "fumadocs-ui/provider/next";
+import { ConsentBanner } from "@/components/consent-banner";
 import { Telemetry } from "@/components/telemetry";
 import "./globals.css";
 
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-screen flex-col">
         <RootProvider>{children}</RootProvider>
         <Telemetry />
+        <ConsentBanner />
       </body>
     </html>
   );
