@@ -9,11 +9,13 @@ import { usePathname } from "next/navigation";
 
 import { initPostHog, track } from "@/lib/posthog";
 
-// Pageview on every client navigation (query string included — utm
-// params and in-page search state ride along), time-on-page on
-// hide/unload, outbound-link clicks. Autocapture, rage/dead clicks and
-// masked session recording come from posthog-js config in
-// lib/posthog.ts.
+// Pageview on every client navigation, time-on-page on hide/unload,
+// outbound-link clicks. Autocapture, rage/dead clicks and masked
+// session recording come from posthog-js config in lib/posthog.ts.
+// URLs are stripped to origin+path plus utm_* params ONLY — a bare
+// query string can carry tokens (reset/share links), search terms and
+// in-page state that nobody means to ship to a third-party analytics
+// project.
 export function Telemetry() {
   const pathname = usePathname();
   const enteredAt = React.useRef(0);
@@ -24,8 +26,12 @@ export function Telemetry() {
 
   React.useEffect(() => {
     enteredAt.current = Date.now();
+    const params = new URLSearchParams(window.location.search);
+    const safe = new URLSearchParams();
+    for (const [k, v] of params) if (k.startsWith("utm_")) safe.set(k, v);
+    const qs = safe.toString();
     track("$pageview", {
-      $current_url: window.location.origin + pathname + window.location.search,
+      $current_url: window.location.origin + pathname + (qs ? `?${qs}` : ""),
     });
   }, [pathname]);
 
