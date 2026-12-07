@@ -1,3 +1,12 @@
+## Branch policy — read first
+
+- **`main` is the production branch.** Never commit dev-only artifacts,
+  local config, test/demo data, or unreviewed WIP to it.
+- **`dev` is the working branch.** All in-progress changes, local-dev
+  wiring, and CI experiments land here first and merge to `main` at release.
+- Before editing anything, run `git branch --show-current` — if you're on
+  `main` and this isn't a reviewed production fix, switch to `dev` first.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
