@@ -32,7 +32,7 @@ function functionsUrl(name: string): string {
       /^(https?:\/\/)?(localhost|127\.0\.0\.1|\[::1\]|firebase)/.test(origin));
   if (local) {
     const host =
-      origin ?? `http://${process.env.FIREBASE_FUNCTIONS_EMULATOR_HOST || "127.0.0.1:5001"}`;
+      origin ?? `http://${process.env.FIREBASE_FUNCTIONS_EMULATOR_HOST || "127.0.0.1:5101"}`;
     return `${host}/${project}/us-central1/${name}`;
   }
   return `${origin ?? `https://us-central1-${project}.cloudfunctions.net`}/${name}`;
