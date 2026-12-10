@@ -21,8 +21,9 @@
 - **Docs site** — the Next.js app in this repo powers the documentation
   site.
 
-<details>
-<summary><b>Runbook domains</b> — 468 runbooks across 59 domains</summary>
+## Runbook domains
+
+**468 runbooks across 59 domains.**
 
 | Domain | Runbooks | Avg nodes | Example workflows |
 |---|---|---|---|
@@ -86,7 +87,6 @@
 | `synthesis` | 4 | 6 | `intermediate-route-avoid-pd`, `kinase-inhibitor-retrosynthesis` +2 more |
 | `wgs` | 15 | 15 | `trim-align-qc`, `wg-l01-annotate-variants` +13 more |
 
-</details>
 
 ## Run a runbook
 
