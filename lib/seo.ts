@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 
 export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://docs.sorcery-studio.com"
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://docs.sorcery-labs.com"
 ).replace(/\/+$/, "");
 export const SITE_NAME = "Sorcery Docs";
 export const OG_IMAGE = {

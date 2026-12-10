@@ -3,7 +3,8 @@
 # or use of this file, via any medium, is strictly prohibited.
 
 # Docs site CI: lint + production build on PRs and pushes to main.
-# Deployment to Vercel is manual — this only gates merge health.
+# Deployment to ECS Fargate is handled by deploy-prod.yml — this only
+# gates merge health.
 name: ci
 
 on:

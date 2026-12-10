@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.github
+.source
+*.tsbuildinfo
+Dockerfile
+.dockerignore
+
+# runbook corpus is repo content, not app runtime — keep it out of the image
+**/*.runbook

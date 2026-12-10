@@ -1,0 +1,83 @@
+# Copyright (c) 2026 Sorcery Labs, Inc. All rights reserved.
+# Proprietary and confidential — unauthorized copying, distribution,
+# or use of this file, via any medium, is strictly prohibited.
+
+# Prod deploy: build -> ECR -> restart the prod ECS service on every push
+# to main (or manually). Keyless: GitHub OIDC -> IAM deploy role.
+name: deploy-prod
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  SERVICE_NAME: sorcery-studio
+  ENV: prod
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04-arm
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: build / tag / push
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          ECR_REPO: sorcery/${{ env.SERVICE_NAME }}
+          IMAGE_TAG: ${{ env.ENV }}
+        run: |
+          docker build --platform linux/arm64 \
+            -t $REGISTRY/$ECR_REPO:${{ github.sha }} \
+            -t $REGISTRY/$ECR_REPO:$IMAGE_TAG .
+          docker push $REGISTRY/$ECR_REPO:${{ github.sha }}
+          docker push $REGISTRY/$ECR_REPO:$IMAGE_TAG
+      - name: restart prod service + verify rollout
+        env:
+          ECS_CLUSTER: sorcery-${{ env.ENV }}
+          ECS_SERVICE: prod-sorcery-studio
+          HEALTH_HOST: docs.sorcery-labs.com
+          IMAGE_TO_DEPLOY: ${{ steps.ecr.outputs.registry }}/sorcery/sorcery-studio:${{ github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          def aws(*args):
+              return subprocess.check_output(['aws', *args], text=True)
+          service = json.loads(aws('ecs', 'describe-services', '--cluster', os.environ['ECS_CLUSTER'], '--services', os.environ['ECS_SERVICE']))['services'][0]
+          current = json.loads(aws('ecs', 'describe-task-definition', '--task-definition', service['taskDefinition']))['taskDefinition']
+          fields = ['family', 'taskRoleArn', 'executionRoleArn', 'networkMode', 'containerDefinitions', 'volumes', 'placementConstraints', 'requiresCompatibilities', 'cpu', 'memory', 'pidMode', 'ipcMode', 'proxyConfiguration', 'inferenceAccelerators', 'ephemeralStorage', 'runtimePlatform', 'enableFaultInjection']
+          definition = {k: current[k] for k in fields if k in current}
+          container = next(c for c in definition['containerDefinitions'] if c['name'] == os.environ['SERVICE_NAME'])
+          container['image'] = os.environ['IMAGE_TO_DEPLOY']
+          revision = aws('ecs', 'register-task-definition', '--cli-input-json', json.dumps(definition), '--query', 'taskDefinition.taskDefinitionArn', '--output', 'text').strip()
+          subprocess.run(['aws', 'ecs', 'update-service', '--cluster', os.environ['ECS_CLUSTER'], '--service', os.environ['ECS_SERVICE'], '--task-definition', revision], check=True, stdout=subprocess.DEVNULL)
+          PY
+          echo "waiting for rollout..."
+          aws ecs wait services-stable --cluster $ECS_CLUSTER --services $ECS_SERVICE
+          running=$(aws ecs describe-services --cluster $ECS_CLUSTER --services $ECS_SERVICE \
+            --query 'services[0].runningCount' --output text)
+          [ "$running" -ge 1 ] || { echo "no running tasks after rollout"; exit 1; }
+          # probe through the alb with a host header — tests what actually
+          # matters (service health) without depending on dns propagation
+          # or cert attachment timing, both of which lag the deployment.
+          alb=sorcery-prod-1852165229.us-east-1.elb.amazonaws.com  # stable dns name — avoids needing elbv2 read perms on the deploy role
+          alb_ip=$(dig +short "$alb" | head -1)
+          for i in 1 2 3 4 5 6; do
+            site=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 \
+              --resolve "$HEALTH_HOST:443:$alb_ip" \
+              "https://$HEALTH_HOST/" || true)
+            echo "alb health attempt $i: site=$site"
+            case "$site" in 2*|3*) exit 0;; esac
+            sleep 10
+          done
+          echo "service never became healthy"; exit 1
