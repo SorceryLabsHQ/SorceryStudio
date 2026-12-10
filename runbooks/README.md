@@ -4,7 +4,7 @@
 
 <h1 align="center">Sorcery Studio</h1>
 
-<p align="center"><b>A bioinformatics harness, built for modern biological infrastructure.</b></p>
+<p align="center"><b>The agentic harness for computational biology — AI builds the pipeline, you own every parameter.</b></p>
 
 ---
 
