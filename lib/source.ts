@@ -1,6 +1,4 @@
-/* Copyright (c) 2026 Sorcery Labs, Inc. All rights reserved.
- * Proprietary and confidential — unauthorized copying, distribution,
- * or use of this file, via any medium, is strictly prohibited. */
+/* Copyright (c) 2026 Sorcery Labs, Inc. Licensed under the MIT License. */
 
 import { defineDocs } from "fumadocs-mdx/macro";
 import { loader } from "fumadocs-core/source";

@@ -2,6 +2,7 @@
   "name": "sorcery-studio",
   "version": "1.0.1",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@11.9.0",
   "scripts": {
     "dev": "next dev --port 3003",
