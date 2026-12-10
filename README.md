@@ -121,6 +121,10 @@ Runbooks reference workspace files via `~/workspace/...` and tool
 environments via `~/envs/<env>/...` — placeholders, not literal paths.
 Point them at your own data when running.
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
 ---
 
 <sub>Sorcery Labs — hello@sorcery-labs.com</sub>
