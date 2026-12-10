@@ -5,6 +5,7 @@
 "use client";
 
 import * as React from "react";
+import { X } from "lucide-react";
 
 import { getAnalyticsConsent } from "@/lib/analytics-consent";
 import { LABS_URL } from "@/lib/config";
@@ -12,7 +13,7 @@ import { applyAnalyticsConsent } from "@/lib/posthog";
 
 /**
  * Analytics consent gate — shown once until the visitor picks. Capture is
- * opted out by default (lib/posthog.ts); nothing fires before a choice.
+ * on by default (lib/posthog.ts); this is an opt-out notice.
  */
 export function ConsentBanner() {
   const [visible, setVisible] = React.useState(false);
@@ -29,36 +30,41 @@ export function ConsentBanner() {
   };
 
   return (
-    <div className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl rounded-2xl border border-fd-border bg-fd-popover p-5 text-fd-popover-foreground shadow-xl sm:bottom-6">
-      <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-fd-muted-foreground">
-        Privacy
-      </p>
-      <p className="mt-2 text-sm leading-relaxed text-fd-muted-foreground">
-        We use analytics cookies and session recording to improve Sorcery.
-        They stay off unless you opt in. See our{" "}
-        <a
-          href={`${LABS_URL}/privacy`}
-          className="underline underline-offset-2 hover:text-fd-foreground"
-        >
-          privacy policy
-        </a>
-        .
-      </p>
-      <div className="mt-4 flex gap-3">
-        <button
-          type="button"
-          onClick={() => choose("accepted")}
-          className="rounded-full bg-fd-primary px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-fd-primary-foreground transition-colors hover:bg-fd-primary/90"
-        >
-          Accept
-        </button>
-        <button
-          type="button"
-          onClick={() => choose("declined")}
-          className="rounded-full border border-fd-border px-4 py-2 font-mono text-[11px] uppercase tracking-[0.16em] text-fd-muted-foreground transition-colors hover:text-fd-foreground"
-        >
-          Decline
-        </button>
+    <div className="fixed bottom-4 left-4 right-4 z-50 max-w-xl rounded-2xl border border-fd-border bg-fd-popover px-4 py-3.5 text-fd-popover-foreground shadow-xl sm:bottom-6 sm:left-auto sm:right-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-fd-muted-foreground">
+            Privacy
+          </p>
+          <p className="mt-1 text-[13px] leading-snug text-fd-muted-foreground">
+            Anonymous analytics help us make Sorcery better — on by default,
+            opt out anytime. See our{" "}
+            <a
+              href={`${LABS_URL}/privacy`}
+              className="underline underline-offset-2 hover:text-fd-foreground"
+            >
+              privacy policy
+            </a>
+            .
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={() => choose("accepted")}
+            className="rounded-full bg-fd-primary px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.16em] text-fd-primary-foreground transition-colors hover:bg-fd-primary/90"
+          >
+            Got it
+          </button>
+          <button
+            type="button"
+            aria-label="Decline analytics"
+            onClick={() => choose("declined")}
+            className="rounded-full p-1.5 text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );

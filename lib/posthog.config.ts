@@ -14,6 +14,8 @@ export const posthogConfig = {
   key: process.env.NEXT_PUBLIC_POSTHOG_KEY ?? "",
   /** capture endpoint — PostHog Cloud US; self-hosted via env override */
   host: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
+  /** PostHog app UI host (toolbar, shared dashboards) */
+  uiHost: "https://us.posthog.com",
   /** service tag registered on every event — breakdown dimension in PostHog */
   app: "sorcery-docs",
   /** never emit from localhost / loopback / .local preview hosts */
