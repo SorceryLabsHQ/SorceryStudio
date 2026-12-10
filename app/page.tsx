@@ -71,9 +71,9 @@ export default function HomePage() {
               documented.
             </h1>
             <p className="mt-6 max-w-xl text-[15px] leading-7 text-fd-muted-foreground">
-              Everything you need to run bioinformatics workflows with
-              Sorcery — from the Studio desktop app to the Sorcery Bot mobile
-              client and the Sorcery Hub.
+              Everything you need for the agentic bioinformatics harness —
+              Studio desktop app, Sorcery Bot mobile client, Sorcery Hub,
+              and your Labs account.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
             <Link
