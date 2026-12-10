@@ -12,6 +12,10 @@
   tune every parameter. Your samples never leave your machine.
 </p>
 
+<p align="center">
+  <a href="https://sorcery-labs.com"><b>Download Sorcery Studio</b></a>
+</p>
+
 ## Contents
 
 - **Domain folders** (`admet/`, `rna-seq/`, `docking/`, …) — 468 example
