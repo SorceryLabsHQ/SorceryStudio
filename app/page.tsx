@@ -6,6 +6,37 @@ import Link from "next/link";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { baseOptions } from "@/lib/layout.shared";
 import { LABS_URL } from "@/lib/config";
+import { OG_IMAGE, SITE_URL, pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata({
+  title: "Sorcery Docs — The Agentic Bioinformatics Harness",
+  description:
+    "Everything you need for the agentic bioinformatics harness — Sorcery Studio desktop app, Sorcery Bot mobile client, Sorcery Hub, and your Labs account.",
+  path: "/",
+  keywords: ["sorcery studio docs", "bioinformatics documentation", "getting started"],
+});
+
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "Sorcery Docs",
+      url: SITE_URL,
+      publisher: { "@type": "Organization", name: "Sorcery Labs" },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Sorcery Studio",
+      applicationCategory: "ScientificApplication",
+      operatingSystem: "macOS, Windows, Linux",
+      description:
+        "The agentic bioinformatics harness — AI builds the pipeline, you own every parameter.",
+      url: "https://sorcery-labs.com/studio",
+      image: `${SITE_URL}${OG_IMAGE.url}`,
+    },
+  ],
+};
 
 const PRODUCTS = [
   {
@@ -14,7 +45,8 @@ const PRODUCTS = [
     description:
       "The desktop IDE — pipelines, notebooks, and visualization on one canvas, running entirely on your machine.",
     href: "/docs/sorcery-studio",
-    icon: "cards/icon-09",
+    logo: "/logos/sorcery-studio-logo.svg",
+    logoDark: "/logos/sorcery-studio-logo-dark.svg",
   },
   {
     index: "02",
@@ -22,7 +54,8 @@ const PRODUCTS = [
     description:
       "The mobile client — monitor and steer long-running analyses from your phone over the relay.",
     href: "/docs/sorcery-bot",
-    icon: "cards/icon-15",
+    logo: "/logos/ss-bot-light.svg",
+    logoDark: "/logos/ss-bot.svg",
   },
   {
     index: "03",
@@ -30,7 +63,8 @@ const PRODUCTS = [
     description:
       "The package registry — community node packs, tools, and published runbooks that extend the studio.",
     href: "/docs/sorcery-hub",
-    icon: "cards/icon-20",
+    logo: "/logos/ss-hub-light.svg",
+    logoDark: "/logos/ss-hub.svg",
   },
 ];
 
@@ -66,14 +100,13 @@ export default function HomePage() {
               <span className="hidden sm:inline">Documentation</span>
             </div>
             <h1 className="mt-10 max-w-4xl font-serif text-[clamp(2.4rem,6vw,5rem)] font-semibold leading-[0.98] tracking-[-0.03em]">
-              Every analysis,
+              The agentic harness
               <br />
-              documented.
+              for computational biology.
             </h1>
             <p className="mt-6 max-w-xl text-[15px] leading-7 text-fd-muted-foreground">
-              Everything you need to run bioinformatics workflows with
-              Sorcery — from the Studio desktop app to the Sorcery Bot mobile
-              client and the Sorcery Hub.
+              Docs for Sorcery Studio, Sorcery Bot, Sorcery Hub, and Labs —
+              AI builds the pipeline, you own every parameter.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
             <Link
@@ -121,15 +154,15 @@ export default function HomePage() {
                   </span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`/${p.icon}-light.svg`}
+                    src={p.logo}
                     alt=""
-                    className="h-9 w-9 object-contain opacity-80 dark:hidden"
+                    className="h-7 w-auto max-w-36 object-contain opacity-80 dark:hidden"
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`/${p.icon}-dark.svg`}
+                    src={p.logoDark}
                     alt=""
-                    className="hidden h-9 w-9 object-contain opacity-80 dark:block"
+                    className="hidden h-7 w-auto max-w-36 object-contain opacity-80 dark:block"
                   />
                 </div>
                 <span className="mt-4 font-serif text-[22px] font-semibold tracking-tight group-hover:underline group-hover:underline-offset-4">
@@ -142,11 +175,25 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
+        <section>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/sorcery-studio.png"
+            alt="Sorcery Studio"
+            className="h-[50vh] w-screen max-w-none object-cover object-top"
+            style={{
+              position: "relative",
+              left: "50%",
+              transform: "translateX(-50%)",
+            }}
+          />
+        </section>
       </main>
 
       <footer className="flex flex-wrap items-center justify-between gap-4 border-x border-b border-fd-border px-6 py-5 sm:px-10">
         <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-fd-muted-foreground">
-          © {new Date().getFullYear()} Sorcery Labs, Inc.
+          © 2026 Sorcery Labs, Inc.
         </span>
         <nav className="flex flex-wrap gap-x-6 gap-y-2">
           {[
@@ -164,6 +211,10 @@ export default function HomePage() {
           ))}
         </nav>
       </footer>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
+      />
     </HomeLayout>
   );
 }

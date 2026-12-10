@@ -1,0 +1,276 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf01627a995b2",
+  "name": "drug-drug-interaction-checking",
+  "meta": {
+    "created": "2026-12-06T15:19:15.239Z",
+    "modified": "2026-12-06T15:19:15.239Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Comma-separated drug names to check for interactions",
+      "id": "drug_names",
+      "params": {
+        "value": "simvastatin,clarithromycin,felodipine"
+      },
+      "ref": "sys:data:string",
+      "title": "input_drug_names",
+      "kind": "tool",
+      "label": "input_drug_names",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Resolve the drug names to DDInter IDs via the autocomplete endpoint",
+      "id": "dd_resolve",
+      "params": {
+        "code": "def ddinter_resolve_drug_ids(drug_names='', drug_file='', mapping_file='', base_url='https://ddinter2.scbdd.com', timeout=20, out_file='ddinter_resolved.csv'):\n    import os, csv\n    import pandas as pd\n    if float(timeout) <= 0: raise ValueError('timeout must be positive seconds')\n    names=[]\n    if drug_names: names += [x.strip() for x in str(drug_names).split(',') if x.strip()]\n    if drug_file:\n        if not os.path.isfile(drug_file): raise ValueError('drug_file does not exist: '+drug_file)\n        names += [ln.strip().split(',')[0] for ln in open(drug_file) if ln.strip()]\n    names=list(dict.fromkeys(names))\n    if not names: raise ValueError('provide drug_names comma-separated names or drug_file')\n    def _out(p): return p if os.path.isabs(p) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p)\n    rows=[]\n    if mapping_file:\n        if not os.path.isfile(mapping_file): raise ValueError('mapping_file does not exist: '+mapping_file)\n        mp=pd.read_csv(mapping_file,sep=None,engine='python')\n        need={'drug_name','ddinter_id'}\n        if not need.issubset(mp.columns): raise ValueError('mapping_file must contain drug_name and ddinter_id columns')\n        lookup={str(r.drug_name).casefold():str(r.ddinter_id) for r in mp.itertuples()}\n        for q in names:\n            hit=lookup.get(q.casefold(),'')\n            rows.append({'query':q,'ddinter_id':hit,'matched_name':q if hit else '','status':'resolved' if hit else 'no_match','source':'offline_mapping'})\n    else:\n        try:\n            import requests\n        except ImportError as exc: raise ImportError('ddinter API mode requires requests') from exc\n        base=base_url.rstrip('/')\n        for q in names:\n            try:\n                r=requests.get(base+'/check-datasource/'+requests.utils.quote(q,safe='')+'/',timeout=float(timeout),headers={'User-Agent':'genome-studio-ddinter-node/1.0'})\n                r.raise_for_status(); data=r.json().get('data') or []\n            except Exception as exc:\n                raise RuntimeError('DDInter web API lookup failed; network/API availability is required unless mapping_file is supplied: '+str(exc)) from exc\n            exact=[x for x in data if str(x.get('name','')).casefold()==q.casefold()]\n            hit=(exact or data or [{}])[0]\n            rows.append({'query':q,'ddinter_id':hit.get('internalID',''),'matched_name':hit.get('name',''),'status':'resolved' if hit else 'no_match','source':'ddinter2_api'})\n    out=pd.DataFrame(rows); path=_out(out_file);os.makedirs(os.path.dirname(path) or '.',exist_ok=True);out.to_csv(path,index=False)\n    return {'table':path,'n_queries':len(out),'n_resolved':int((out.status=='resolved').sum()),'n_missing':int((out.status!='resolved').sum())}\n",
+        "function_name": "ddinter_resolve_drug_ids",
+        "out_file": "~/workspace/results/di-s1081/resolved_ids.csv",
+        "timeout": 30
+      },
+      "ref": "custom:node_dd0001",
+      "title": "DDInter: Resolve Drug IDs",
+      "kind": "script",
+      "label": "DDInter: Resolve Drug IDs",
+      "origin": "custom:node_dd0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "drug_names",
+          "name": "drug_names",
+          "dtype": "string",
+          "description": "comma-separated drug names",
+          "role": "param"
+        },
+        {
+          "id": "drug_file",
+          "name": "drug_file",
+          "dtype": "file",
+          "description": "optional newline/comma drug list",
+          "role": "data"
+        },
+        {
+          "id": "mapping_file",
+          "name": "mapping_file",
+          "dtype": "file",
+          "description": "offline drug_name/ddinter_id CSV",
+          "role": "data"
+        },
+        {
+          "id": "base_url",
+          "name": "base_url",
+          "dtype": "string",
+          "description": "DDInter base URL",
+          "role": "param"
+        },
+        {
+          "id": "timeout",
+          "name": "timeout",
+          "dtype": "int",
+          "description": "request timeout seconds",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "resolution CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "resolution CSV"
+        },
+        {
+          "id": "n_queries",
+          "name": "n_queries",
+          "dtype": "int",
+          "description": "input names"
+        },
+        {
+          "id": "n_resolved",
+          "name": "n_resolved",
+          "dtype": "int",
+          "description": "resolved names"
+        },
+        {
+          "id": "n_missing",
+          "name": "n_missing",
+          "dtype": "int",
+          "description": "unresolved names"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Query pairwise DDIs for the resolved IDs with severity and mechanism text",
+      "id": "dd_pair",
+      "params": {
+        "code": "def ddinter_pairwise_interactions(drug_ids='', resolved_table='', interactions_file='', base_url='https://ddinter2.scbdd.com', timeout=20, out_file='ddinter_interactions.csv', out_summary='ddinter_summary.json'):\n    import os, json\n    import pandas as pd\n    if float(timeout) <= 0: raise ValueError('timeout must be positive seconds')\n    ids=[]\n    if drug_ids: ids += [x.strip() for x in str(drug_ids).split(',') if x.strip()]\n    if resolved_table:\n        if not os.path.isfile(resolved_table): raise ValueError('resolved_table does not exist: '+resolved_table)\n        rt=pd.read_csv(resolved_table)\n        if 'ddinter_id' in rt.columns: ids += [str(x).strip() for x in rt['ddinter_id'] if str(x).strip()]\n    ids=list(dict.fromkeys(ids))\n    if len(ids)<2 or len(ids)>5: raise ValueError('DDInter checker requires between 2 and 5 drug IDs')\n    def _out(p): return p if os.path.isabs(p) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p)\n    rows=[]\n    if interactions_file:\n        if not os.path.isfile(interactions_file): raise ValueError('interactions_file does not exist: '+interactions_file)\n        df=pd.read_csv(interactions_file,sep=None,engine='python')\n        wanted=set(ids)\n        for r in df.itertuples():\n            pair={str(getattr(r,'drug_a_id','')),str(getattr(r,'drug_b_id',''))}\n            if pair and pair.issubset(wanted):\n                rows.append({'drug_a_id':pair and getattr(r,'drug_a_id'),'drug_a_name':getattr(r,'drug_a_name',''),'drug_b_id':getattr(r,'drug_b_id',''),'drug_b_name':getattr(r,'drug_b_name',''),'severity':getattr(r,'severity',''),'mechanism':getattr(r,'mechanism',''),'description':getattr(r,'description',''),'management':getattr(r,'management',''),'source':'offline_table'})\n    else:\n        try:\n            import requests\n        except ImportError as exc: raise ImportError('ddinter API mode requires requests') from exc\n        try:\n            r=requests.post(base_url.rstrip('/')+'/checker/',data=[('choices',x) for x in ids],timeout=float(timeout),headers={'User-Agent':'genome-studio-ddinter-node/1.0'})\n            r.raise_for_status(); payload=r.json()\n        except Exception as exc:\n            raise RuntimeError('DDInter web API pairwise query failed; network/API availability is required unless interactions_file is supplied: '+str(exc)) from exc\n        for x in payload.get('data') or []:\n            mech=[]\n            for key,label in (('idx__absorption','Absorption'),('idx__distribution','Distribution'),('idx__metabolism','Metabolism'),('idx__excretion','Excretion'),('idx__synergistic_effect','Synergy'),('idx__antagonistic_effect','Antagonism')):\n                if str(x.get(key,'0'))=='1': mech.append(label)\n            rows.append({'drug_a_id':x.get('internalID_a_id',''),'drug_a_name':x.get('drug_a_name',''),'drug_b_id':x.get('internalID_b_id',''),'drug_b_name':x.get('drug_b_name',''),'severity':x.get('idx__level',''),'mechanism':';'.join(mech),'description':x.get('idx__interaction_description',''),'management':x.get('idx__management',''),'source':'ddinter2_checker_api'})\n    out=pd.DataFrame(rows);path=_out(out_file);os.makedirs(os.path.dirname(path) or '.',exist_ok=True);out.to_csv(path,index=False)\n    sev=out['severity'].astype(str).str.casefold() if len(out) else pd.Series(dtype=str)\n    summary={'n_input_drugs':len(ids),'n_pairs':len(out),'n_major':int((sev=='major').sum()),'n_moderate':int((sev=='moderate').sum()),'n_minor':int((sev=='minor').sum()),'note':'An empty result means no record in DDInter, not proof of no interaction.'}\n    sp=_out(out_summary);os.makedirs(os.path.dirname(sp) or '.',exist_ok=True);json.dump(summary,open(sp,'w'),indent=2)\n    return {'table':path,'summary':sp,'n_pairs':len(out),'n_major':summary['n_major'],'n_moderate':summary['n_moderate'],'n_minor':summary['n_minor']}\n",
+        "function_name": "ddinter_pairwise_interactions",
+        "out_file": "~/workspace/results/di-s1081/interactions.csv",
+        "out_summary": "~/workspace/results/di-s1081/interaction_summary.md",
+        "timeout": 30
+      },
+      "ref": "custom:node_dd0002",
+      "title": "DDInter: Pairwise Interactions",
+      "kind": "script",
+      "label": "DDInter: Pairwise Interactions",
+      "origin": "custom:node_dd0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "drug_ids",
+          "name": "drug_ids",
+          "dtype": "string",
+          "description": "comma-separated DDInter IDs",
+          "role": "param"
+        },
+        {
+          "id": "resolved_table",
+          "name": "resolved_table",
+          "dtype": "file",
+          "description": "resolver output CSV",
+          "role": "data"
+        },
+        {
+          "id": "interactions_file",
+          "name": "interactions_file",
+          "dtype": "file",
+          "description": "offline interaction CSV",
+          "role": "data"
+        },
+        {
+          "id": "base_url",
+          "name": "base_url",
+          "dtype": "string",
+          "description": "DDInter base URL",
+          "role": "param"
+        },
+        {
+          "id": "timeout",
+          "name": "timeout",
+          "dtype": "int",
+          "description": "request timeout seconds",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "interactions CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "interactions CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "n_pairs",
+          "name": "n_pairs",
+          "dtype": "int",
+          "description": "interaction pairs"
+        },
+        {
+          "id": "n_major",
+          "name": "n_major",
+          "dtype": "int",
+          "description": "major pairs"
+        },
+        {
+          "id": "n_moderate",
+          "name": "n_moderate",
+          "dtype": "float",
+          "description": "moderate pairs"
+        },
+        {
+          "id": "n_minor",
+          "name": "n_minor",
+          "dtype": "int",
+          "description": "minor pairs"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "drug_names.value",
+      "to": "dd_resolve.drug_names"
+    },
+    {
+      "from": "dd_resolve.table",
+      "to": "dd_pair.resolved_table"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,379 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249eb4ad06b745c",
+  "name": "serum-mirna-quantify-targets",
+  "meta": {
+    "created": "2026-12-06T05:54:46.608Z",
+    "modified": "2026-12-06T05:54:46.608Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: serum small-RNA FASTQ (cancer vs control scenario)",
+      "id": "in_fastq",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/smallrna.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "smallrna.fastq",
+      "kind": "tool",
+      "label": "smallrna.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: miRge3 organism library directory (organism libraries are separate downloads)",
+      "id": "in_lib",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/mirge_library"
+      },
+      "ref": "sys:data:string",
+      "title": "mirge_library",
+      "kind": "tool",
+      "label": "mirge_library",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: known mature miRNA reference for the target lookup",
+      "id": "in_mature",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/mature.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "mature.fa",
+      "kind": "tool",
+      "label": "mature.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: 3'UTR target sequences for seed lookup",
+      "id": "in_utrs",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/utrs.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "utrs.fa",
+      "kind": "tool",
+      "label": "utrs.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "miRge3.0 quantification of the serum small-RNA library",
+      "id": "mirge",
+      "params": {
+        "code": "def mirge_quantify_mirnas(fastq=\"\", library_dir=\"\", organism=\"human\", mir_db=\"miRBase\", adapter=\"\", threads=1, novel_mirna=False, gff=False, out_dir=\"mirge_out\", out_counts_csv=\"miR.Counts.csv\"):\n    \"\"\"Run the miRge3.0 CLI on small-RNA FASTQ files using an organism-specific miRge library.\"\"\"\n    import os, shutil, subprocess, glob, shutil as sh\n    import pandas as pd\n    import os as _os\n    _envbin='~/envs/mirna-biostudio/bin'\n    if _os.path.isdir(_envbin) and _envbin not in _os.environ.get('PATH',''):\n        _os.environ['PATH']=_envbin+_os.pathsep+_os.environ.get('PATH','')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError(f\"fastq is not a file: {fastq}\")\n    if not library_dir or not os.path.isdir(library_dir):\n        raise ValueError(f\"library_dir does not exist or is not a directory: {library_dir}. miRge3 organism libraries are large separate SourceForge downloads, not bundled with the package.\")\n    if int(threads) < 1:\n        raise ValueError('threads must be >=1')\n    if str(mir_db) not in ('miRBase','miRGeneDB'):\n        raise ValueError('mir_db must be miRBase or miRGeneDB')\n    exe=shutil.which('miRge3.0') or shutil.which('miRge3')\n    if not exe:\n        raise ValueError('miRge3.0 executable not found; install mirna environment first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir) if not os.path.isabs(out_dir) else out_dir\n    os.makedirs(outdir,exist_ok=True)\n    cmd=[exe,'-s',fastq,'-lib',library_dir,'-on',str(organism),'-db',str(mir_db),'-cpu',str(int(threads)),'-o',outdir]\n    if adapter: cmd += ['-a',str(adapter)]\n    if novel_mirna: cmd += ['-nmir']\n    if gff: cmd += ['-gff']\n    progress(30,'running miRge3.0')\n    proc=subprocess.run(cmd,text=True,capture_output=True)\n    if proc.returncode != 0:\n        raise RuntimeError('miRge3.0 failed with exit %s: %s%s' % (proc.returncode,proc.stdout[-2000:],proc.stderr[-2000:]))\n    runs=sorted(glob.glob(os.path.join(outdir,'miRge.*')),key=os.path.getmtime)\n    if not runs:\n        raise RuntimeError('miRge3.0 exited successfully but no timestamped miRge.* output directory was found')\n    src=os.path.join(runs[-1],'miR.Counts.csv')\n    if not os.path.isfile(src):\n        raise RuntimeError(f'miR.Counts.csv missing in {runs[-1]}')\n    outcsv=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_counts_csv) if not os.path.isabs(out_counts_csv) else out_counts_csv\n    os.makedirs(os.path.dirname(os.path.abspath(outcsv)),exist_ok=True)\n    sh.copyfile(src,outcsv)\n    try:\n        df=pd.read_csv(outcsv)\n        nmir=max(0,len(df)-1) if len(df.columns) else 0\n    except Exception:\n        nmir=0\n    result={'out_dir':os.path.abspath(runs[-1]),'out_counts_csv':os.path.abspath(outcsv),'n_mirnas':int(nmir),'summary':{'engine':'miRge3','organism':organism,'mir_db':mir_db,'novel_mirna':bool(novel_mirna),'command':' '.join(cmd)}}\n    print(result)\n    return result\n",
+        "function_name": "mirge_quantify_mirnas",
+        "adapter": "TGTAGAGCCTCT",
+        "mir_db": "miRBase",
+        "organism": "human",
+        "out_counts_csv": "~/workspace/data/mirna-results/mi-s0306/miR.Counts.csv",
+        "out_dir": "~/workspace/data/mirna-results/mi-s0306/mirge_out",
+        "threads": 2
+      },
+      "ref": "custom:node_mi0001",
+      "title": "miRge3: Quantify miRNAs",
+      "kind": "script",
+      "label": "miRge3: Quantify miRNAs",
+      "origin": "custom:node_mi0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "small-RNA FASTQ/FASTQ.GZ",
+          "role": "data"
+        },
+        {
+          "id": "library_dir",
+          "name": "library_dir",
+          "dtype": "file",
+          "description": "miRge organism library directory",
+          "role": "data"
+        },
+        {
+          "id": "organism",
+          "name": "organism",
+          "dtype": "string",
+          "description": "organism name matching library",
+          "role": "param"
+        },
+        {
+          "id": "mir_db",
+          "name": "mir_db",
+          "dtype": "string",
+          "description": "miRBase or miRGeneDB",
+          "role": "param"
+        },
+        {
+          "id": "adapter",
+          "name": "adapter",
+          "dtype": "string",
+          "description": "optional adapter sequence",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "novel_mirna",
+          "name": "novel_mirna",
+          "dtype": "bool",
+          "description": "enable novel miRNA detection",
+          "role": "param"
+        },
+        {
+          "id": "gff",
+          "name": "gff",
+          "dtype": "bool",
+          "description": "write isomiR GFF output",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "out_counts_csv",
+          "name": "out_counts_csv",
+          "dtype": "file",
+          "description": "copied miR.Counts.csv",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "file",
+          "description": "timestamped miRge output directory"
+        },
+        {
+          "id": "out_counts_csv",
+          "name": "out_counts_csv",
+          "dtype": "file",
+          "description": "miRNA count table"
+        },
+        {
+          "id": "n_mirnas",
+          "name": "n_mirnas",
+          "dtype": "int",
+          "description": "rows in count table"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "CLI provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Seed-match target lookup of the mature miRNA set against the UTRs",
+      "id": "targets",
+      "params": {
+        "code": "def mirna_target_lookup(mirna_fasta=\"\", target_fasta=\"\", seed_length=7, min_targets=1, out_csv=\"mirna_targets.csv\", out_summary_csv=\"mirna_target_summary.csv\"):\n    \"\"\"Find exact reverse-complement mature miRNA seed matches in user-supplied target/UTR FASTA sequences.\"\"\"\n    import os\n    import pandas as pd\n    if not mirna_fasta or not os.path.isfile(mirna_fasta): raise ValueError(f'mirna_fasta is not a file: {mirna_fasta}')\n    if not target_fasta or not os.path.isfile(target_fasta): raise ValueError(f'target_fasta is not a file: {target_fasta}')\n    if int(seed_length) < 6 or int(seed_length) > 8: raise ValueError('seed_length must be 6, 7, or 8')\n    def fasta(path,label):\n        records=[]; name=None; seq=[]\n        for line in open(path):\n            line=line.strip()\n            if not line: continue\n            if line.startswith('>'):\n                if name is not None: records.append((name,''.join(seq).upper().replace('U','T')))\n                name=line[1:].split()[0]; seq=[]\n            else: seq.append(line)\n        if name is not None: records.append((name,''.join(seq).upper().replace('U','T')))\n        if not records: raise ValueError(f'{label} contains no FASTA records')\n        bad=[n for n,s in records if any(c not in 'ACGTN' for c in s)]\n        if bad: raise ValueError(f'{label} has non-ACGTN sequence in '+','.join(bad[:3]))\n        return records\n    def rc(s):\n        return s.translate(str.maketrans('ACGT','TGCA'))[::-1]\n    mir=fasta(mirna_fasta,'mirna_fasta'); targets=fasta(target_fasta,'target_fasta')\n    rows=[]\n    L=int(seed_length)\n    for mn,ms in mir:\n        if len(ms) < L+1: continue\n        seed=ms[1:1+L]\n        motif=rc(seed)\n        for tn,ts in targets:\n            start=ts.find(motif)\n            while start >= 0:\n                rows.append({'mirna':mn,'target':tn,'start':start+1,'end':start+L,'site_type':f'{L}mer-seed','site_sequence':ts[start:start+L],'mirna_seed':seed,'method':'exact reverse-complement seed lookup'})\n                start=ts.find(motif,start+1)\n    df=pd.DataFrame(rows)\n    out=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_csv) if not os.path.isabs(out_csv) else out_csv\n    outsum=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_summary_csv) if not os.path.isabs(out_summary_csv) else out_summary_csv\n    for p in (out,outsum): os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n    df.to_csv(out,index=False)\n    if len(df):\n        summ=df.groupby(['mirna','target']).size().reset_index(name='n_sites')\n    else:\n        summ=pd.DataFrame(columns=['mirna','target','n_sites'])\n    summ.to_csv(outsum,index=False)\n    if int(min_targets) > 0 and len(df) == 0:\n        raise RuntimeError('no exact seed matches found; check orientation/species or provide experimentally predicted targets')\n    result={'out_csv':os.path.abspath(out),'out_summary_csv':os.path.abspath(outsum),'n_sites':int(len(df)),'summary':{'engine':'pure-python seed lookup','n_mirnas':len(mir),'n_targets':len(targets),'warning':'heuristic exact seed lookup, not a TargetScan/miRDB replacement'}}\n    print(result)\n    return result\n",
+        "function_name": "mirna_target_lookup",
+        "min_targets": 1,
+        "out_csv": "~/workspace/data/mirna-results/mi-s0306/target_sites.csv",
+        "out_summary_csv": "~/workspace/data/mirna-results/mi-s0306/target_summary.csv",
+        "seed_length": 7
+      },
+      "ref": "custom:node_mi0003",
+      "title": "miRNA: Target Prediction Lookup",
+      "kind": "script",
+      "label": "miRNA: Target Prediction Lookup",
+      "origin": "custom:node_mi0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "mirna_fasta",
+          "name": "mirna_fasta",
+          "dtype": "file",
+          "description": "mature miRNA FASTA",
+          "role": "data"
+        },
+        {
+          "id": "target_fasta",
+          "name": "target_fasta",
+          "dtype": "file",
+          "description": "target/UTR FASTA",
+          "role": "data"
+        },
+        {
+          "id": "seed_length",
+          "name": "seed_length",
+          "dtype": "int",
+          "description": "seed length 6-8",
+          "role": "param"
+        },
+        {
+          "id": "min_targets",
+          "name": "min_targets",
+          "dtype": "int",
+          "description": "require at least one site when positive",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "site table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary_csv",
+          "name": "out_summary_csv",
+          "dtype": "file",
+          "description": "summary CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "per-site table"
+        },
+        {
+          "id": "out_summary_csv",
+          "name": "out_summary_csv",
+          "dtype": "file",
+          "description": "sites per miRNA/target"
+        },
+        {
+          "id": "n_sites",
+          "name": "n_sites",
+          "dtype": "int",
+          "description": "exact seed sites"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "lookup provenance and warning"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "records",
+          "name": "records",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 372
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_fastq.value",
+      "to": "mirge.fastq"
+    },
+    {
+      "from": "in_lib.value",
+      "to": "mirge.library_dir"
+    },
+    {
+      "from": "in_mature.value",
+      "to": "targets.mirna_fasta"
+    },
+    {
+      "from": "in_utrs.value",
+      "to": "targets.target_fasta"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

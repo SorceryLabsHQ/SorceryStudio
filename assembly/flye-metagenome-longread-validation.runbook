@@ -1,0 +1,546 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249ae87757b7f1c",
+  "name": "flye-metagenome-longread-validation",
+  "meta": {
+    "created": "2026-12-06T04:48:24.437Z",
+    "modified": "2026-12-06T04:48:24.437Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: long-read surrogate \u2014 demo fastq (demo stand-in for ONT reads)",
+      "id": "in_reads",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_1_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "disease_1_R1.fastq",
+      "kind": "tool",
+      "label": "disease_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Flye long-read assembly in metagenome mode for the disease sample",
+      "id": "flye",
+      "params": {
+        "code": "def long_read_assemble(reads='', assembler='auto', read_type='hifi', genome_size='', metagenome=False, keep_haplotypes=False, purge_level=3, bloom_filter_bits=0, polishing_iterations=1, threads=4, out_dir='long_assembly'):\n    import os, shutil, subprocess, glob\n    def split_reads(x): return [p.strip() for p in str(x or '').split(',') if p.strip()]\n    def fasta_stats(path):\n        n=0; total=0; seq=[]\n        with open(path) as fh:\n            for line in fh:\n                if line.startswith('>'):\n                    if seq: total += sum(map(len,seq)); seq=[]\n                    n += 1\n                else: seq.append(line.strip())\n        if seq: total += sum(map(len,seq))\n        return n,total\n    def gfa_to_fasta(gfa,fasta):\n        n=0\n        with open(gfa) as inp, open(fasta,'w') as out:\n            for line in inp:\n                if not line.startswith('S\\t'): continue\n                parts=line.rstrip('\\n').split('\\t')\n                if len(parts)>=3 and parts[2] not in {'*',''}:\n                    n+=1; out.write('>'+parts[1]+'\\n')\n                    seq=parts[2]\n                    for i in range(0,len(seq),70): out.write(seq[i:i+70]+'\\n')\n        if n==0: raise RuntimeError('no sequence-bearing S lines found in hifiasm GFA '+gfa)\n        return n\n    paths=split_reads(reads)\n    if not paths: raise ValueError('reads is required; pass one long-read FASTA/FASTQ path or comma-separated paths')\n    for p in paths:\n        if not os.path.isfile(p): raise ValueError('reads entry is not a file: '+str(p))\n    assembler=str(assembler or 'auto').lower(); read_type=str(read_type or 'hifi').lower()\n    if assembler not in {'auto','hifiasm','flye'}: raise ValueError('assembler must be auto, hifiasm, or flye')\n    if read_type not in {'hifi','ont','ont-raw','ont-corrected','pacbio-clr','pacbio-corr'}: raise ValueError('read_type must be hifi, ont, ont-raw, ont-corrected, pacbio-clr, or pacbio-corr')\n    if int(bloom_filter_bits)<0: raise ValueError('bloom_filter_bits must be >= 0')\n    if int(purge_level)<0 or int(purge_level)>3: raise ValueError('purge_level must be in 0..3')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if int(polishing_iterations)<0: raise ValueError('polishing_iterations must be >= 0')\n    chosen='hifiasm' if assembler=='auto' and read_type=='hifi' else ('flye' if assembler=='auto' else assembler)\n    if chosen=='hifiasm' and read_type in {'ont-raw','ont-corrected','pacbio-clr','pacbio-corr'}: raise ValueError('hifiasm supports HiFi reads and R10 simplex ONT reads; choose flye for raw/corrected ONT or PacBio CLR/corrected reads')\n    if chosen=='hifiasm' and read_type=='ont':\n        fqext=('.fastq','.fq','.fastq.gz','.fq.gz')\n        if not all(p.lower().endswith(fqext) for p in paths): raise ValueError('hifiasm --ont requires FASTQ input; provide ont reads as .fastq/.fq, optionally gzipped')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    os.makedirs(outdir,exist_ok=True)\n    assembly=''; info=''; primary_gfa=''; gfas=[]; log_file=os.path.join(outdir,chosen+'_stdout.log')\n    if chosen=='hifiasm':\n        exe=shutil.which('hifiasm')\n        if not exe: raise ValueError('hifiasm executable not found on PATH; run the assembly pack install.sh first')\n        prefix=os.path.join(outdir,'assembly')\n        cmd=[exe,'-o',prefix,'-t',str(int(threads)),'-l',str(int(purge_level))]\n        if int(bloom_filter_bits)>=0: cmd += ['-f',str(int(bloom_filter_bits))]\n        if read_type=='ont': cmd.append('--ont')\n        cmd += paths\n        progress(10,'running hifiasm')\n        try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n        except subprocess.CalledProcessError as e:\n            blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n            raise RuntimeError('hifiasm failed: '+blob)\n        candidates=[prefix+'.bp.p_ctg.gfa',prefix+'.p_ctg.gfa',prefix+'.hic.p_ctg.gfa']\n        candidates += sorted(glob.glob(prefix+'.*hap*.p_ctg.gfa'))\n        primary_gfa=next((g for g in candidates if os.path.isfile(g) and os.path.getsize(g)>0),'')\n        if not primary_gfa: raise RuntimeError('hifiasm exited 0 but no nonempty primary contig GFA was found')\n        gfas=sorted(glob.glob(prefix+'*.gfa'))\n        assembly=os.path.join(outdir,'assembly.fasta')\n        gfa_to_fasta(primary_gfa,assembly)\n        info=os.path.join(outdir,'hifiasm_stderr.log')\n        with open(info,'w') as fh: fh.write(cp.stderr or '')\n    else:\n        exe=shutil.which('flye')\n        if not exe: raise ValueError('flye executable not found on PATH; run the assembly pack install.sh first')\n        flag={'hifi':'--pacbio-hifi','ont':'--nano-hq','ont-raw':'--nano-raw','ont-corrected':'--nano-corr','pacbio-clr':'--pacbio-raw','pacbio-corr':'--pacbio-corr'}[read_type]\n        cmd=[exe,flag]+paths+['--out-dir',outdir,'--threads',str(int(threads)),'--iterations',str(int(polishing_iterations))]\n        if genome_size: cmd += ['--genome-size',str(genome_size)]\n        if metagenome: cmd.append('--meta')\n        if keep_haplotypes: cmd.append('--keep-haplotypes')\n        progress(10,'running Flye')\n        try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n        except subprocess.CalledProcessError as e:\n            blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n            raise RuntimeError('Flye failed: '+blob)\n        assembly=os.path.join(outdir,'assembly.fasta'); info=os.path.join(outdir,'assembly_info.txt')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    if not os.path.isfile(assembly) or os.path.getsize(assembly)==0: raise RuntimeError(chosen+' exited 0 but produced no nonempty assembly.fasta; treat this as a failed assembly stage')\n    ncontigs,bases=fasta_stats(assembly)\n    progress(100,'assembly complete')\n    return {'assembly_fasta':assembly,'assembly_info':info if os.path.isfile(info) else '', 'primary_gfa':primary_gfa,'gfa_files':gfas,'log_file':log_file,'output_dir':outdir,'assembler_used':chosen,'n_contigs':int(ncontigs),'total_bases':int(bases),'status':'ok'}\n",
+        "function_name": "long_read_assemble",
+        "assembler": "flye",
+        "genome_size": "5m",
+        "metagenome": true,
+        "out_dir": "~/workspace/data/assembly-results/as-s0601/flye",
+        "read_type": "ont",
+        "threads": 2
+      },
+      "ref": "custom:node_as0003",
+      "title": "Flye/Hifiasm: Assemble Long Reads",
+      "kind": "script",
+      "label": "Flye/Hifiasm: Assemble Long Reads",
+      "origin": "custom:node_as0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "reads",
+          "name": "reads",
+          "dtype": "file",
+          "description": "long-read FASTA/FASTQ path or comma-separated paths",
+          "role": "data"
+        },
+        {
+          "id": "assembler",
+          "name": "assembler",
+          "dtype": "string",
+          "description": "auto, hifiasm, or flye",
+          "role": "param"
+        },
+        {
+          "id": "read_type",
+          "name": "read_type",
+          "dtype": "string",
+          "description": "hifi, ont (R10/Guppy5+/Q20), ont-raw, ont-corrected, pacbio-clr, or pacbio-corr",
+          "role": "param"
+        },
+        {
+          "id": "genome_size",
+          "name": "genome_size",
+          "dtype": "string",
+          "description": "optional Flye genome-size estimate such as 5m",
+          "role": "param"
+        },
+        {
+          "id": "metagenome",
+          "name": "metagenome",
+          "dtype": "bool",
+          "description": "Flye metagenome/uneven coverage mode",
+          "role": "param"
+        },
+        {
+          "id": "keep_haplotypes",
+          "name": "keep_haplotypes",
+          "dtype": "bool",
+          "description": "Flye: do not collapse alternative haplotypes",
+          "role": "param"
+        },
+        {
+          "id": "purge_level",
+          "name": "purge_level",
+          "dtype": "int",
+          "description": "hifiasm duplication purge level 0-3",
+          "role": "param"
+        },
+        {
+          "id": "bloom_filter_bits",
+          "name": "bloom_filter_bits",
+          "dtype": "int",
+          "description": "hifiasm -f bloom-filter bits; 0 disables the 16GB small-genome bottleneck",
+          "role": "param"
+        },
+        {
+          "id": "polishing_iterations",
+          "name": "polishing_iterations",
+          "dtype": "int",
+          "description": "Flye polishing iterations",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory inside the node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "assembly_fasta",
+          "name": "assembly_fasta",
+          "dtype": "file",
+          "description": "long-read assembly FASTA"
+        },
+        {
+          "id": "assembly_info",
+          "name": "assembly_info",
+          "dtype": "string",
+          "description": "Flye assembly_info.txt or hifiasm stderr details"
+        },
+        {
+          "id": "primary_gfa",
+          "name": "primary_gfa",
+          "dtype": "file",
+          "description": "hifiasm primary contig GFA when applicable"
+        },
+        {
+          "id": "gfa_files",
+          "name": "gfa_files",
+          "dtype": "list",
+          "description": "all hifiasm GFA artifacts"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr log"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "assembler output directory"
+        },
+        {
+          "id": "assembler_used",
+          "name": "assembler_used",
+          "dtype": "string",
+          "description": "assembler actually run"
+        },
+        {
+          "id": "n_contigs",
+          "name": "n_contigs",
+          "dtype": "int",
+          "description": "number of assembled sequences"
+        },
+        {
+          "id": "total_bases",
+          "name": "total_bases",
+          "dtype": "int",
+          "description": "total assembled bases"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n",
+          "name": "n",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "total",
+          "name": "total",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Map the long reads back to the assembly for validation QC",
+      "id": "readback",
+      "params": {
+        "code": "def read_back_align(assembly='', reads='', reads_r2='', read_type='short', preset='', threads=2, out_bam='readback.bam'):\n    import os, shutil, subprocess, shlex, json, re\n    if not assembly or not os.path.isfile(assembly): raise ValueError('assembly is not a file: '+str(assembly))\n    if not reads or not os.path.isfile(reads): raise ValueError('reads is not a file: '+str(reads))\n    if reads_r2 and not os.path.isfile(reads_r2): raise ValueError('reads_r2 is not a file: '+str(reads_r2))\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    read_type=str(read_type or 'short').lower()\n    if read_type not in {'short','hifi','ont','pacbio','custom'}: raise ValueError('read_type must be short, hifi, ont, pacbio, or custom')\n    if reads_r2 and read_type not in {'short','custom'}: raise ValueError('reads_r2 is only meaningful for short paired-end reads or a custom paired preset')\n    if not preset:\n        preset={'short':'sr','hifi':'map-hifi','ont':'map-ont','pacbio':'map-pb'}.get(read_type,'')\n    if not preset: raise ValueError('read_type=custom requires an explicit minimap2 preset')\n    valid={'sr','map-hifi','map-ont','map-pb','map-iclr','lr:hq','asm5','asm10','asm20'}\n    if preset not in valid: raise ValueError('unsupported minimap2 preset '+preset+'; choose one of '+','.join(sorted(valid)))\n    mm=shutil.which('minimap2'); st=shutil.which('samtools')\n    if not mm: raise ValueError('minimap2 executable not found on PATH; run the assembly pack install.sh first')\n    if not st: raise ValueError('samtools executable not found on PATH; run the assembly pack install.sh first')\n    bam=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_bam)\n    os.makedirs(os.path.dirname(os.path.abspath(bam)),exist_ok=True)\n    q=shlex.quote\n    mapcmd=q(mm)+' -ax '+q(preset)+' -t '+str(int(threads))+' '+q(assembly)+' '+q(reads)\n    if reads_r2: mapcmd += ' '+q(reads_r2)\n    pipe=mapcmd+' | '+q(st)+' sort -@ '+str(int(threads))+' -o '+q(bam)+' -'\n    progress(10,'mapping reads back with minimap2')\n    try: subprocess.run(['bash','-o','pipefail','-c',pipe],check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('minimap2/samtools sort failed: '+blob)\n    if not os.path.isfile(bam) or os.path.getsize(bam)==0: raise RuntimeError('alignment produced no nonempty BAM')\n    try: subprocess.run([st,'index',bam],check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e: raise RuntimeError('samtools index failed: '+((e.stderr or '')[-1200:]))\n    bai=bam+'.bai'\n    if not os.path.isfile(bai):\n        alt=bam[:-4]+'.bai' if bam.endswith('.bam') else ''\n        bai=alt if alt and os.path.isfile(alt) else bai\n    flagstat_file=bam+'.flagstat.txt'; coverage_file=bam+'.coverage.tsv'\n    try:\n        fs=subprocess.run([st,'flagstat',bam],check=True,capture_output=True,text=True)\n        cov=subprocess.run([st,'coverage',bam],check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e: raise RuntimeError('samtools QC failed: '+((e.stderr or '')[-1200:]))\n    with open(flagstat_file,'w') as fh: fh.write(fs.stdout)\n    with open(coverage_file,'w') as fh: fh.write(cov.stdout)\n    awk=\"'{t++; if ($3==0) z++} END{printf \\\"%d\\\\t%d\\\\n\\\",z+0,t+0}'\"\n    zpipe=q(st)+' depth -aa '+q(bam)+' | awk '+awk\n    try: zcp=subprocess.run(['bash','-o','pipefail','-c',zpipe],check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e: raise RuntimeError('samtools depth failed: '+((e.stderr or '')[-1200:]))\n    zparts=(zcp.stdout.strip().split('\\t')+['0','0'])[:2]\n    zero_bases=int(zparts[0]); total_bases=int(zparts[1])\n    total_reads=0; mapped_reads=0\n    for line in fs.stdout.splitlines():\n        m=re.match(r'(\\d+) \\+ \\d+ in total',line)\n        if m: total_reads=int(m.group(1))\n        if ' mapped (' in line and 'primary mapped' not in line:\n            m=re.match(r'(\\d+) \\+ \\d+ mapped',line)\n            if m: mapped_reads=int(m.group(1))\n    pct_mapped=(100.0*mapped_reads/total_reads) if total_reads else 0.0\n    pct_zero=(100.0*zero_bases/total_bases) if total_bases else 0.0\n    qc={'preset':preset,'total_reads':total_reads,'mapped_reads':mapped_reads,'percent_mapped':pct_mapped,'zero_coverage_bases':zero_bases,'assembly_bases_scored':total_bases,'percent_zero_coverage':pct_zero}\n    qc_json=bam+'.qc.json'\n    with open(qc_json,'w') as fh: json.dump(qc,fh,indent=2)\n    progress(100,'read-back alignment complete')\n    return {'bam':bam,'bai':bai,'flagstat_file':flagstat_file,'coverage_file':coverage_file,'qc_json':qc_json,'total_reads':total_reads,'mapped_reads':mapped_reads,'percent_mapped':pct_mapped,'zero_coverage_bases':zero_bases,'percent_zero_coverage':pct_zero,'status':'ok'}\n",
+        "function_name": "read_back_align",
+        "out_bam": "~/workspace/data/assembly-results/as-s0601/readback.bam",
+        "preset": "map-ont",
+        "read_type": "long",
+        "threads": 2
+      },
+      "ref": "custom:node_as0006",
+      "title": "Assembly: Read-Back Alignment",
+      "kind": "script",
+      "label": "Assembly: Read-Back Alignment",
+      "origin": "custom:node_as0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "assembly",
+          "name": "assembly",
+          "dtype": "file",
+          "description": "assembly/reference FASTA",
+          "role": "data"
+        },
+        {
+          "id": "reads",
+          "name": "reads",
+          "dtype": "file",
+          "description": "single-end or R1 reads",
+          "role": "data"
+        },
+        {
+          "id": "reads_r2",
+          "name": "reads_r2",
+          "dtype": "file",
+          "description": "optional R2 reads for short paired-end data",
+          "role": "data"
+        },
+        {
+          "id": "read_type",
+          "name": "read_type",
+          "dtype": "string",
+          "description": "short, hifi, ont, pacbio, or custom",
+          "role": "param"
+        },
+        {
+          "id": "preset",
+          "name": "preset",
+          "dtype": "string",
+          "description": "optional minimap2 preset override",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_bam",
+          "name": "out_bam",
+          "dtype": "file",
+          "description": "sorted BAM destination inside the node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "bam",
+          "name": "bam",
+          "dtype": "file",
+          "description": "sorted read-back BAM"
+        },
+        {
+          "id": "bai",
+          "name": "bai",
+          "dtype": "file",
+          "description": "BAM index"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "samtools flagstat output"
+        },
+        {
+          "id": "coverage_file",
+          "name": "coverage_file",
+          "dtype": "file",
+          "description": "samtools coverage output"
+        },
+        {
+          "id": "qc_json",
+          "name": "qc_json",
+          "dtype": "file",
+          "description": "machine-readable read-back QC"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "total reads in flagstat"
+        },
+        {
+          "id": "mapped_reads",
+          "name": "mapped_reads",
+          "dtype": "int",
+          "description": "mapped reads in flagstat"
+        },
+        {
+          "id": "percent_mapped",
+          "name": "percent_mapped",
+          "dtype": "float",
+          "description": "percentage of reads mapped"
+        },
+        {
+          "id": "zero_coverage_bases",
+          "name": "zero_coverage_bases",
+          "dtype": "int",
+          "description": "assembly bases with zero depth"
+        },
+        {
+          "id": "percent_zero_coverage",
+          "name": "percent_zero_coverage",
+          "dtype": "float",
+          "description": "percentage of assembly at zero coverage"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Reference-free QUAST QC of the metagenomic long-read assembly",
+      "id": "quast",
+      "params": {
+        "code": "def quast_qc(assembly='', reference='', expected_genome_size=0, min_contig=0, threads=2, out_dir='quast_out'):\n    import os, shutil, subprocess, csv, json\n    if not assembly or not os.path.isfile(assembly): raise ValueError('assembly is not a file: '+str(assembly))\n    if reference and not os.path.isfile(reference): raise ValueError('reference is not a file: '+str(reference))\n    if int(min_contig)<0: raise ValueError('min_contig must be >= 0')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if int(expected_genome_size)<0: raise ValueError('expected_genome_size must be >= 0')\n    exe=shutil.which('quast.py') or shutil.which('quast')\n    if not exe: raise ValueError('quast.py executable not found on PATH; run the assembly pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    cmd=[exe,assembly,'-o',outdir,'-t',str(int(threads)),'-m',str(int(min_contig)),'--no-plots','--no-html']\n    if reference: cmd += ['-r',reference]\n    elif int(expected_genome_size)>0: cmd += ['--est-ref-size',str(int(expected_genome_size))]\n    progress(10,'running QUAST')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('QUAST failed: '+blob)\n    report=os.path.join(outdir,'report.tsv'); txt=os.path.join(outdir,'report.txt')\n    if not os.path.isfile(report) or os.path.getsize(report)==0: raise RuntimeError('QUAST exited 0 but report.tsv is missing or empty')\n    metrics={}\n    with open(report,newline='') as fh:\n        rows=list(csv.reader(fh,delimiter='\\t'))\n    for row in rows:\n        if len(row)>=2 and row[0] not in {'Assembly',''}: metrics[row[0]]=row[1]\n    def num(key,default=0.0):\n        try: return float(str(metrics.get(key,default)).replace(',',''))\n        except Exception: return float(default)\n    summary={'n_contigs':int(num('# contigs')),'total_length':int(num('Total length')),'n50':num('N50'),'l50':num('L50'),'largest_contig':num('Largest contig'),'gc_percent':num('GC (%)'),'misassemblies':num('# misassemblies'),'genome_fraction_percent':num('Genome fraction (%)'),'duplication_ratio':num('Duplication ratio',1.0),'nga50':num('NGA50')}\n    metrics_csv=os.path.join(outdir,'quast_metrics.csv')\n    with open(metrics_csv,'w',newline='') as fh:\n        w=csv.writer(fh); w.writerow(['metric','value'])\n        for k,v in summary.items(): w.writerow([k,v])\n    metrics_json=os.path.join(outdir,'quast_metrics.json')\n    with open(metrics_json,'w') as fh: json.dump({'metrics':summary,'raw_metrics':metrics},fh,indent=2)\n    log_file=os.path.join(outdir,'quast_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'QUAST complete')\n    return {'report_tsv':report,'report_txt':txt if os.path.isfile(txt) else '', 'metrics_csv':metrics_csv,'metrics_json':metrics_json,'log_file':log_file,'output_dir':outdir,'n_contigs':summary['n_contigs'],'total_length':summary['total_length'],'n50':summary['n50'],'misassemblies':summary['misassemblies'],'genome_fraction_percent':summary['genome_fraction_percent'],'status':'ok'}\n",
+        "function_name": "quast_qc",
+        "out_dir": "~/workspace/data/assembly-results/as-s0601/quast",
+        "threads": 2
+      },
+      "ref": "custom:node_as0004",
+      "title": "QUAST: Assembly QC",
+      "kind": "script",
+      "label": "QUAST: Assembly QC",
+      "origin": "custom:node_as0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "assembly",
+          "name": "assembly",
+          "dtype": "file",
+          "description": "assembly FASTA to evaluate",
+          "role": "data"
+        },
+        {
+          "id": "reference",
+          "name": "reference",
+          "dtype": "file",
+          "description": "optional reference FASTA for reference-aware metrics",
+          "role": "data"
+        },
+        {
+          "id": "expected_genome_size",
+          "name": "expected_genome_size",
+          "dtype": "int",
+          "description": "optional estimated reference size when no reference is supplied",
+          "role": "param"
+        },
+        {
+          "id": "min_contig",
+          "name": "min_contig",
+          "dtype": "int",
+          "description": "minimum contig length threshold",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory inside the node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report_tsv",
+          "name": "report_tsv",
+          "dtype": "file",
+          "description": "QUAST report.tsv"
+        },
+        {
+          "id": "report_txt",
+          "name": "report_txt",
+          "dtype": "file",
+          "description": "QUAST report.txt"
+        },
+        {
+          "id": "metrics_csv",
+          "name": "metrics_csv",
+          "dtype": "file",
+          "description": "parsed key metrics as CSV"
+        },
+        {
+          "id": "metrics_json",
+          "name": "metrics_json",
+          "dtype": "file",
+          "description": "parsed key and raw metrics as JSON"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr log"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "QUAST output directory"
+        },
+        {
+          "id": "n_contigs",
+          "name": "n_contigs",
+          "dtype": "int",
+          "description": "number of contigs"
+        },
+        {
+          "id": "total_length",
+          "name": "total_length",
+          "dtype": "int",
+          "description": "total assembly length"
+        },
+        {
+          "id": "n50",
+          "name": "n50",
+          "dtype": "float",
+          "description": "assembly N50"
+        },
+        {
+          "id": "misassemblies",
+          "name": "misassemblies",
+          "dtype": "float",
+          "description": "reference-aware misassembly count; zero without reference"
+        },
+        {
+          "id": "genome_fraction_percent",
+          "name": "genome_fraction_percent",
+          "dtype": "float",
+          "description": "reference genome fraction percent; zero without reference"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 398
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_reads.value",
+      "to": "flye.reads"
+    },
+    {
+      "from": "flye.assembly_fasta",
+      "to": "readback.assembly"
+    },
+    {
+      "from": "in_reads.value",
+      "to": "readback.reads"
+    },
+    {
+      "from": "flye.assembly_fasta",
+      "to": "quast.assembly"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  },
+  "env": {
+    "python_env": "conda:assembly-biostudio",
+    "python": "~/envs/assembly-biostudio/bin/python"
+  }
+}

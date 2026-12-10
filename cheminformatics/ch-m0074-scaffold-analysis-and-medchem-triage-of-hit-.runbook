@@ -1,0 +1,694 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_2085748fb7754ee0",
+  "name": "ch-m0074-scaffold-analysis-and-medchem-triage-of-hit-",
+  "meta": {
+    "created": "2026-12-06T02:16:01.000Z",
+    "modified": "2026-12-06T02:16:01.000Z",
+    "author": "",
+    "tags": [
+      "cheminformatics",
+      "medchem",
+      "sar",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "csv_read",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table (SMILES, name, activity) for molecule import",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "read",
+      "kind": "script",
+      "ref": "custom:node_0fbab288",
+      "label": "Read Molecule File",
+      "params": {
+        "code": "def read_molecule_file(file_path=\"\", smiles_column=\"smiles\", name_column=\"\", delimiter=\"\"):\n    import os\n    import csv\n    from rdkit import Chem\n\n    ext = os.path.splitext(file_path)[1].lower()\n    records = []\n\n    if ext in (\".sdf\", \".sd\"):\n        for mol in Chem.SDMolSupplier(file_path):\n            if mol is None:\n                continue\n            rec = mol.GetPropsAsDict()\n            rec[\"smiles\"] = Chem.MolToSmiles(mol)\n            rec[\"molblock\"] = Chem.MolToMolBlock(mol)\n            records.append(rec)\n    else:\n        with open(file_path, newline=\"\") as f:\n            lines = [ln for ln in f.read().splitlines() if ln.strip()]\n        if lines:\n            delim = delimiter\n            if not delim:\n                delim = \"\\t\" if ext == \".tsv\" else (\",\" if ext == \".csv\" else \" \")\n            if delim == \"\\\\t\":\n                delim = \"\\t\"\n            rows = list(csv.reader(lines, delimiter=delim))\n            header = None\n            if rows and smiles_column in [c.strip() for c in rows[0]]:\n                header = [c.strip() for c in rows[0]]\n                rows = rows[1:]\n            for row in rows:\n                if not row:\n                    continue\n                rec = {}\n                if header:\n                    rec = {header[i]: row[i] for i in range(min(len(header), len(row)))}\n                    smi = rec.get(smiles_column, row[0])\n                else:\n                    smi = row[0].strip()\n                    if len(row) > 1:\n                        rec[\"name\"] = row[1].strip()\n                mol = Chem.MolFromSmiles(smi)\n                if mol is None:\n                    continue\n                rec[\"smiles\"] = Chem.MolToSmiles(mol)\n                records.append(rec)\n\n    result = {\n        \"records\": records,\n        \"smiles_list\": [r[\"smiles\"] for r in records],\n        \"num_records\": len(records),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "read_molecule_file",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "delimiter": ","
+      },
+      "in": [
+        {
+          "id": "file_path",
+          "name": "file_path",
+          "dtype": "file",
+          "description": "Path to an .sdf/.sd, .smi, .csv or .tsv molecule file",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "Header name of the SMILES column (CSV/TSV inputs)",
+          "role": "param",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "Header name of the name column (optional)",
+          "role": "param",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "delimiter",
+          "name": "delimiter",
+          "dtype": "string",
+          "description": "Column delimiter override (e.g. ',' or tab); auto-detected from extension when empty",
+          "role": "param",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "out": [
+        {
+          "id": "records",
+          "name": "records",
+          "dtype": "list",
+          "description": "List of record dicts: smiles + all properties from the file",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "smiles_list",
+          "name": "smiles_list",
+          "dtype": "list",
+          "description": "Canonical SMILES for every record",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "num_records",
+          "name": "num_records",
+          "dtype": "int",
+          "description": "Number of molecules read",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Read the 24-compound SMILES library",
+      "title": "Read Molecule File",
+      "origin": "custom:node_0fbab288",
+      "language": "python",
+      "type": "script",
+      "env": {
+        "python": "~/envs/rdkit-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "exemplar",
+      "ref": "sys:data:string",
+      "title": "exemplar_smiles",
+      "desc": "Input: exemplar compound SMILES for the Murcko scaffold step",
+      "kind": "tool",
+      "label": "exemplar_smiles",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "O=C(N)c1ccc(Cl)cc1"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Murcko scaffold of diclofenac",
+      "id": "murcko",
+      "ref": "custom:node_d674c455",
+      "title": "Murcko Scaffold",
+      "kind": "script",
+      "label": "Murcko Scaffold",
+      "origin": "custom:node_d674c455",
+      "language": "python",
+      "in": [
+        {
+          "id": "smiles",
+          "name": "smiles",
+          "dtype": "string",
+          "description": "SMILES of the molecule",
+          "role": "param"
+        },
+        {
+          "id": "include_chirality",
+          "name": "include_chirality",
+          "dtype": "bool",
+          "description": "Keep stereochemistry in the scaffold SMILES",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "scaffold_smiles",
+          "name": "scaffold_smiles",
+          "dtype": "string",
+          "description": "Murcko (Bemis-Murcko) scaffold SMILES"
+        },
+        {
+          "id": "generic_scaffold_smiles",
+          "name": "generic_scaffold_smiles",
+          "dtype": "string",
+          "description": "Generic scaffold SMILES: all atoms C, all bonds single"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def murcko_scaffold(smiles=\"\", include_chirality=False):\n    from rdkit import Chem\n    from rdkit.Chem.Scaffolds import MurckoScaffold\n\n    mol = Chem.MolFromSmiles(smiles)\n    if mol is None:\n        raise ValueError(f\"Invalid SMILES: {smiles}\")\n\n    scaffold = MurckoScaffold.GetScaffoldForMol(mol)\n    generic = MurckoScaffold.MakeScaffoldGeneric(scaffold) if scaffold.GetNumAtoms() else scaffold\n\n    result = {\n        \"scaffold_smiles\": Chem.MolToSmiles(scaffold, isomericSmiles=include_chirality),\n        \"generic_scaffold_smiles\": Chem.MolToSmiles(generic),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "murcko_scaffold",
+        "include_chirality": false
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "env": {
+        "python": "~/envs/rdkit-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "csv_rgd",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table for R-group decomposition",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "rgd",
+      "ref": "custom:node_mc0003",
+      "kind": "script",
+      "title": "Medchem: R-Group Decomposition",
+      "label": "Medchem: R-Group Decomposition",
+      "origin": "custom:node_mc0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "SAR molecule table",
+          "role": "data"
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "SMILES column",
+          "role": "param"
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "compound name column",
+          "role": "param"
+        },
+        {
+          "id": "activity_column",
+          "name": "activity_column",
+          "dtype": "string",
+          "description": "activity column carried into output",
+          "role": "param"
+        },
+        {
+          "id": "core_smarts",
+          "name": "core_smarts",
+          "dtype": "string",
+          "description": "optional R-group core SMARTS",
+          "role": "param"
+        },
+        {
+          "id": "mcs_threshold",
+          "name": "mcs_threshold",
+          "dtype": "float",
+          "description": "fraction of molecules MCS must match",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "R-group CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "R-group table CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "core_smarts",
+          "name": "core_smarts",
+          "dtype": "string",
+          "description": "core used"
+        },
+        {
+          "id": "n_matched",
+          "name": "n_matched",
+          "dtype": "int",
+          "description": "matched molecules"
+        },
+        {
+          "id": "n_unmatched",
+          "name": "n_unmatched",
+          "dtype": "int",
+          "description": "unmatched molecules"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def medchem_rgroup_decomposition(table='', smiles_column='smiles', name_column='name', activity_column='', core_smarts='', mcs_threshold=1.0, out_file='rgroup_table.csv', out_summary='rgroup_summary.json'):\n    import os, json\n    import pandas as pd\n    from rdkit import Chem\n    from rdkit.Chem import rdFMCS, rdRGroupDecomposition\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is required and must be an existing SAR table')\n    if not (0.5 <= float(mcs_threshold) <= 1.0):\n        raise ValueError('mcs_threshold must be between 0.5 and 1.0')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    df = pd.read_csv(table, sep=None, engine='python')\n    if smiles_column not in df.columns:\n        raise ValueError('smiles_column not found: ' + smiles_column)\n    records, mols = [], []\n    for i, row in df.iterrows():\n        smi = str(row[smiles_column]).strip().split()[0]\n        mol = Chem.MolFromSmiles(smi)\n        if mol is not None:\n            records.append((i, row, smi)); mols.append(mol)\n    if len(mols) < 2:\n        raise ValueError('need at least two valid molecules for R-group decomposition')\n    if core_smarts.strip():\n        core_text = core_smarts.strip()\n    else:\n        progress(20, 'finding maximum common substructure')\n        mcs = rdFMCS.FindMCS(mols, threshold=float(mcs_threshold), timeout=30, ringMatchesRingOnly=True, completeRingsOnly=True)\n        core_text = mcs.smartsString\n    core = Chem.MolFromSmarts(core_text)\n    if core is None or core.GetNumAtoms() == 0:\n        raise ValueError('could not build a non-empty core; supply core_smarts or lower mcs_threshold')\n    progress(45, 'decomposing R groups')\n    decomp, unmatched = rdRGroupDecomposition.RGroupDecompose([core], mols, asSmiles=True, asRows=True)\n    unmatched = set(int(x) for x in unmatched)\n    matched_ids = [i for i in range(len(mols)) if i not in unmatched]\n    rows = []\n    for mol_pos, rd in zip(matched_ids, decomp):\n        input_idx, srcrow, smi = records[mol_pos]\n        rec = {'input_index': int(input_idx), 'name': str(srcrow.get(name_column, 'mol_' + str(input_idx + 1))), 'smiles': smi, 'status': 'matched', 'core_smarts': core_text, 'activity': srcrow.get(activity_column, '') if activity_column else ''}\n        for key, val in rd.items():\n            rec[str(key)] = val\n        rows.append(rec)\n    for mol_pos in sorted(unmatched):\n        input_idx, srcrow, smi = records[mol_pos]\n        rows.append({'input_index': int(input_idx), 'name': str(srcrow.get(name_column, 'mol_' + str(input_idx + 1))), 'smiles': smi, 'status': 'unmatched', 'core_smarts': core_text, 'activity': srcrow.get(activity_column, '') if activity_column else ''})\n    out = pd.DataFrame(rows).sort_values('input_index')\n    table_path = _out(out_file); os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True); out.to_csv(table_path, index=False)\n    labels = sorted([c for c in out.columns if c.startswith('R') and c[1:].isdigit()])\n    summary = {'core_smarts': core_text, 'core_source': 'supplied' if core_smarts.strip() else 'rdFMCS', 'n_input_rows': int(len(df)), 'n_valid_molecules': int(len(mols)), 'n_matched': int(len(matched_ids)), 'n_unmatched': int(len(unmatched)), 'rgroup_labels': labels}\n    summ_path = _out(out_summary); os.makedirs(os.path.dirname(summ_path) or '.', exist_ok=True); json.dump(summary, open(summ_path, 'w'), indent=2)\n    progress(100, 'done')\n    return {'table': table_path, 'summary': summ_path, 'core_smarts': core_text, 'n_matched': int(len(matched_ids)), 'n_unmatched': int(len(unmatched))}\n",
+        "function_name": "medchem_rgroup_decomposition",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "activity_column": "activity",
+        "core_smarts": "",
+        "mcs_threshold": 0.9,
+        "out_file": "~/workspace/data/rdkit-dataset/results/medium/T0074/rgd_table.csv",
+        "out_summary": "~/workspace/data/rdkit-dataset/results/medium/T0074/rgd_summary.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "Medchem: R-Group Decomposition",
+      "env": {
+        "python": "~/envs/medchem-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "csv_nibr",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table for NIBR/industry filter screening",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "nibr",
+      "ref": "custom:node_mc0001",
+      "kind": "script",
+      "title": "Medchem: NIBR/Industry Filters",
+      "label": "Medchem: NIBR/Industry Filters",
+      "origin": "custom:node_mc0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "molecule CSV/TSV/SMI table",
+          "role": "data"
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "SMILES column",
+          "role": "param"
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "compound name column",
+          "role": "param"
+        },
+        {
+          "id": "keep_details",
+          "name": "keep_details",
+          "dtype": "bool",
+          "description": "keep per-alert detail JSON",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "NIBR result CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "NIBR result CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "scored rows"
+        },
+        {
+          "id": "n_pass",
+          "name": "n_pass",
+          "dtype": "int",
+          "description": "passing rows"
+        },
+        {
+          "id": "n_exclude",
+          "name": "n_exclude",
+          "dtype": "int",
+          "description": "excluded rows"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def medchem_nibr_filters(table='', smiles_column='smiles', name_column='name', keep_details=True, out_file='nibr_filters.csv', out_summary='nibr_summary.json'):\n    import os, json\n    import pandas as pd\n    from rdkit import Chem\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is required and must be an existing molecule CSV/SMI file')\n    if not out_file:\n        raise ValueError('out_file is required')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    try:\n        df = pd.read_csv(table, sep=None, engine='python')\n    except Exception as exc:\n        raise ValueError('could not parse molecule table; provide CSV/TSV or headered SMI') from exc\n    if smiles_column not in df.columns:\n        raise ValueError('smiles_column not found: ' + smiles_column + '; columns are ' + ', '.join(map(str, df.columns)))\n    try:\n        from medchem.structural import NIBRFilters\n    except ImportError as exc:\n        raise ImportError('NIBR filtering requires the Python package medchem; install the medchem pack environment') from exc\n    progress(15, 'reading molecules')\n    smiles = [str(x).strip().split()[0] if pd.notna(x) else '' for x in df[smiles_column]]\n    names = [str(x) if name_column in df.columns and pd.notna(x) else 'mol_' + str(i + 1) for i, x in enumerate(df.get(name_column, [''] * len(df)))] if name_column in df.columns else ['mol_' + str(i + 1) for i in range(len(df))]\n    valid = [(i, s) for i, s in enumerate(smiles) if s and Chem.MolFromSmiles(s) is not None]\n    if not valid:\n        raise ValueError('no valid RDKit-parseable molecules found in ' + smiles_column)\n    progress(35, 'running NIBR alert catalog')\n    filt = NIBRFilters()\n    res = filt([s for _, s in valid], n_jobs=1, progress=False, scheduler='threads', keep_details=bool(keep_details))\n    rows = []\n    for pos, ((input_idx, smi), (_, rr)) in enumerate(zip(valid, res.iterrows())):\n        details = rr.get('details', [])\n        if not isinstance(details, (list, tuple)):\n            details = []\n        rows.append({'input_index': int(input_idx), 'name': names[input_idx], 'smiles': smi,\n                     'canonical_smiles': Chem.MolToSmiles(Chem.MolFromSmiles(smi)),\n                     'pass_filter': bool(rr.get('pass_filter', False)), 'status': str(rr.get('status', 'exclude')),\n                     'severity': int(rr.get('severity', 0)), 'reasons': '' if rr.get('reasons') is None or pd.isna(rr.get('reasons')) else str(rr.get('reasons')),\n                     'n_covalent_motif': int(rr.get('n_covalent_motif', 0)), 'special_mol': int(rr.get('special_mol', 0)),\n                     'details_json': json.dumps(details, default=str)})\n    out = pd.DataFrame(rows)\n    table_path = _out(out_file); os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True); out.to_csv(table_path, index=False)\n    summary = {'filter': 'NIBR screening-deck alerts', 'implementation': 'medchem.structural.NIBRFilters', 'n_input_rows': int(len(df)), 'n_valid_molecules': int(len(valid)), 'n_invalid_or_blank': int(len(df) - len(valid)), 'n_pass': int(out['pass_filter'].sum()), 'n_exclude': int((out['status'] == 'exclude').sum()), 'n_flag': int((out['status'] == 'flag').sum()), 'n_annotations': int((out['status'] == 'annotations').sum())}\n    summ_path = _out(out_summary); os.makedirs(os.path.dirname(summ_path) or '.', exist_ok=True); json.dump(summary, open(summ_path, 'w'), indent=2)\n    progress(100, 'done')\n    return {'table': table_path, 'summary': summ_path, 'n_rows': int(len(out)), 'n_pass': int(summary['n_pass']), 'n_exclude': int(summary['n_exclude'])}\n",
+        "function_name": "medchem_nibr_filters",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "keep_details": true,
+        "out_file": "~/workspace/data/rdkit-dataset/results/medium/T0074/nibr_table.csv",
+        "out_summary": "~/workspace/data/rdkit-dataset/results/medium/T0074/nibr_summary.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "Medchem: NIBR/Industry Filters",
+      "env": {
+        "python": "~/envs/medchem-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "csv_space",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table for chemical-space visualization",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "space",
+      "ref": "custom:node_mc0005",
+      "kind": "script",
+      "title": "Medchem: Chemical Space Plot",
+      "label": "Medchem: Chemical Space Plot",
+      "origin": "custom:node_mc0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "molecule CSV/TSV/SMI table",
+          "role": "data"
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "SMILES column",
+          "role": "param"
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "compound name column",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "pca or tsne",
+          "role": "param"
+        },
+        {
+          "id": "fingerprint_bits",
+          "name": "fingerprint_bits",
+          "dtype": "int",
+          "description": "fingerprint length",
+          "role": "param"
+        },
+        {
+          "id": "radius",
+          "name": "radius",
+          "dtype": "int",
+          "description": "Morgan radius",
+          "role": "param"
+        },
+        {
+          "id": "perplexity",
+          "name": "perplexity",
+          "dtype": "float",
+          "description": "t-SNE perplexity",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "coordinate CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "plot PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "coordinate CSV"
+        },
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "scatter plot PNG"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "embedding method used"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "embedded molecules"
+        },
+        {
+          "id": "n_invalid",
+          "name": "n_invalid",
+          "dtype": "int",
+          "description": "invalid molecules"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def medchem_chemical_space_plot(table='', smiles_column='smiles', name_column='name', method='pca', fingerprint_bits=2048, radius=2, perplexity=2.0, out_file='chemical_space.csv', out_plot='chemical_space.png'):\n    import os\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use('Agg', force=True)\n    import matplotlib.pyplot as plt\n    from rdkit import Chem\n    from rdkit.Chem import AllChem\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is required and must be an existing molecule table')\n    method = str(method or '').lower()\n    if method not in ('pca', 'tsne'):\n        raise ValueError(\"method must be 'pca' or 'tsne'\")\n    if int(fingerprint_bits) < 128 or int(radius) < 1 or float(perplexity) <= 0:\n        raise ValueError('fingerprint_bits must be >=128, radius >=1, and perplexity >0')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    df = pd.read_csv(table, sep=None, engine='python')\n    if smiles_column not in df.columns:\n        raise ValueError('smiles_column not found: ' + smiles_column)\n    rows, fps = [], []\n    for i, row in df.iterrows():\n        smi = str(row[smiles_column]).strip().split()[0]\n        mol = Chem.MolFromSmiles(smi)\n        if mol is None:\n            continue\n        rows.append({'input_index': int(i), 'name': str(row.get(name_column, 'mol_' + str(i + 1))), 'smiles': smi})\n        fps.append(AllChem.GetMorganFingerprintAsBitVect(mol, int(radius), nBits=int(fingerprint_bits)))\n    if len(rows) < 2:\n        raise ValueError('need at least two valid molecules for a chemical-space embedding')\n    x = np.asarray([list(fp) for fp in fps], dtype=float)\n    progress(35, 'embedding fingerprints')\n    if method == 'pca' or len(rows) < 3:\n        from sklearn.decomposition import PCA\n        coords = PCA(n_components=2, random_state=0).fit_transform(x)\n        used_method = 'pca' if method == 'pca' else 'pca_fallback_too_few_rows'\n    else:\n        from sklearn.manifold import TSNE\n        per = min(float(perplexity), max(1.0, (len(rows) - 1) / 3.0))\n        coords = TSNE(n_components=2, perplexity=per, init='pca', learning_rate='auto', random_state=0).fit_transform(x)\n        used_method = 'tsne'\n    out = pd.DataFrame(rows)\n    out['x'] = coords[:, 0]; out['y'] = coords[:, 1]; out['embedding_method'] = used_method\n    table_path = _out(out_file); os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True); out.to_csv(table_path, index=False)\n    fig, ax = plt.subplots(figsize=(6, 5))\n    ax.scatter(out['x'], out['y'], s=55, alpha=0.85)\n    for _, r in out.iterrows():\n        ax.annotate(str(r['name']), (r['x'], r['y']), fontsize=8, xytext=(3, 3), textcoords='offset points')\n    ax.set_xlabel(used_method + ' 1'); ax.set_ylabel(used_method + ' 2'); ax.set_title('Chemical space (Morgan r' + str(radius) + ', ' + str(fingerprint_bits) + ' bits)')\n    fig.tight_layout()\n    plot_path = _out(out_plot); os.makedirs(os.path.dirname(plot_path) or '.', exist_ok=True); fig.savefig(plot_path, dpi=160); plt.close(fig)\n    progress(100, 'done')\n    return {'table': table_path, 'plot': plot_path, 'method': used_method, 'n_rows': int(len(out)), 'n_invalid': int(len(df) - len(out))}\n",
+        "function_name": "medchem_chemical_space_plot",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "fingerprint_bits": 2048,
+        "radius": 2,
+        "perplexity": 50.0,
+        "out_file": "~/workspace/data/rdkit-dataset/results/medium/T0074/space_table.csv",
+        "out_plot": "~/workspace/data/rdkit-dataset/results/medium/T0074/chemical_space.png"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "Medchem: Chemical Space Plot",
+      "env": {
+        "python": "~/envs/medchem-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "csv_read.value",
+      "to": "read.file_path"
+    },
+    {
+      "from": "exemplar.value",
+      "to": "murcko.smiles"
+    },
+    {
+      "from": "csv_rgd.value",
+      "to": "rgd.table"
+    },
+    {
+      "from": "csv_nibr.value",
+      "to": "nibr.table"
+    },
+    {
+      "from": "csv_space.value",
+      "to": "space.table"
+    }
+  ]
+}

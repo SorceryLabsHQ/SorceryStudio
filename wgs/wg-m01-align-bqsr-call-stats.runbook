@@ -1,0 +1,739 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24889c12a433849",
+  "name": "wg-m01-align-bqsr-call-stats",
+  "meta": {
+    "created": "2026-12-05T23:28:37.162Z",
+    "modified": "2026-12-05T23:28:37.162Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_r1",
+      "ref": "sys:data:string",
+      "title": "demo_wgs_R1.fastq",
+      "desc": "Input: synthetic WGS read pair R1 (3000 pairs, 100bp, planted het SNPs)",
+      "kind": "tool",
+      "label": "demo_wgs_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_r2",
+      "ref": "sys:data:string",
+      "title": "demo_wgs_R2.fastq",
+      "desc": "Input: synthetic WGS read pair R2 (mates of R1)",
+      "kind": "tool",
+      "label": "demo_wgs_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "id": "in_ref",
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "desc": "Input: 2-contig x 50kb synthetic reference (bwa-indexed, faidx, GATK dict)",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "id": "in_known",
+      "ref": "sys:data:string",
+      "title": "demo_known_sites.vcf.gz",
+      "desc": "Input: known-sites VCF built from the two planted SNPs (bgzipped+tabixed)",
+      "kind": "tool",
+      "label": "demo_known_sites.vcf.gz",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_known_sites.vcf.gz"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "id": "env",
+      "ref": "sys:data:string",
+      "title": "wgs-biostudio",
+      "desc": "Conda env id shared by all WGS bash nodes (intentional shared control)",
+      "kind": "tool",
+      "label": "wgs-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "wgs-biostudio"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "id": "fastp",
+      "ref": "custom:wgs_fastp_trimming",
+      "title": "WGS: fastp Trimming",
+      "desc": "Adapter/quality trim the synthetic WGS pairs",
+      "kind": "script",
+      "label": "WGS: fastp Trimming",
+      "origin": "custom:wgs_fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "file",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "file",
+          "description": "data/sample_R2.fastq.gz (empty for single-end)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/wgs/trimmed/sample_R1.trimmed.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/wgs/trimmed/sample_R2.trimmed.fastq.gz (empty for single-end)"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "fastp HTML QC report"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "fastp JSON QC report"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\ntrim_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_R1.trimmed.fastq.gz\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\n\nif [ -n \"${FASTQ_R2:-}\" ] && [ \"$FASTQ_R2\" != \"null\" ]; then\n    trim_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_R2.trimmed.fastq.gz\"\n    echo \"Running fastp (paired-end) on $SAMPLE_ID...\"\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" -o \"$trim_r1\" -O \"$trim_r2\" \\\n        -j \"$report_json\" -h \"$report_html\" -w \"$THREADS\"\nelse\n    trim_r2=\"\"\n    echo \"Running fastp (single-end) on $SAMPLE_ID...\"\n    fastp -i \"$FASTQ_R1\" -o \"$trim_r1\" -j \"$report_json\" -h \"$report_html\" -w \"$THREADS\"\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trim_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trim_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "wgs_fastp_trimming",
+        "SAMPLE_ID": "demo_sample",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/wg-m01/trim",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "bwa",
+      "ref": "custom:wgs_bwa_mem_alignment",
+      "title": "WGS: BWA-MEM Alignment",
+      "desc": "Align trimmed pairs to the demo reference; sorted+indexed BAM + flagstat",
+      "kind": "script",
+      "label": "WGS: BWA-MEM Alignment",
+      "origin": "custom:wgs_bwa_mem_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/aligned",
+          "role": "sink"
+        },
+        {
+          "id": "READ_GROUP",
+          "name": "READ_GROUP",
+          "dtype": "string",
+          "description": "@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/aligned"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nREF_GENOME=\"hg38.fa\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/aligned\"\nREAD_GROUP=\"@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}.bam\"\nbwa_log=\"$OUTPUT_DIR/${SAMPLE_ID}_bwa.log\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_flagstat.txt\"\n\necho \"Running BWA-MEM alignment for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" \"$FASTQ_R2\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nelse\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nfi\n\nif [ ! -s \"$output_bam\" ]; then\n    echo \"ERROR: BAM file is empty! BWA may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$output_bam\"\nsamtools flagstat \"$output_bam\" > \"$flagstat_file\"\n\necho \"BWA-MEM alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_bwa_mem_alignment",
+        "SAMPLE_ID": "demo_sample",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/wg-m01/align",
+        "READ_GROUP": "@RG\\tID:demo\\tSM:demo_sample",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "bqsr",
+      "ref": "custom:wgs_base_quality_recalibration_bqsr",
+      "title": "WGS: Base Quality Recalibration (BQSR)",
+      "desc": "GATK4 recalibration against the planted-SNP known-sites VCF",
+      "kind": "script",
+      "label": "WGS: Base Quality Recalibration (BQSR)",
+      "origin": "custom:wgs_base_quality_recalibration_bqsr",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/wgs/dedup/sample_dedup.bam",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "KNOWN_SITES",
+          "name": "KNOWN_SITES",
+          "dtype": "any",
+          "description": "data/dbsnp.vcf.gz (bgzipped + tabix-indexed)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/recalibrated",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "bqsr_bam",
+          "name": "bqsr_bam",
+          "dtype": "file",
+          "description": "out/wgs/recalibrated/sample_bqsr.bam"
+        },
+        {
+          "id": "recal_table",
+          "name": "recal_table",
+          "dtype": "table",
+          "description": "out/wgs/recalibrated/sample_recal.table"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/recalibrated"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nINPUT_BAM=\"out/wgs/dedup/sample_dedup.bam\"\nREF_GENOME=\"hg38.fa\"\nKNOWN_SITES=\"data/dbsnp.vcf.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/recalibrated\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nrecal_table=\"$OUTPUT_DIR/${SAMPLE_ID}_recal.table\"\nbqsr_bam=\"$OUTPUT_DIR/${SAMPLE_ID}_bqsr.bam\"\n\nif [ ! -f \"$KNOWN_SITES\" ]; then\n    echo \"ERROR: Known-sites VCF not found: $KNOWN_SITES\" >&2\n    exit 1\nfi\n\necho \"Running BaseRecalibrator...\"\ngatk BaseRecalibrator -I \"$INPUT_BAM\" -R \"$REF_GENOME\" \\\n    --known-sites \"$KNOWN_SITES\" -O \"$recal_table\"\n\necho \"Running ApplyBQSR...\"\ngatk ApplyBQSR -I \"$INPUT_BAM\" -R \"$REF_GENOME\" \\\n    --bqsr-recal-file \"$recal_table\" -O \"$bqsr_bam\"\n\nif [ ! -s \"$bqsr_bam\" ]; then\n    echo \"ERROR: BQSR BAM is empty!\" >&2\n    exit 1\nfi\n\nsamtools index \"$bqsr_bam\"\n\necho \"BQSR completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ bqsr_bam=$bqsr_bam\"\necho \"__BASH_OUTPUT__ recal_table=$recal_table\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_base_quality_recalibration_bqsr",
+        "SAMPLE_ID": "demo_sample",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/wg-m01/bqsr",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "hc",
+      "ref": "custom:wgs_germline_variant_calling_haplotypecaller",
+      "title": "WGS: Germline Variant Calling (HaplotypeCaller)",
+      "desc": "Call germline variants on the recalibrated BAM",
+      "kind": "script",
+      "label": "WGS: Germline Variant Calling (HaplotypeCaller)",
+      "origin": "custom:wgs_germline_variant_calling_haplotypecaller",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/wgs/recalibrated/sample_bqsr.bam",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/germline",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "vcf_file",
+          "name": "vcf_file",
+          "dtype": "file",
+          "description": "out/wgs/germline/sample_raw_variants.vcf.gz"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/germline"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nINPUT_BAM=\"out/wgs/recalibrated/sample_bqsr.bam\"\nREF_GENOME=\"hg38.fa\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/germline\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nvcf_file=\"$OUTPUT_DIR/${SAMPLE_ID}_raw_variants.vcf.gz\"\n\necho \"Running HaplotypeCaller...\"\ngatk HaplotypeCaller -R \"$REF_GENOME\" -I \"$INPUT_BAM\" \\\n    --native-pair-hmm-threads \"$THREADS\" -O \"$vcf_file\"\n\nif [ ! -s \"$vcf_file\" ]; then\n    echo \"ERROR: VCF is empty! HaplotypeCaller may have failed.\" >&2\n    exit 1\nfi\n\nvariant_count=$(grep -vc \"^#\" \"$vcf_file\")\necho \"HaplotypeCaller found $variant_count raw variants\"\n\n# Output variables\necho \"__BASH_OUTPUT__ vcf_file=$vcf_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_germline_variant_calling_haplotypecaller",
+        "SAMPLE_ID": "demo_sample",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/wg-m01/call",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "stats",
+      "ref": "custom:wgs_vcf_stats_bcftools",
+      "title": "WGS: VCF Stats (bcftools)",
+      "desc": "bcftools stats + plots on the called VCF",
+      "kind": "script",
+      "label": "WGS: VCF Stats (bcftools)",
+      "origin": "custom:wgs_vcf_stats_bcftools",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "VCF",
+          "name": "VCF",
+          "dtype": "file",
+          "description": "out/wgs/filtered/cohort_filtered.vcf.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_FASTA",
+          "name": "REF_FASTA",
+          "dtype": "file",
+          "description": "optional reference FASTA (empty = skip)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/vcf_stats",
+          "role": "sink"
+        },
+        {
+          "id": "PLOTS",
+          "name": "PLOTS",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "stats_file",
+          "name": "stats_file",
+          "dtype": "file",
+          "description": "out/wgs/vcf_stats/vcf_stats.txt"
+        },
+        {
+          "id": "plots_dir",
+          "name": "plots_dir",
+          "dtype": "file",
+          "description": "PNG plots directory (empty if PLOTS=false)"
+        },
+        {
+          "id": "variant_count",
+          "name": "variant_count",
+          "dtype": "int",
+          "description": "total records"
+        },
+        {
+          "id": "snp_count",
+          "name": "snp_count",
+          "dtype": "int",
+          "description": "SNP records"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/vcf_stats"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nVCF=\"out/wgs/filtered/cohort_filtered.vcf.gz\"\nREF_FASTA=\"\"\nOUTPUT_DIR=\"out/wgs/vcf_stats\"\nPLOTS=\"true\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nstats_file=\"$OUTPUT_DIR/vcf_stats.txt\"\nfargs=()\nif [ -n \"${REF_FASTA:-}\" ] && [ \"$REF_FASTA\" != \"null\" ]; then\n    fargs=(-F \"$REF_FASTA\")\nfi\n\necho \"Computing bcftools stats on $VCF...\"\nbcftools stats \"${fargs[@]}\" \"$VCF\" > \"$stats_file\"\n\nplots_dir=\"\"\nif [ \"$PLOTS\" = \"true\" ] && command -v plot-vcfstats &>/dev/null; then\n    plots_dir=\"$OUTPUT_DIR/plots\"\n    plot-vcfstats -p \"$plots_dir\" \"$stats_file\" 2>/dev/null || {\n        echo \"plot-vcfstats failed (continuing)\"; plots_dir=\"\"\n    }\nfi\n\nvariant_count=$(grep \"number of records:\" \"$stats_file\" | awk '{print $NF}')\nsnp_count=$(grep \"number of SNPs:\" \"$stats_file\" | awk '{print $NF}')\necho \"Records: $variant_count (SNPs: $snp_count)\"\n\n# Output variables\necho \"__BASH_OUTPUT__ stats_file=$stats_file\"\necho \"__BASH_OUTPUT__ plots_dir=$plots_dir\"\necho \"__BASH_OUTPUT__ variant_count=$variant_count\"\necho \"__BASH_OUTPUT__ snp_count=$snp_count\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "wgs_vcf_stats_bcftools",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/wg-m01/stats"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "plots",
+      "ref": "sys:data:bool",
+      "title": "plots=true",
+      "desc": "Enable plotVcfstats in the bcftools stats node",
+      "kind": "tool",
+      "label": "plots=true",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "bool"
+        }
+      ],
+      "params": {
+        "value": true
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 690
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_r1.value",
+      "to": "fastp.FASTQ_R1"
+    },
+    {
+      "from": "in_r2.value",
+      "to": "fastp.FASTQ_R2"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp.CONDA_ENV"
+    },
+    {
+      "from": "fastp.trimmed_r1",
+      "to": "bwa.FASTQ_R1"
+    },
+    {
+      "from": "fastp.trimmed_r2",
+      "to": "bwa.FASTQ_R2"
+    },
+    {
+      "from": "in_ref.value",
+      "to": "bwa.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "bwa.CONDA_ENV"
+    },
+    {
+      "from": "bwa.output_bam",
+      "to": "bqsr.INPUT_BAM"
+    },
+    {
+      "from": "in_ref.value",
+      "to": "bqsr.REF_GENOME"
+    },
+    {
+      "from": "in_known.value",
+      "to": "bqsr.KNOWN_SITES"
+    },
+    {
+      "from": "env.value",
+      "to": "bqsr.CONDA_ENV"
+    },
+    {
+      "from": "bqsr.bqsr_bam",
+      "to": "hc.INPUT_BAM"
+    },
+    {
+      "from": "in_ref.value",
+      "to": "hc.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "hc.CONDA_ENV"
+    },
+    {
+      "from": "hc.vcf_file",
+      "to": "stats.VCF"
+    },
+    {
+      "from": "in_ref.value",
+      "to": "stats.REF_FASTA"
+    },
+    {
+      "from": "env.value",
+      "to": "stats.CONDA_ENV"
+    },
+    {
+      "from": "plots.value",
+      "to": "stats.PLOTS"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

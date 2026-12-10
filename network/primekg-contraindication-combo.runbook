@@ -1,0 +1,149 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf7eeb286050a",
+  "name": "primekg-contraindication-combo",
+  "meta": {
+    "created": "2026-12-06T15:27:49.426Z",
+    "modified": "2026-12-06T15:27:49.426Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_kg",
+      "params": {
+        "value": "data/primekg/sample_kg.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "input_primekg_kg",
+      "desc": "PrimeKG kg.csv edge list (sample slice: indications, targets, binds, contraindications)",
+      "kind": "tool",
+      "label": "input_primekg_kg",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "contra_check",
+      "ref": "custom:node_pk0003",
+      "title": "PrimeKG: Contraindication Check",
+      "desc": "Check contraindications and side-effect risk edges for liraglutide in the proposed combination",
+      "kind": "script",
+      "label": "PrimeKG: Contraindication Check",
+      "origin": "custom:node_pk0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "kg_csv",
+          "name": "kg_csv",
+          "dtype": "file",
+          "description": "PrimeKG kg.csv edge list",
+          "role": "data"
+        },
+        {
+          "id": "drug_name",
+          "name": "drug_name",
+          "dtype": "string",
+          "description": "PrimeKG drug node name",
+          "role": "param"
+        },
+        {
+          "id": "disease_name",
+          "name": "disease_name",
+          "dtype": "string",
+          "description": "Optional disease filter",
+          "role": "param"
+        },
+        {
+          "id": "include_side_effects",
+          "name": "include_side_effects",
+          "dtype": "bool",
+          "description": "Include drug side-effect rows",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "Output risk CSV filename",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "risk_edges",
+          "name": "risk_edges",
+          "dtype": "file",
+          "description": "Risk edge CSV"
+        },
+        {
+          "id": "n_contraindications",
+          "name": "n_contraindications",
+          "dtype": "int",
+          "description": "Contraindication rows"
+        },
+        {
+          "id": "n_side_effects",
+          "name": "n_side_effects",
+          "dtype": "int",
+          "description": "Side-effect rows"
+        },
+        {
+          "id": "risk_status",
+          "name": "risk_status",
+          "dtype": "string",
+          "description": "Risk-edge status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def primekg_contraindication_check(kg_csv='', drug_name='', disease_name='', include_side_effects=True, out_file='primekg_risk_edges.csv'):\n    \"\"\"Filter PrimeKG drug-disease contraindication and optional side-effect edges as safety risks, never as supporting evidence.\"\"\"\n    import os\n    import json\n    import pandas as pd\n\n    if not kg_csv or not os.path.isfile(kg_csv):\n        raise ValueError('kg_csv is required and must be an existing PrimeKG kg.csv file: ' + str(kg_csv))\n    drug_name = str(drug_name or '').strip()\n    if not drug_name:\n        raise ValueError('drug_name must not be empty')\n    disease_name = str(disease_name or '').strip()\n    required = ['relation','display_relation','x_index','x_id','x_type','x_name','x_source','y_index','y_id','y_type','y_name','y_source']\n    df = pd.read_csv(kg_csv, low_memory=False, dtype=str)\n    missing = [c for c in required if c not in df.columns]\n    if missing:\n        raise ValueError('kg_csv is missing PrimeKG columns: ' + ', '.join(missing))\n    records = []\n    for idx, row in df.iterrows():\n        xtype = str(row['x_type'])\n        ytype = str(row['y_type'])\n        if sorted([xtype, ytype]) != ['disease', 'drug']:\n            continue\n        if xtype == 'drug':\n            dname, did, disease, disease_id = str(row['x_name']), str(row['x_id']), str(row['y_name']), str(row['y_id'])\n        else:\n            dname, did, disease, disease_id = str(row['y_name']), str(row['y_id']), str(row['x_name']), str(row['x_id'])\n        if dname.casefold() != drug_name.casefold():\n            continue\n        if disease_name and disease.casefold() != disease_name.casefold():\n            continue\n        rel = str(row['relation']).strip().casefold()\n        disp = str(row['display_relation']).strip().casefold()\n        risk_kind = ''\n        if rel == 'contraindication' or disp == 'contraindication':\n            risk_kind = 'contraindication'\n        elif include_side_effects and (rel == 'side effect' or disp == 'side effect'):\n            risk_kind = 'side_effect'\n        if not risk_kind:\n            continue\n        rec = row.to_dict()\n        rec['drug_name_normalized'] = dname\n        rec['disease_name_normalized'] = disease\n        rec['risk_kind'] = risk_kind\n        rec['interpretation'] = 'risk_flag_not_supporting_evidence'\n        records.append(rec)\n    outdf = pd.DataFrame(records)\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    outdf.to_csv(out_path, index=False)\n    n_contra = int((outdf['risk_kind'] == 'contraindication').sum()) if len(outdf) else 0\n    n_side = int((outdf['risk_kind'] == 'side_effect').sum()) if len(outdf) else 0\n    if n_contra:\n        status = 'contraindication_found'\n    elif n_side:\n        status = 'side_effect_only'\n    else:\n        status = 'no_risk_edges_found_unknown_not_negative'\n    if 'display' in globals():\n        display({'risk_status': status, 'n_contraindications': n_contra, 'n_side_effects': n_side})\n    result = {'risk_edges': out_path, 'n_contraindications': n_contra, 'n_side_effects': n_side, 'risk_status': status}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "primekg_contraindication_check",
+        "drug_name": "liraglutide",
+        "disease_name": "type 2 diabetes",
+        "include_side_effects": true,
+        "out_file": "data/network-results/pkg-s843-contraindications.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_kg.value",
+      "to": "contra_check.kg_csv"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

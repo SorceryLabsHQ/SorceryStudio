@@ -1,0 +1,302 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499c9106377d20",
+  "name": "rgi-card-scan-parse",
+  "meta": {
+    "created": "2026-12-06T04:28:47.238Z",
+    "modified": "2026-12-06T04:28:47.238Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Protein FASTA of the clinical Klebsiella isolate for CARD screening",
+      "id": "protein_in",
+      "params": {
+        "value": "~/workspace/data/amr-demo/demo_proteins.fasta"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_proteins.fasta",
+      "kind": "tool",
+      "label": "demo_proteins.fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Local CARD reference database for RGI",
+      "id": "card_db",
+      "params": {
+        "value": "~/envs/amr-biostudio/lib/python3.11/site-packages/app/_data/card.json"
+      },
+      "ref": "sys:data:string",
+      "title": "card.json",
+      "kind": "tool",
+      "label": "card.json",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "RGI CARD resistance prediction on the isolate proteins",
+      "id": "rgi",
+      "params": {
+        "code": "def amr_rgi_scan(input_sequence='', input_type='contig', alignment_tool='BLAST', data_type='NA', card_json='', include_loose=False, include_nudge=False, low_quality=False, threads=1, out_prefix='rgi_results'):\n    import os, json, shutil, subprocess\n    if not input_sequence or not os.path.isfile(input_sequence):\n        raise ValueError('input_sequence is not a file: ' + str(input_sequence))\n    if input_type not in ('contig','protein'):\n        raise ValueError('input_type must be contig or protein')\n    if alignment_tool not in ('BLAST','DIAMOND'):\n        raise ValueError('alignment_tool must be BLAST or DIAMOND')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    if card_json and not os.path.isfile(card_json):\n        raise ValueError('card_json is not a file: ' + str(card_json) + '; download CARD card.json before loading a local database')\n    exe=shutil.which('rgi')\n    if not exe:\n        raise ValueError('rgi executable not found on PATH; run the amr pack install.sh first')\n    work=os.path.abspath(os.environ.get('SORCERY_WORK_DIR','.'))\n    os.makedirs(work,exist_ok=True)\n    base=os.path.basename(out_prefix) or 'rgi_results'\n    if card_json:\n        progress(10,'loading local CARD database')\n        try:\n            subprocess.run([exe,'load','--card_json',card_json,'--local'],check=True,capture_output=True,text=True,cwd=work)\n        except subprocess.CalledProcessError as e:\n            blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n            raise RuntimeError('rgi load failed: ' + blob)\n    cmd=[exe,'main','-i',input_sequence,'-o',base,'-t',input_type,'-a',alignment_tool,'-n',str(int(threads)),'-d',data_type,'--clean']\n    if include_loose: cmd.append('--include_loose')\n    if include_nudge: cmd.append('--include_nudge')\n    if low_quality: cmd.append('--low_quality')\n    if card_json: cmd.append('--local')\n    progress(25,'running RGI main')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True,cwd=work)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('RGI main failed: ' + blob)\n    jp=os.path.join(work,base); tp=os.path.join(work,base+'.tab.txt')\n    if not os.path.isfile(jp):\n        raise RuntimeError('RGI completed but did not write JSON output ' + jp)\n    nhits=0; nps=0\n    try:\n        data=json.load(open(jp))\n        for key,val in data.items():\n            if key in ('_metadata','data_type') or not isinstance(val,dict): continue\n            nhits+=1\n            for model in val.values():\n                if isinstance(model,dict) and model.get('type_match') in ('Perfect','Strict'):\n                    nps+=1; break\n    except Exception:\n        nhits=0; nps=0\n    return {'status':'ok','json_results':os.path.abspath(jp),'tab_results':os.path.abspath(tp) if os.path.isfile(tp) else '','n_hits':nhits,'n_perfect_strict':nps}\n",
+        "function_name": "amr_rgi_scan",
+        "alignment_tool": "DIAMOND",
+        "data_type": "amino acid",
+        "include_loose": false,
+        "input_type": "protein",
+        "out_prefix": "rgi_s0610",
+        "threads": 2
+      },
+      "ref": "custom:node_af0001",
+      "title": "RGI: CARD Resistance Prediction",
+      "kind": "script",
+      "label": "RGI: CARD Resistance Prediction",
+      "origin": "custom:node_af0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_sequence",
+          "name": "input_sequence",
+          "dtype": "file",
+          "description": "contig or protein FASTA",
+          "role": "data"
+        },
+        {
+          "id": "input_type",
+          "name": "input_type",
+          "dtype": "string",
+          "description": "contig or protein",
+          "role": "param"
+        },
+        {
+          "id": "alignment_tool",
+          "name": "alignment_tool",
+          "dtype": "string",
+          "description": "BLAST or DIAMOND",
+          "role": "param"
+        },
+        {
+          "id": "data_type",
+          "name": "data_type",
+          "dtype": "string",
+          "description": "CARD data type such as NA, wgs, plasmid, or chromosome",
+          "role": "param"
+        },
+        {
+          "id": "card_json",
+          "name": "card_json",
+          "dtype": "file",
+          "description": "optional CARD card.json payload to load locally",
+          "role": "data"
+        },
+        {
+          "id": "include_loose",
+          "name": "include_loose",
+          "dtype": "bool",
+          "description": "include Loose hits in addition to Perfect/Strict",
+          "role": "param"
+        },
+        {
+          "id": "include_nudge",
+          "name": "include_nudge",
+          "dtype": "bool",
+          "description": "include nudged loose hits",
+          "role": "param"
+        },
+        {
+          "id": "low_quality",
+          "name": "low_quality",
+          "dtype": "bool",
+          "description": "mark input as low quality for ORF calling",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "alignment threads",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output basename inside the work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "json_results",
+          "name": "json_results",
+          "dtype": "file",
+          "description": "RGI JSON result"
+        },
+        {
+          "id": "tab_results",
+          "name": "tab_results",
+          "dtype": "file",
+          "description": "RGI tab.txt result when produced"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "ORF/protein keys in JSON"
+        },
+        {
+          "id": "n_perfect_strict",
+          "name": "n_perfect_strict",
+          "dtype": "int",
+          "description": "entries with Perfect or Strict evidence"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Tidy the RGI hit table with confidence categories",
+      "id": "parse",
+      "params": {
+        "code": "def amr_rgi_parse_results(rgi_table='', include_loose=False, out_file='rgi_amr_hits.csv'):\n    import os, csv\n    if not rgi_table or not os.path.isfile(rgi_table):\n        raise ValueError('rgi_table is not a file: ' + str(rgi_table))\n    rows=[]; counts={'Perfect':0,'Strict':0,'Loose':0}\n    with open(rgi_table,newline='',errors='replace') as fh:\n        rd=csv.DictReader(fh,delimiter='\\t')\n        if not rd.fieldnames:\n            raise ValueError('rgi_table has no tab-delimited header')\n        for rec in rd:\n            norm={str(k).strip().lower():v for k,v in rec.items() if k is not None}\n            cut=(norm.get('cut_off') or '').strip()\n            if cut in counts: counts[cut]+=1\n            if cut=='Loose' and not include_loose: continue\n            rows.append({'orf_id':norm.get('orf_id',''),'contig':norm.get('contig',''),'start':norm.get('start',''),'stop':norm.get('stop',''),'cut_off':cut,'best_hit_aro':norm.get('best_hit_aro','') or norm.get('aro_name',''),'aro_name':norm.get('aro_name',''),'model_type':norm.get('model_type',''),'percent_identity':norm.get('best_identities',''),'snps':norm.get('snp',''),'drug_class':norm.get('drug class','') or norm.get('best_hit_aro_category',''),'resistance_mechanism':norm.get('resistance mechanism',''),'amr_gene_family':norm.get('amr gene family','')})\n    if not rows and not any(counts.values()):\n        raise ValueError('no RGI hit rows found in rgi_table')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cols=['orf_id','contig','start','stop','cut_off','best_hit_aro','aro_name','model_type','percent_identity','snps','drug_class','resistance_mechanism','amr_gene_family']\n    with open(out_path,'w',newline='') as out:\n        wr=csv.DictWriter(out,fieldnames=cols); wr.writeheader(); wr.writerows(rows)\n    return {'status':'ok','table':os.path.abspath(out_path),'n_hits':len(rows),'n_perfect':counts['Perfect'],'n_strict':counts['Strict'],'n_loose':counts['Loose']}\n",
+        "function_name": "amr_rgi_parse_results",
+        "include_loose": false,
+        "out_file": "rgi_hits.csv"
+      },
+      "ref": "custom:node_af0002",
+      "title": "RGI: Parse Results",
+      "kind": "script",
+      "label": "RGI: Parse Results",
+      "origin": "custom:node_af0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "rgi_table",
+          "name": "rgi_table",
+          "dtype": "file",
+          "description": "RGI .tab.txt output",
+          "role": "data"
+        },
+        {
+          "id": "include_loose",
+          "name": "include_loose",
+          "dtype": "bool",
+          "description": "retain Loose rows",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "standardized CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "parse status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "standardized hit CSV"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "rows retained"
+        },
+        {
+          "id": "n_perfect",
+          "name": "n_perfect",
+          "dtype": "int",
+          "description": "Perfect rows observed"
+        },
+        {
+          "id": "n_strict",
+          "name": "n_strict",
+          "dtype": "int",
+          "description": "Strict rows observed"
+        },
+        {
+          "id": "n_loose",
+          "name": "n_loose",
+          "dtype": "int",
+          "description": "Loose rows observed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "protein_in.value",
+      "to": "rgi.input_sequence"
+    },
+    {
+      "from": "card_db.value",
+      "to": "rgi.card_json"
+    },
+    {
+      "from": "rgi.tab_results",
+      "to": "parse.rgi_table"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

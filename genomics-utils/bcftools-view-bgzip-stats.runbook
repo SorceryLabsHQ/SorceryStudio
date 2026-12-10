@@ -1,0 +1,335 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499a976afb1c11",
+  "name": "bcftools-view-bgzip-stats",
+  "meta": {
+    "created": "2026-12-06T04:26:37.802Z",
+    "modified": "2026-12-06T04:26:37.802Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Conda env id shared by all genomics-utils bash nodes (intentional shared control)",
+      "id": "env",
+      "params": {
+        "value": "genomics-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "genomics-biostudio",
+      "kind": "tool",
+      "label": "genomics-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input VCF for the indel filtering chain",
+      "id": "vcf_in",
+      "params": {
+        "value": "~/workspace/data/gwas-demo/array_target.vcf"
+      },
+      "ref": "sys:data:string",
+      "title": "array_target.vcf",
+      "kind": "tool",
+      "label": "array_target.vcf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Keep high-quality indels from the target VCF",
+      "id": "view",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"input.vcf.gz\"\nOUTPUT=\"filtered.vcf.gz\"\nEXPRESSION=\"\"\nREGION=\"\"\nVARIANT_TYPE=\"\"\nSAMPLES=\"\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nargs=()\n[ -n \"$EXPRESSION\" ] && args+=(-i \"$EXPRESSION\")\n[ -n \"$REGION\" ] && args+=(-r \"$REGION\")\n[ -n \"$VARIANT_TYPE\" ] && args+=(-v \"$VARIANT_TYPE\")\n[ -n \"$SAMPLES\" ] && args+=(-s \"$SAMPLES\")\n\nif [[ \"$OUTPUT\" == *.bcf ]]; then args+=(-Ob)\nelif [[ \"$OUTPUT\" == *.gz ]]; then args+=(-Oz); else args+=(-Ov); fi\n\nbcftools view \"${args[@]}\" -o \"$OUTPUT\" \"$INPUT\"\n[[ \"$OUTPUT\" == *.gz ]] && tabix -p vcf -f \"$OUTPUT\"\n[[ \"$OUTPUT\" == *.bcf ]] && bcftools index -f \"$OUTPUT\"\n\nn=$(bcftools view -H \"$OUTPUT\" | wc -l)\necho \"Filtered: $n variants -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ output_vcf=$OUTPUT\"\necho \"__BASH_OUTPUT__ variant_count=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bcftools_view_filter_vcf",
+        "EXPRESSION": "QUAL>20",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1055/filtered.vcf",
+        "VARIANT_TYPE": "indel"
+      },
+      "ref": "custom:bcftools_view_filter_vcf",
+      "title": "bcftools: View / Filter VCF",
+      "kind": "script",
+      "label": "bcftools: View / Filter VCF",
+      "origin": "custom:bcftools_view_filter_vcf",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "any",
+          "description": "Input VCF/BCF",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "any",
+          "description": "Output (.vcf, .vcf.gz or .bcf)",
+          "role": "sink"
+        },
+        {
+          "id": "EXPRESSION",
+          "name": "EXPRESSION",
+          "dtype": "any",
+          "description": "Filter expression e.g. 'QUAL>30 && DP>10' (-i); empty = none",
+          "role": "data"
+        },
+        {
+          "id": "REGION",
+          "name": "REGION",
+          "dtype": "any",
+          "description": "Region e.g. chr1:1000-5000 (-r)",
+          "role": "data"
+        },
+        {
+          "id": "VARIANT_TYPE",
+          "name": "VARIANT_TYPE",
+          "dtype": "any",
+          "description": "snps | indels | mnps | other (-v)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLES",
+          "name": "SAMPLES",
+          "dtype": "list",
+          "description": "Comma-separated samples to keep (-s)",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_vcf",
+          "name": "output_vcf",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "variant_count",
+          "name": "variant_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "bgzip-compress and tabix-index the filtered VCF",
+      "id": "bgz",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"input.vcf\"\nPRESET=\"vcf\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nbgzip -f \"$INPUT\"\ntabix -f -p \"$PRESET\" \"${INPUT}.gz\"\necho \"Compressed + indexed: ${INPUT}.gz\"\n\necho \"__BASH_OUTPUT__ output_file=${INPUT}.gz\"\necho \"__BASH_OUTPUT__ index_file=${INPUT}.gz.tbi\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "htslib_bgzip_tabix",
+        "PRESET": "vcf"
+      },
+      "ref": "custom:htslib_bgzip_tabix",
+      "title": "htslib: bgzip + tabix",
+      "kind": "script",
+      "label": "htslib: bgzip + tabix",
+      "origin": "custom:htslib_bgzip_tabix",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "file",
+          "description": "Uncompressed VCF/BED/GTF",
+          "role": "data"
+        },
+        {
+          "id": "PRESET",
+          "name": "PRESET",
+          "dtype": "any",
+          "description": "vcf | bed | gff (tabix -p)",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_file",
+          "name": "output_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "index_file",
+          "name": "index_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Per-sample variant statistics for the compressed VCF",
+      "id": "stats",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"input.vcf.gz\"\nOUTPUT=\"stats.txt\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nbcftools stats \"$INPUT\" > \"$OUTPUT\"\nsnps=$(grep \"^SN\" \"$OUTPUT\" | grep \"number of SNPs\" | cut -f4)\nindels=$(grep \"^SN\" \"$OUTPUT\" | grep \"number of indels\" | cut -f4)\ntstv=$(grep \"^TSTV\" \"$OUTPUT\" | head -1 | cut -f5)\necho \"stats: SNPs=$snps indels=$indels ts/tv=$tstv\"\n\necho \"__BASH_OUTPUT__ stats_file=$OUTPUT\"\necho \"__BASH_OUTPUT__ n_snps=${snps:-0}\"\necho \"__BASH_OUTPUT__ n_indels=${indels:-0}\"\necho \"__BASH_OUTPUT__ tstv=${tstv:-NA}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bcftools_stats",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1055/bcftools_stats.txt"
+      },
+      "ref": "custom:bcftools_stats",
+      "title": "bcftools: Stats",
+      "kind": "script",
+      "label": "bcftools: Stats",
+      "origin": "custom:bcftools_stats",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "any",
+          "description": "Input VCF/BCF",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output stats file",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "stats_file",
+          "name": "stats_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "n_snps",
+          "name": "n_snps",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "n_indels",
+          "name": "n_indels",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "tstv",
+          "name": "tstv",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "env.value",
+      "to": "view.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "bgz.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "stats.CONDA_ENV"
+    },
+    {
+      "from": "vcf_in.value",
+      "to": "view.INPUT"
+    },
+    {
+      "from": "view.output_vcf",
+      "to": "bgz.INPUT"
+    },
+    {
+      "from": "bgz.output_file",
+      "to": "stats.INPUT"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

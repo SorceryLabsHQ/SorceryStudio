@@ -16,6 +16,7 @@ import { createRelativeLink } from "fumadocs-ui/mdx";
 import { Suspense } from "react";
 import { MarkdownCopyButton } from "fumadocs-ui/layouts/docs/page";
 import { OpenInStudio } from "@/components/open-in-studio";
+import { OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo";
 
 export default function Page(props: PageProps<"/docs/[[...slug]]">) {
   return (
@@ -67,8 +68,25 @@ export async function generateMetadata(
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
+  const url = `${SITE_URL}${page.url}`;
   return {
     title: page.data.title,
     description: page.data.description,
+    alternates: { canonical: url },
+    openGraph: {
+      title: page.data.title,
+      description: page.data.description,
+      url,
+      siteName: SITE_NAME,
+      type: "article",
+      locale: "en_US",
+      images: [OG_IMAGE],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: page.data.title,
+      description: page.data.description,
+      images: [OG_IMAGE.url],
+    },
   };
 }

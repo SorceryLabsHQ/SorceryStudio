@@ -1,0 +1,1423 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24c2114aa9a9ca4",
+  "name": "protei-l1003-complete-de-novo-protein-design-and-",
+  "meta": {
+    "created": "2026-12-06T16:12:46.122Z",
+    "modified": "2026-12-06T16:12:46.122Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "design_rfdiffusion_backbones",
+      "ref": "custom:node_pd0001",
+      "title": "Design: RFdiffusion Backbones",
+      "params": {
+        "code": "def pdesign_rfdiffusion_generate(target_pdb=\"\", contigs=\"A1-10/0 50-80\", hotspot_res=\"\", num_designs=10, repo_path=\"\", output_dir=\"rfdiffusion_out\", noise_scale_ca=0.0, noise_scale_frame=0.0, require_gpu=True, dry_run=False, out_report=\"rfdiffusion_report.json\"):\n    \"\"\"Launch RosettaCommons RFdiffusion binder/backbone generation with hotspot-conditioned contig syntax, exact hydra command capture, and explicit GPU/repo/weight prerequisites.\"\"\"\n    import os, json, shutil, subprocess\n    if not target_pdb or not os.path.isfile(target_pdb): raise ValueError(f\"target_pdb is not a file: {target_pdb!r}; RFdiffusion binder design needs a target structure\")\n    if not contigs or \"/\" not in contigs: raise ValueError(\"contigs must use RFdiffusion contig syntax such as A1-150/0 70-100; a bare length is only for unconditional monomers\")\n    if int(num_designs)<1: raise ValueError(\"num_designs must be positive\")\n    hs=[x.strip() for x in hotspot_res.split(\",\") if x.strip()]\n    for h in hs:\n        if len(h)<2 or not h[0].isalpha() or not h[1:].isdigit(): raise ValueError(f\"hotspot residue {h!r} is invalid; use comma-separated entries like A59,A83\")\n    gpu=False\n    try:\n        import torch; gpu=bool(torch.cuda.is_available())\n    except Exception: gpu=False\n    if require_gpu and not gpu and not dry_run: raise RuntimeError(\"RFdiffusion requires a CUDA-capable GPU. Use a CUDA worker; CPU diffusion is not a practical supported path.\")\n    script=os.path.join(repo_path,\"scripts\",\"run_inference.py\") if repo_path else \"\"\n    if not dry_run:\n        if not repo_path or not os.path.isfile(script): raise RuntimeError(f\"RFdiffusion repository entry point is missing: {script!r}. Clone RosettaCommons/RFdiffusion, install SE3nv, and download model checkpoints.\")\n        if not os.path.isdir(os.path.join(repo_path,\"models\")): raise RuntimeError(\"RFdiffusion models/ checkpoint directory is missing; download Base/Complex checkpoints before inference\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    prefix=os.path.join(outdir,\"design\")\n    cmd=[\"python\",script or \"scripts/run_inference.py\",\"inference.output_prefix=\"+prefix,\"inference.input_pdb=\"+os.path.abspath(target_pdb),\"contigmap.contigs=[\"+contigs+\"]\",\"inference.num_designs=\"+str(int(num_designs)),\"denoiser.noise_scale_ca=\"+str(float(noise_scale_ca)),\"denoiser.noise_scale_frame=\"+str(float(noise_scale_frame))]\n    if hs: cmd.append(\"ppi.hotspot_res=[\"+\",\".join(hs)+\"]\")\n    report={\"tool\":\"RFdiffusion\",\"command\":cmd,\"cwd\":repo_path,\"target_pdb\":os.path.abspath(target_pdb),\"contigs\":contigs,\"hotspot_res\":hs,\"num_designs\":int(num_designs),\"output_dir\":outdir,\"gpu_visible\":gpu,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_contract\":\"final backbones are design_N.pdb; designed residues are poly-Gly because sequence design is delegated to ProteinMPNN/LigandMPNN. .trb files carry contig and mapping metadata.\"}\n    if not dry_run:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running RFdiffusion\")\n        proc=subprocess.run(cmd,cwd=repo_path,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"RFdiffusion failed; inspect report log_tail. Check CUDA, SE3-Transformer install, checkpoints, contig string, and hotspot chain numbering.\")\n    backbones=[]\n    if os.path.isdir(outdir):\n        backbones=sorted(os.path.join(outdir,f) for f in os.listdir(outdir) if f.startswith(\"design_\") and f.endswith(\".pdb\"))\n    report[\"n_backbones\"]=len(backbones); report[\"backbones\"]=backbones; report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"n_backbones\":len(backbones)}); progress(90,\"RFdiffusion report written\")\n    return {\"backbone_dir\":outdir,\"report\":pr,\"n_backbones\":len(backbones),\"status\":report[\"status\"]}",
+        "function_name": "pdesign_rfdiffusion_generate",
+        "contigs": "A1-120/0 60-100",
+        "dry_run": true,
+        "hotspot_res": "A45,A79",
+        "num_designs": 4,
+        "require_gpu": true,
+        "output_dir": "~/workspace/results/T1003/design_rfdiffusion_backbones",
+        "out_report": "~/workspace/results/T1003/design_rfdiffusion_backbones.txt"
+      },
+      "desc": "Design: RFdiffusion Backbones \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Design: RFdiffusion Backbones",
+      "origin": "custom:node_pd0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "target_pdb",
+          "name": "target_pdb",
+          "dtype": "file",
+          "description": "target PDB",
+          "role": "data"
+        },
+        {
+          "id": "contigs",
+          "name": "contigs",
+          "dtype": "string",
+          "description": "RFdiffusion contig string",
+          "role": "param"
+        },
+        {
+          "id": "hotspot_res",
+          "name": "hotspot_res",
+          "dtype": "string",
+          "description": "comma hotspots like A59,A83",
+          "role": "param"
+        },
+        {
+          "id": "num_designs",
+          "name": "num_designs",
+          "dtype": "int",
+          "description": "number of designs",
+          "role": "param"
+        },
+        {
+          "id": "repo_path",
+          "name": "repo_path",
+          "dtype": "file",
+          "description": "RFdiffusion clone",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "noise_scale_ca",
+          "name": "noise_scale_ca",
+          "dtype": "float",
+          "description": "CA noise scale",
+          "role": "param"
+        },
+        {
+          "id": "noise_scale_frame",
+          "name": "noise_scale_frame",
+          "dtype": "float",
+          "description": "frame noise scale",
+          "role": "param"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require CUDA",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command without running",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "backbone_dir",
+          "name": "backbone_dir",
+          "dtype": "file",
+          "description": "backbone directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_backbones",
+          "name": "n_backbones",
+          "dtype": "int",
+          "description": "backbone count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "design_proteinmpnn_sequences",
+      "ref": "custom:node_pd0002",
+      "title": "Design: ProteinMPNN Sequences",
+      "params": {
+        "code": "def pdesign_proteinmpnn_sequences(backbone_pdb=\"\", repo_path=\"\", num_seq_per_target=8, sampling_temp=0.1, seed=0, backbone_noise=0.0, output_dir=\"proteinmpnn_out\", require_gpu=False, dry_run=False, out_fasta=\"proteinmpnn_sequences.fasta\", out_report=\"proteinmpnn_report.json\"):\n    \"\"\"Run vanilla ProteinMPNN sequence design for fixed backbones, using repository-bundled vanilla weights and returning combined FASTA plus provenance.\"\"\"\n    import os, json, subprocess, glob, shutil\n    if not backbone_pdb or not os.path.isfile(backbone_pdb): raise ValueError(f\"backbone_pdb is not a file: {backbone_pdb!r}\")\n    if int(num_seq_per_target)<1 or float(sampling_temp)<=0: raise ValueError(\"num_seq_per_target must be positive and sampling_temp must be >0\")\n    script=os.path.join(repo_path,\"protein_mpnn_run.py\") if repo_path else \"\"\n    weight=os.path.join(repo_path,\"vanilla_model_weights\",\"v_48_020.pt\") if repo_path else \"\"\n    if not dry_run:\n        if not os.path.isfile(script): raise RuntimeError(\"protein_mpnn_run.py not found; clone dauparas/ProteinMPNN and pass repo_path\")\n        if not os.path.isfile(weight): raise RuntimeError(\"vanilla ProteinMPNN weight v_48_020.pt is missing from repo_path/vanilla_model_weights\")\n        if require_gpu:\n            gpu=False\n            try:\n                import torch; gpu=bool(torch.cuda.is_available())\n            except Exception: gpu=False\n            if not gpu: raise RuntimeError(\"require_gpu=True but CUDA is not visible\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    cmd=[\"python\",script or \"protein_mpnn_run.py\",\"--pdb_path\",os.path.abspath(backbone_pdb),\"--out_folder\",outdir,\"--num_seq_per_target\",str(int(num_seq_per_target)),\"--sampling_temp\",str(float(sampling_temp)),\"--seed\",str(int(seed)),\"--backbone_noise\",str(float(backbone_noise)),\"--save_score\",\"1\"]\n    report={\"tool\":\"ProteinMPNN\",\"model\":\"vanilla v_48_020\",\"command\":cmd,\"backbone_pdb\":os.path.abspath(backbone_pdb),\"output_dir\":outdir,\"num_seq_per_target\":int(num_seq_per_target),\"sampling_temp\":float(sampling_temp),\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"sequence_contract\":\"RFdiffusion backbones are poly-Gly; this node performs required sequence assignment but does not itself validate binding.\"}\n    if not dry_run:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running ProteinMPNN\")\n        proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"ProteinMPNN failed; inspect report log_tail for PDB parsing, CUDA, or dependency errors\")\n    fastas=glob.glob(os.path.join(outdir,\"seqs\",\"*.fa\"))+glob.glob(os.path.join(outdir,\"seqs\",\"*.fasta\"))\n    pf=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_fasta); nseq=0\n    if fastas:\n        with open(pf,\"w\") as oh:\n            for f in sorted(fastas):\n                txt=open(f).read(); oh.write(txt if txt.endswith(\"\\n\") else txt+\"\\n\"); nseq += sum(1 for x in txt.splitlines() if x.startswith(\">\"))\n    elif dry_run:\n        open(pf,\"w\").write(\"\")\n    report[\"n_sequences\"]=int(nseq); report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"n_sequences\":nseq}); progress(90,\"ProteinMPNN report written\")\n    return {\"sequence_fasta\":pf,\"output_dir\":outdir,\"report\":pr,\"n_sequences\":int(nseq),\"status\":report[\"status\"]}",
+        "function_name": "pdesign_proteinmpnn_sequences",
+        "dry_run": true,
+        "num_seq_per_target": 2,
+        "require_gpu": true,
+        "seed": 42,
+        "output_dir": "~/workspace/results/T1003/design_proteinmpnn_sequences",
+        "out_fasta": "~/workspace/results/T1003/design_proteinmpnn_sequences.txt",
+        "out_report": "~/workspace/results/T1003/design_proteinmpnn_sequences.txt"
+      },
+      "desc": "Design: ProteinMPNN Sequences \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Design: ProteinMPNN Sequences",
+      "origin": "custom:node_pd0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "backbone_pdb",
+          "name": "backbone_pdb",
+          "dtype": "file",
+          "description": "backbone PDB",
+          "role": "data"
+        },
+        {
+          "id": "repo_path",
+          "name": "repo_path",
+          "dtype": "file",
+          "description": "ProteinMPNN clone",
+          "role": "data"
+        },
+        {
+          "id": "num_seq_per_target",
+          "name": "num_seq_per_target",
+          "dtype": "int",
+          "description": "sequences per backbone",
+          "role": "param"
+        },
+        {
+          "id": "sampling_temp",
+          "name": "sampling_temp",
+          "dtype": "float",
+          "description": "sampling temperature",
+          "role": "param"
+        },
+        {
+          "id": "seed",
+          "name": "seed",
+          "dtype": "int",
+          "description": "random seed",
+          "role": "param"
+        },
+        {
+          "id": "backbone_noise",
+          "name": "backbone_noise",
+          "dtype": "float",
+          "description": "backbone noise",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require CUDA",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command without running",
+          "role": "param"
+        },
+        {
+          "id": "out_fasta",
+          "name": "out_fasta",
+          "dtype": "file",
+          "description": "combined FASTA",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "sequence_fasta",
+          "name": "sequence_fasta",
+          "dtype": "file",
+          "description": "designed sequences"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "output directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_sequences",
+          "name": "n_sequences",
+          "dtype": "int",
+          "description": "sequence count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "structure_colabfold_predict",
+      "ref": "custom:node_sp0001",
+      "title": "Structure: ColabFold Predict",
+      "params": {
+        "code": "def spred_colabfold_predict(input_fasta=\"\", output_dir=\"colabfold_out\", num_models=5, num_recycles=3, rank_by=\"auto\", use_amber=False, msa_mode=\"mmseqs2_uniref_env\", require_gpu=True, dry_run=False, out_report=\"colabfold_report.json\"):\n    \"\"\"Run ColabFold/AlphaFold-Multimer through the colabfold_batch CLI with explicit GPU, executable, FASTA, and ranking controls; dry_run writes the exact command without prediction.\"\"\"\n    import os, json, shutil, subprocess\n    if not input_fasta or not os.path.isfile(input_fasta): raise ValueError(f\"input_fasta is not a file: {input_fasta!r}\")\n    if int(num_models)<1 or int(num_recycles)<0: raise ValueError(\"num_models must be >=1 and num_recycles must be >=0\")\n    if rank_by not in (\"auto\",\"plddt\",\"ptm\",\"iptm\",\"multimer\"): raise ValueError(\"rank_by must be auto, plddt, ptm, iptm, or multimer\")\n    seqs=sum(1 for line in open(input_fasta) if line.startswith(\">\"))\n    if seqs==0: raise ValueError(\"input_fasta contains no FASTA headers\")\n    gpu=False\n    try:\n        import torch; gpu=bool(torch.cuda.is_available())\n    except Exception: gpu=False\n    if require_gpu and not gpu and not dry_run: raise RuntimeError(\"ColabFold prediction requires a CUDA-capable GPU for practical use. Install/configure CUDA torch or set require_gpu=False only for small CPU trials.\")\n    exe=shutil.which(\"colabfold_batch\")\n    if not exe and not dry_run: raise RuntimeError(\"colabfold_batch was not found on PATH. Install with pip install colabfold and ensure its environment is active.\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    cmd=[exe or \"colabfold_batch\",input_fasta,outdir,\"--num-models\",str(int(num_models)),\"--num-recycle\",str(int(num_recycles)),\"--rank\",rank_by,\"--msa-mode\",msa_mode]\n    if use_amber: cmd += [\"--amber\",\"--num-relax\",\"1\"]\n    report={\"tool\":\"colabfold_batch\",\"command\":cmd,\"input_fasta\":os.path.abspath(input_fasta),\"n_sequences\":seqs,\"output_dir\":outdir,\"rank_by\":rank_by,\"use_amber\":bool(use_amber),\"gpu_required\":bool(require_gpu),\"gpu_visible\":gpu,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"citation\":\"Mirdita et al. ColabFold: making protein folding accessible to all. Nature Methods 2022.\"}\n    if dry_run:\n        pass\n    else:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running colabfold_batch\")\n        proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"colabfold_batch failed; inspect report log_tail. Common causes are missing weights, GPU memory, or MMseqs2 server/network failure.\")\n    models=[]\n    if os.path.isdir(outdir):\n        for root,dirs,files in os.walk(outdir):\n            for f in files:\n                if f.endswith((\".pdb\",\".cif\")) and \"rank\" in f: models.append(os.path.join(root,f))\n    report[\"n_models\"]=len(models); report[\"models\"]=sorted(models); report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({k:report[k] for k in (\"status\",\"n_models\",\"gpu_visible\")}); progress(90,\"ColabFold report written\")\n    return {\"prediction_dir\":outdir,\"report\":pr,\"n_models\":len(models),\"status\":report[\"status\"]}",
+        "function_name": "spred_colabfold_predict",
+        "dry_run": true,
+        "num_recycles": 3,
+        "num_models": 1,
+        "output_dir": "~/workspace/results/T1003/structure_colabfold_predict",
+        "out_report": "~/workspace/results/T1003/structure_colabfold_predict.txt"
+      },
+      "desc": "Structure: ColabFold Predict \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Structure: ColabFold Predict",
+      "origin": "custom:node_sp0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_fasta",
+          "name": "input_fasta",
+          "dtype": "file",
+          "description": "input FASTA",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "num_models",
+          "name": "num_models",
+          "dtype": "int",
+          "description": "models per sequence",
+          "role": "param"
+        },
+        {
+          "id": "num_recycles",
+          "name": "num_recycles",
+          "dtype": "int",
+          "description": "recycles",
+          "role": "param"
+        },
+        {
+          "id": "rank_by",
+          "name": "rank_by",
+          "dtype": "string",
+          "description": "auto/plddt/ptm/iptm/multimer",
+          "role": "param"
+        },
+        {
+          "id": "use_amber",
+          "name": "use_amber",
+          "dtype": "bool",
+          "description": "relax top model with AMBER",
+          "role": "param"
+        },
+        {
+          "id": "msa_mode",
+          "name": "msa_mode",
+          "dtype": "string",
+          "description": "ColabFold MSA mode",
+          "role": "param"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require CUDA GPU",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command/report without running",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "prediction_dir",
+          "name": "prediction_dir",
+          "dtype": "file",
+          "description": "prediction directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_models",
+          "name": "n_models",
+          "dtype": "int",
+          "description": "ranked model count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "structure_extract_confidence",
+      "ref": "custom:node_sp0003",
+      "title": "Structure: Chai-1 Predict",
+      "params": {
+        "code": "def spred_chai_predict(input_fasta=\"\", output_dir=\"chai_out\", use_msa_server=False, num_trunk_recycles=3, num_diffn_timesteps=200, num_diffn_samples=5, require_gpu=True, dry_run=False, out_report=\"chai_report.json\"):\n    \"\"\"Run Chai-1 through the `chai-lab fold` CLI with explicit Linux/CUDA requirements and honest handling of mmCIF/NPZ outputs.\"\"\"\n    import os, json, shutil, subprocess, platform\n    if not input_fasta or not os.path.isfile(input_fasta): raise ValueError(f\"input_fasta is not a file: {input_fasta!r}\")\n    if sum(1 for x in open(input_fasta) if x.startswith(\">\"))==0: raise ValueError(\"input_fasta contains no FASTA records\")\n    if int(num_trunk_recycles)<1 or int(num_diffn_timesteps)<1 or int(num_diffn_samples)<1: raise ValueError(\"recycles, diffusion timesteps, and diffusion samples must be positive\")\n    gpu=False\n    try:\n        import torch; gpu=bool(torch.cuda.is_available())\n    except Exception: gpu=False\n    if require_gpu and (not gpu or platform.system().lower()!=\"linux\") and not dry_run: raise RuntimeError(\"Chai-1 officially requires Linux with a CUDA GPU. This host does not expose that capability; install/run on a CUDA Linux worker or set require_gpu=False only if you have a supported custom build.\")\n    exe=shutil.which(\"chai-lab\")\n    if not exe and not dry_run: raise RuntimeError(\"chai-lab CLI was not found on PATH. Install with pip install chai_lab==0.6.1.\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    cmd=[exe or \"chai-lab\",\"fold\",input_fasta,outdir,\"--num-trunk-recycles\",str(int(num_trunk_recycles)),\"--num-diffn-timesteps\",str(int(num_diffn_timesteps)),\"--num-diffn-samples\",str(int(num_diffn_samples))]\n    if use_msa_server: cmd.append(\"--use-msa-server\")\n    report={\"tool\":\"chai-lab\",\"command\":cmd,\"input_fasta\":os.path.abspath(input_fasta),\"output_dir\":outdir,\"use_msa_server\":bool(use_msa_server),\"gpu_visible\":gpu,\"platform\":platform.system(),\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_contract\":\"Chai writes pred.model_idx_N.cif and scores.model_idx_N.npz; structures are mmCIF, not PDB.\"}\n    if not dry_run:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running Chai-1\")\n        proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"chai-lab fold failed; inspect report log_tail. Verify CUDA torch, GPU memory, input FASTA chain types, and MSA/server settings.\")\n    models=[]\n    if os.path.isdir(outdir):\n        for f in os.listdir(outdir):\n            if f.startswith(\"pred.model_idx_\") and f.endswith(\".cif\"): models.append(os.path.join(outdir,f))\n    report[\"n_models\"]=len(models); report[\"models\"]=sorted(models); report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"n_models\":len(models)}); progress(90,\"Chai report written\")\n    return {\"prediction_dir\":outdir,\"report\":pr,\"n_models\":len(models),\"status\":report[\"status\"]}",
+        "function_name": "spred_chai_predict",
+        "out_report": "~/workspace/results/T1003/structure_extract_confidence.txt"
+      },
+      "desc": "Structure: Chai-1 Predict \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Structure: Chai-1 Predict",
+      "origin": "custom:node_sp0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_fasta",
+          "name": "input_fasta",
+          "dtype": "file",
+          "description": "Chai FASTA input",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "use_msa_server",
+          "name": "use_msa_server",
+          "dtype": "bool",
+          "description": "use hosted MSA server",
+          "role": "param"
+        },
+        {
+          "id": "num_trunk_recycles",
+          "name": "num_trunk_recycles",
+          "dtype": "int",
+          "description": "trunk recycles",
+          "role": "param"
+        },
+        {
+          "id": "num_diffn_timesteps",
+          "name": "num_diffn_timesteps",
+          "dtype": "int",
+          "description": "diffusion timesteps",
+          "role": "param"
+        },
+        {
+          "id": "num_diffn_samples",
+          "name": "num_diffn_samples",
+          "dtype": "int",
+          "description": "diffusion samples",
+          "role": "param"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require Linux CUDA GPU",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command/report without running",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "prediction_dir",
+          "name": "prediction_dir",
+          "dtype": "file",
+          "description": "prediction directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_models",
+          "name": "n_models",
+          "dtype": "int",
+          "description": "model count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "design_ipsae_interface_score",
+      "ref": "custom:node_pd0007",
+      "title": "Design: ipSAE Interface Score",
+      "params": {
+        "code": "def pdesign_ipsae_score_interface(structure_file=\"\", pae_file=\"\", ipsae_script=\"\", pae_cutoff=10.0, dist_cutoff=10.0, output_dir=\"ipsae_out\", dry_run=False, out_table=\"ipsae_scores.csv\", out_report=\"ipsae_report.json\"):\n    \"\"\"Score interchain interfaces with Dunbrack ipSAE by running ipsae.py on copied local inputs and parsing the chain-pair score file.\"\"\"\n    import os, json, shutil, subprocess\n    import pandas as pd\n    if not structure_file or not os.path.isfile(structure_file): raise ValueError(f\"structure_file is not a file: {structure_file!r}\")\n    if not pae_file or not os.path.isfile(pae_file): raise ValueError(f\"pae_file is not a file: {pae_file!r}\")\n    if not structure_file.lower().endswith((\".pdb\",\".cif\")): raise ValueError(\"structure_file must be PDB or mmCIF\")\n    if not pae_file.lower().endswith((\".json\",\".npz\")): raise ValueError(\"pae_file must be AF JSON or Boltz NPZ\")\n    if float(pae_cutoff)<=0 or float(dist_cutoff)<=0: raise ValueError(\"PAE and distance cutoffs must be positive\")\n    if not ipsae_script or not os.path.isfile(ipsae_script):\n        if not dry_run: raise RuntimeError(\"ipsae_script is missing. Download ipsae.py from DunbrackLab/IPSAE and pass its path; AF2 commonly uses 15/15 cutoffs while AF3/Boltz examples use 10/10.\")\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); outdir=os.path.join(wd,output_dir) if not os.path.isabs(output_dir) else output_dir; os.makedirs(outdir,exist_ok=True)\n    ls=os.path.join(outdir,os.path.basename(structure_file)); lp=os.path.join(outdir,os.path.basename(pae_file))\n    shutil.copyfile(structure_file,ls); shutil.copyfile(pae_file,lp)\n    cmd=[\"python\",ipsae_script or \"ipsae.py\",lp,ls,str(float(pae_cutoff)),str(float(dist_cutoff))]\n    stem=os.path.splitext(ls)[0]+\"_\"+str(int(float(pae_cutoff))).zfill(2)+\"_\"+str(int(float(dist_cutoff))).zfill(2)+\".txt\"\n    report={\"tool\":\"ipSAE\",\"command\":cmd,\"structure_file\":os.path.abspath(structure_file),\"pae_file\":os.path.abspath(pae_file),\"pae_cutoff\":float(pae_cutoff),\"dist_cutoff\":float(dist_cutoff),\"expected_chain_table\":stem,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_columns\":[\"ipSAE\",\"ipSAE_d0chn\",\"ipSAE_d0dom\",\"ipTM_af\",\"ipTM_d0chn\",\"pDockQ\",\"pDockQ2\",\"LIS\"],\"triage_contract\":\"ipSAE_min >0.61 is a stringent in-silico binder triage gate, not proof of experimental binding.\"}\n    rows=[]; minv=None\n    if not dry_run:\n        progress(20,\"running ipSAE\")\n        proc=subprocess.run(cmd,cwd=outdir,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0 or not os.path.isfile(stem):\n            json.dump(report,open(os.path.join(wd,out_report),\"w\"),indent=2); raise RuntimeError(\"ipSAE failed or did not produce its chain-pair TSV. Check chain count, matching PAE dimension, structure format, and cutoff choices.\")\n        df=pd.read_csv(stem,sep=r\"\\s+\",engine=\"python\")\n        if \"ipSAE\" not in df.columns: raise RuntimeError(f\"ipSAE output lacks ipSAE column; got {list(df.columns)}\")\n        df=df[df.get(\"Type\",\"max\")==\"max\"] if \"Type\" in df.columns else df\n        rows=df.to_dict(\"records\"); minv=float(pd.to_numeric(df[\"ipSAE\"],errors=\"coerce\").min()) if len(df) else None\n    pt=os.path.join(wd,out_table); pd.DataFrame(rows).to_csv(pt,index=False)\n    report[\"n_chain_pair_rows\"]=len(rows); report[\"ipsae_min\"]=minv; report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(wd,out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"ipsae_min\":minv}); progress(90,\"ipSAE report written\")\n    return {\"score_table\":pt,\"report\":pr,\"ipsae_min\":minv,\"n_rows\":len(rows),\"status\":report[\"status\"]}",
+        "function_name": "pdesign_ipsae_score",
+        "out_table": "~/workspace/results/T1003/design_ipsae_interface_score.csv",
+        "out_report": "~/workspace/results/T1003/design_ipsae_interface_score.txt",
+        "output_dir": "~/workspace/results/T1003/design_ipsae_interface_score"
+      },
+      "desc": "Design: ipSAE Interface Score \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Design: ipSAE Interface Score",
+      "origin": "custom:node_pd0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "structure_file",
+          "name": "structure_file",
+          "dtype": "file",
+          "description": "PDB/mmCIF structure",
+          "role": "data"
+        },
+        {
+          "id": "pae_file",
+          "name": "pae_file",
+          "dtype": "file",
+          "description": "PAE JSON/NPZ",
+          "role": "data"
+        },
+        {
+          "id": "ipsae_script",
+          "name": "ipsae_script",
+          "dtype": "file",
+          "description": "ipsae.py path",
+          "role": "data"
+        },
+        {
+          "id": "pae_cutoff",
+          "name": "pae_cutoff",
+          "dtype": "float",
+          "description": "PAE cutoff \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "dist_cutoff",
+          "name": "dist_cutoff",
+          "dtype": "float",
+          "description": "CA distance cutoff \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "working output directory",
+          "role": "sink"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command without running",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "score CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "score_table",
+          "name": "score_table",
+          "dtype": "table",
+          "description": "chain-pair score table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "ipsae_min",
+          "name": "ipsae_min",
+          "dtype": "float",
+          "description": "minimum max-direction ipSAE"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "chain-pair rows"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 398
+      }
+    },
+    {
+      "id": "design_cluster_dereplicate",
+      "ref": "custom:node_pd0009",
+      "title": "Design: Cluster Dereplicate",
+      "params": {
+        "code": "def pdesign_cluster_dereplicate(input_fasta=\"\", identity_threshold=0.9, query_structure_dir=\"\", reference_structure_dir=\"\", output_prefix=\"clusters\", out_table=\"sequence_clusters.csv\", out_representatives=\"representative_sequences.fasta\", out_report=\"cluster_report.json\"):\n    \"\"\"Cluster/dereplicate designed sequences by explicit ungapped positional identity, emit representative FASTA, and optionally run Foldseek novelty search when structures plus executable are supplied.\"\"\"\n    import os, json, shutil, subprocess, tempfile\n    if not input_fasta or not os.path.isfile(input_fasta): raise ValueError(f\"input_fasta is not a file: {input_fasta!r}\")\n    if not (0<float(identity_threshold)<=1): raise ValueError(\"identity_threshold must be in (0,1]\")\n    seqs=[]; name=None; chunks=[]\n    for line in open(input_fasta):\n        line=line.strip()\n        if line.startswith(\">\"):\n            if name is not None: seqs.append((name,\"\".join(chunks).upper()))\n            name=line[1:].split()[0]; chunks=[]\n        elif line: chunks.append(line)\n    if name is not None: seqs.append((name,\"\".join(chunks).upper()))\n    if len(seqs)<2: raise ValueError(\"input_fasta must contain at least two sequences\")\n    ids=[x[0] for x in seqs]\n    if len(ids)!=len(set(ids)): raise ValueError(\"FASTA identifiers must be unique\")\n    bad=[n for n,s in seqs if not s or any(c not in \"ACDEFGHIKLMNPQRSTVWYX*-\" for c in s)]\n    if bad: raise ValueError(\"sequences contain invalid/non-protein characters in: \"+\",\".join(bad[:5]))\n    progress(20,\"computing pairwise identities\")\n    n=len(seqs); ident=[[0.0]*n for _ in range(n)]\n    for i in range(n):\n        for j in range(i,n):\n            a=seqs[i][1]; b=seqs[j][1]; m=min(len(a),len(b)); matches=sum(1 for k in range(m) if a[k]==b[k]); val=matches/max(len(a),len(b),1)\n            ident[i][j]=ident[j][i]=val\n    assigned=set(); rows=[]; reps=[]; cid=0\n    for i,(nm,seq) in enumerate(seqs):\n        if nm in assigned: continue\n        cid+=1; members=[nm]; assigned.add(nm)\n        for j in range(i+1,n):\n            if seqs[j][0] not in assigned and ident[i][j]>=float(identity_threshold): members.append(seqs[j][0]); assigned.add(seqs[j][0])\n        reps.append((nm,seq))\n        for mem in members:\n            k=ids.index(mem); rows.append({\"cluster_id\":cid,\"representative\":nm,\"member\":mem,\"is_representative\":mem==nm,\"identity_to_representative\":ident[i][k],\"length\":len(seqs[k][1])})\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\")\n    novelty={\"status\":\"not_requested\",\"foldseek_executable\":None,\"hits_table\":None,\"command\":None}\n    if reference_structure_dir or query_structure_dir:\n        if not query_structure_dir or not os.path.isdir(query_structure_dir): raise ValueError(\"query_structure_dir must be a directory of designed PDB/mmCIF structures when structural novelty is requested\")\n        if not os.path.exists(reference_structure_dir): raise ValueError(f\"reference_structure_dir/database does not exist: {reference_structure_dir!r}\")\n        exe=shutil.which(\"foldseek\")\n        novelty[\"foldseek_executable\"]=exe\n        if not exe: raise RuntimeError(\"foldseek is not on PATH; install Foldseek or omit structural novelty search\")\n        if not any(f.endswith((\".pdb\",\".cif\",\".pdb.gz\",\".cif.gz\")) for f in os.listdir(query_structure_dir)): raise ValueError(\"query_structure_dir contains no PDB/mmCIF structures for Foldseek\")\n        hits=os.path.join(wd,output_prefix+\"_foldseek_hits.tsv\"); tmpdir=os.path.join(wd,output_prefix+\"_foldseek_tmp\"); os.makedirs(tmpdir,exist_ok=True)\n        cmd=[exe,\"easy-search\",query_structure_dir,reference_structure_dir,hits,tmpdir,\"--format-output\",\"query,target,alntmscore,lddt,evalue,bits\"]\n        progress(55,\"running Foldseek novelty search\")\n        proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        novelty[\"command\"]=cmd; novelty[\"hits_table\"]=hits; novelty[\"subprocess_returncode\"]=proc.returncode\n        if proc.returncode!=0: raise RuntimeError(\"foldseek easy-search failed: \"+\"\\n\".join(proc.stdout.splitlines()[-20:]))\n        best={}\n        if os.path.isfile(hits):\n            for line in open(hits):\n                parts=line.rstrip().split(\"\t\")\n                if len(parts)>=6:\n                    q=os.path.basename(parts[0]); tm=float(parts[2]); ev=float(parts[4])\n                    if q not in best or tm>best[q][\"alntmscore\"]: best[q]={\"target\":parts[1],\"alntmscore\":tm,\"lddt\":float(parts[3]),\"evalue\":ev,\"bits\":float(parts[5])}\n        novelty[\"status\"]=\"complete\"; novelty[\"best_hits\"]=best; novelty[\"n_queries_with_hits\"]=len(best)\n    pt=os.path.join(wd,out_table); prf=os.path.join(wd,out_representatives); pr=os.path.join(wd,out_report)\n    import pandas as pd\n    df=pd.DataFrame(rows); df.to_csv(pt,index=False)\n    with open(prf,\"w\") as oh:\n        for nm,seq in reps: oh.write(\">\"+nm+\"\\n\"+seq+\"\\n\")\n    sizes=df.groupby(\"cluster_id\").size().tolist()\n    report={\"n_input_sequences\":n,\"n_clusters\":int(cid),\"identity_threshold\":float(identity_threshold),\"cluster_sizes\":sizes,\"largest_cluster\":int(max(sizes)),\"representatives\":[x[0] for x in reps],\"identity_definition\":\"ungapped positional matches divided by max sequence length; no evolutionary alignment or gap model\",\"foldseek_novelty\":novelty,\"diversity_contract\":\"Representatives are greedy first-sequence centroids at the chosen identity threshold. For design campaigns, combine sequence dereplication with structural novelty and QC ranking; do not equate sequence distance with binding diversity.\"}\n    json.dump(report,open(pr,\"w\"),indent=2); display({\"n_clusters\":cid,\"n_input\":n}); progress(90,\"clusters written\")\n    return {\"cluster_table\":pt,\"representative_fasta\":prf,\"report\":pr,\"n_clusters\":int(cid),\"n_input_sequences\":n,\"status\":\"ok\"}",
+        "function_name": "pdesign_cluster_dereplicate",
+        "identity_threshold": 0.85,
+        "out_table": "~/workspace/results/T1003/design_cluster_dereplicate.csv",
+        "out_representatives": "~/workspace/results/T1003/design_cluster_dereplicate.txt",
+        "out_report": "~/workspace/results/T1003/design_cluster_dereplicate.txt",
+        "output_prefix": "~/workspace/results/T1003/design_cluster_dereplicate"
+      },
+      "desc": "Design: Cluster Dereplicate \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Design: Cluster Dereplicate",
+      "origin": "custom:node_pd0009",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_fasta",
+          "name": "input_fasta",
+          "dtype": "file",
+          "description": "designed sequence FASTA",
+          "role": "data"
+        },
+        {
+          "id": "identity_threshold",
+          "name": "identity_threshold",
+          "dtype": "float",
+          "description": "cluster identity threshold",
+          "role": "param"
+        },
+        {
+          "id": "query_structure_dir",
+          "name": "query_structure_dir",
+          "dtype": "file",
+          "description": "optional directory of designed structures for Foldseek novelty search",
+          "role": "data"
+        },
+        {
+          "id": "reference_structure_dir",
+          "name": "reference_structure_dir",
+          "dtype": "file",
+          "description": "optional reference structure directory",
+          "role": "data"
+        },
+        {
+          "id": "output_prefix",
+          "name": "output_prefix",
+          "dtype": "string",
+          "description": "output prefix metadata",
+          "role": "sink"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "cluster CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_representatives",
+          "name": "out_representatives",
+          "dtype": "file",
+          "description": "representative FASTA",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "cluster_table",
+          "name": "cluster_table",
+          "dtype": "table",
+          "description": "cluster assignments"
+        },
+        {
+          "id": "representative_fasta",
+          "name": "representative_fasta",
+          "dtype": "file",
+          "description": "representative sequences"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "cluster report"
+        },
+        {
+          "id": "n_clusters",
+          "name": "n_clusters",
+          "dtype": "int",
+          "description": "cluster count"
+        },
+        {
+          "id": "n_input_sequences",
+          "name": "n_input_sequences",
+          "dtype": "int",
+          "description": "input count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 372
+      }
+    },
+    {
+      "id": "foldseek_easysearch",
+      "ref": "custom:node_ss0001",
+      "title": "Foldseek: EasySearch",
+      "params": {
+        "code": "def foldseek_search(query='', target_dir='', sensitivity=7.5, threads=2, out_file='foldseek_hits.tsv'):\n    '''Run foldseek easy-search. target_dir may be a directory of PDB/mmCIF files, a database directory made by Foldseek: CreateDB, or a direct database prefix. If no structural target is present, an explicit empty hits table is written.'''\n    import os\n    import subprocess\n    import shutil\n    import uuid\n    import glob\n    import pandas as pd\n\n    if not query or not os.path.exists(query):\n        raise ValueError('query is not a file or directory: ' + str(query))\n    if not target_dir or not os.path.exists(target_dir):\n        raise ValueError('target_dir is not a file or directory: ' + str(target_dir))\n    if float(sensitivity) < 1.0 or float(sensitivity) > 10.0:\n        raise ValueError('sensitivity must be between 1 and 10')\n    if int(threads) < 1:\n        raise ValueError('threads must be at least 1')\n    exe = shutil.which('foldseek')\n    if not exe:\n        raise ValueError('foldseek binary not found on PATH; run the structure-search pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    out_path = os.path.join(workdir, out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    target_arg = ''\n    if os.path.isdir(target_dir):\n        dbprefix = os.path.join(target_dir, 'foldseekdb')\n        if glob.glob(dbprefix + '*'):\n            target_arg = dbprefix\n        else:\n            nstruct = 0\n            for root, dirs, files in os.walk(target_dir):\n                for fn in files:\n                    low = fn.lower()\n                    if low.endswith(('.pdb', '.cif', '.mmcif', '.pdb.gz', '.cif.gz', '.mmcif.gz')):\n                        nstruct += 1\n            if nstruct:\n                target_arg = target_dir\n    else:\n        if os.path.isfile(target_dir) or glob.glob(target_dir + '*'):\n            target_arg = target_dir\n    fmt = 'query,target,fident,alnlen,mismatch,gapopen,qstart,qend,tstart,tend,evalue,bits,qcov,tcov,qtmscore,ttmscore,alntmscore'\n    cols = fmt.split(',')\n    empty_note = ''\n    raw = os.path.join(workdir, '_foldseek_raw_' + uuid.uuid4().hex[:10] + '.tsv')\n    if not target_arg:\n        empty_note = 'no PDB/mmCIF files or foldseekdb prefix found in target; wrote an empty hits table'\n        df = pd.DataFrame(columns=cols)\n    else:\n        tmpdir = os.path.join(workdir, '_foldseek_tmp_' + uuid.uuid4().hex[:10])\n        os.makedirs(tmpdir, exist_ok=True)\n        progress(20, 'running foldseek easy-search')\n        cmd = [exe, 'easy-search', query, target_arg, raw, tmpdir, '--format-output', fmt, '-s', str(float(sensitivity)), '--threads', str(int(threads))]\n        try:\n            subprocess.run(cmd, check=True, capture_output=True, text=True)\n        except subprocess.CalledProcessError as e:\n            blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1600:]\n            raise RuntimeError('foldseek easy-search failed: ' + blob)\n        if os.path.isfile(raw) and os.path.getsize(raw) > 0:\n            df = pd.read_csv(raw, sep=chr(9), header=None, names=cols)\n        else:\n            empty_note = 'foldseek produced no hits'\n            df = pd.DataFrame(columns=cols)\n    df.to_csv(out_path, sep=chr(9), index=False)\n    tm = pd.Series(dtype='float64')\n    if 'alntmscore' in df.columns:\n        tm = pd.to_numeric(df['alntmscore'], errors='coerce')\n    elif 'qtmscore' in df.columns:\n        tm = pd.to_numeric(df['qtmscore'], errors='coerce')\n    ev = pd.to_numeric(df['evalue'], errors='coerce') if 'evalue' in df.columns else pd.Series(dtype='float64')\n    best_tm = float(tm.max()) if len(tm) and tm.notna().any() else 0.0\n    best_ev = float(ev.min()) if len(ev) and ev.notna().any() else None\n    progress(100, 'foldseek search complete')\n    return {'hits': out_path, 'n_hits': int(len(df)), 'best_tmscore': best_tm, 'best_evalue': best_ev, 'note': empty_note or 'ok'}\n",
+        "function_name": "foldseek_search",
+        "threads": 2,
+        "sensitivity": 8.5,
+        "out_file": "~/workspace/results/T1003/foldseek_easysearch.txt"
+      },
+      "desc": "Foldseek: EasySearch \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Foldseek: EasySearch",
+      "origin": "custom:node_ss0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "query",
+          "name": "query",
+          "dtype": "file",
+          "description": "query PDB/mmCIF, structure directory, database, or sequence FASTA when a ProstT5-capable foldseek is configured",
+          "role": "data"
+        },
+        {
+          "id": "target_dir",
+          "name": "target_dir",
+          "dtype": "file",
+          "description": "target PDB/mmCIF directory, CreateDB output directory, or database prefix",
+          "role": "data"
+        },
+        {
+          "id": "sensitivity",
+          "name": "sensitivity",
+          "dtype": "float",
+          "description": "foldseek -s sensitivity",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "search threads",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output hits TSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "hits",
+          "name": "hits",
+          "dtype": "file",
+          "description": "tab-separated structural hits table"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "number of hits"
+        },
+        {
+          "id": "best_tmscore",
+          "name": "best_tmscore",
+          "dtype": "float",
+          "description": "best alignment TM-score, 0 when empty"
+        },
+        {
+          "id": "best_evalue",
+          "name": "best_evalue",
+          "dtype": "float",
+          "description": "lowest e-value, null when empty"
+        },
+        {
+          "id": "note",
+          "name": "note",
+          "dtype": "string",
+          "description": "status note, including empty-target explanations"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 744
+      }
+    },
+    {
+      "id": "structure_parse_hits",
+      "ref": "custom:node_ss0005",
+      "title": "Structure: Parse Hits",
+      "params": {
+        "code": "def structure_parse(hits='', out_file='structure_hits.csv'):\n    '''Parse headed or headerless foldseek/mmseqs hit tables. identity and coverage are normalized to fractions; e-value sorts ascending when present, otherwise score/TM-score/bitscore sorts descending. Generic tables are accepted degenerately and simply ranked by their first numeric column.'''\n    import os\n    import pandas as pd\n\n    if not hits or not os.path.isfile(hits):\n        raise ValueError('hits is not a file: ' + str(hits))\n    if os.path.getsize(hits) == 0:\n        raise ValueError('hits file is empty: ' + str(hits))\n    with open(hits, errors='replace') as fh:\n        first = fh.readline().strip().lower()\n    headed = any(x in first for x in ('query', 'target', 'pident', 'fident', 'evalue', 'bits', 'tmscore', 'qseqid', 'sseqid'))\n    try:\n        if headed:\n            df = pd.read_csv(hits, sep=None, engine='python')\n        else:\n            df = pd.read_csv(hits, sep=None, engine='python', header=None)\n    except Exception as e:\n        raise ValueError('could not parse hits table ' + str(hits) + ': ' + str(e))\n    standard = ['query', 'target', 'pident', 'alnlen', 'mismatch', 'gapopen', 'qstart', 'qend', 'tstart', 'tend', 'evalue', 'bits', 'qcov', 'tcov', 'qtmscore', 'ttmscore', 'alntmscore']\n    if not headed:\n        if df.shape[1] >= 12:\n            names = standard[:df.shape[1]]\n            while len(names) < df.shape[1]:\n                names.append('extra' + str(len(names) + 1))\n            df.columns = names\n        else:\n            df.columns = ['col' + str(i + 1) for i in range(df.shape[1])]\n    df.columns = [str(c).strip().lstrip('#').lower() for c in df.columns]\n    if not headed and 'pident' in df.columns and len(df):\n        trial_ident = pd.to_numeric(df['pident'], errors='coerce')\n        if trial_ident.notna().any() and float(trial_ident.max()) <= 1.0:\n            df = df.rename(columns={'pident': 'fident'})\n    if 'qseqid' in df.columns and 'query' not in df.columns:\n        df['query'] = df['qseqid']\n    if 'sseqid' in df.columns and 'target' not in df.columns:\n        df['target'] = df['sseqid']\n    if 'pident' in df.columns:\n        df['identity'] = pd.to_numeric(df['pident'], errors='coerce') / 100.0\n    elif 'fident' in df.columns:\n        df['identity'] = pd.to_numeric(df['fident'], errors='coerce')\n    else:\n        df['identity'] = None\n    if 'qcov' in df.columns:\n        cov = pd.to_numeric(df['qcov'], errors='coerce')\n        if len(cov) and cov.notna().any() and float(cov.max()) > 1.0:\n            cov = cov / 100.0\n        df['coverage'] = cov\n    elif 'alnlen' in df.columns and 'qlen' in df.columns:\n        denom = pd.to_numeric(df['qlen'], errors='coerce')\n        denom = denom.where(denom != 0)\n        df['coverage'] = pd.to_numeric(df['alnlen'], errors='coerce') / denom\n    elif 'tcov' in df.columns:\n        cov = pd.to_numeric(df['tcov'], errors='coerce')\n        if len(cov) and cov.notna().any() and float(cov.max()) > 1.0:\n            cov = cov / 100.0\n        df['coverage'] = cov\n    else:\n        df['coverage'] = None\n    if 'evalue' in df.columns:\n        df['evalue'] = pd.to_numeric(df['evalue'], errors='coerce')\n    score = None\n    for c in ('alntmscore', 'qtmscore', 'ttmscore', 'bits'):\n        if c in df.columns:\n            score = pd.to_numeric(df[c], errors='coerce')\n            break\n    if score is None:\n        for c in df.columns:\n            trial = pd.to_numeric(df[c], errors='coerce')\n            if len(trial) and trial.notna().any():\n                score = trial\n                break\n    if score is None:\n        score = pd.Series([0.0] * len(df))\n    df['score'] = score\n    if 'evalue' in df.columns and df['evalue'].notna().any():\n        df = df.sort_values(['evalue', 'score'], ascending=[True, False], na_position='last')\n    elif len(df):\n        df = df.sort_values('score', ascending=False, na_position='last')\n    df = df.reset_index(drop=True)\n    df.insert(0, 'rank', range(1, len(df) + 1))\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    df.to_csv(out_path, index=False)\n    n_queries = int(df['query'].nunique()) if 'query' in df.columns and len(df) else 0\n    top_hit = str(df.iloc[0]['target']) if 'target' in df.columns and len(df) else ''\n    progress(100, 'hits parsed')\n    return {'table': out_path, 'n_hits': int(len(df)), 'n_queries': n_queries, 'top_hit': top_hit}\n",
+        "function_name": "structure_parse",
+        "out_file": "~/workspace/results/T1003/structure_parse_hits.txt"
+      },
+      "desc": "Structure: Parse Hits \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Structure: Parse Hits",
+      "origin": "custom:node_ss0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "hits",
+          "name": "hits",
+          "dtype": "file",
+          "description": "foldseek/mmseqs hit table, headed or headerless",
+          "role": "data"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "ranked tidy CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "normalized ranked hit CSV"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "hits parsed"
+        },
+        {
+          "id": "n_queries",
+          "name": "n_queries",
+          "dtype": "int",
+          "description": "unique queries"
+        },
+        {
+          "id": "top_hit",
+          "name": "top_hit",
+          "dtype": "string",
+          "description": "top-ranked target identifier, empty when unavailable"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 398
+      }
+    },
+    {
+      "id": "design_composite_qc_table",
+      "ref": "custom:node_pd0008",
+      "title": "Design: Composite QC Table",
+      "params": {
+        "code": "def pdesign_composite_qc_table(metrics_csv=\"\", plddt_min=0.7, ptm_min=0.5, iptm_min=0.5, ipsae_min=0.61, pae_interface_max=10.0, scrmsd_max=2.0, esm_pll_min=0.0, max_cys=2, instability_max=40.0, hydrophobic_run_max=5, out_table=\"design_qc_table.csv\", out_summary=\"design_qc_summary.csv\", out_report=\"design_qc_report.json\"):\n    \"\"\"Apply transparent per-gate pass/fail design QC to pLDDT/pTM/ipTM/ipSAE/interface-PAE/scRMSD/sequence-liability metrics without hiding which gate failed.\"\"\"\n    import os, json\n    import pandas as pd\n    if not metrics_csv or not os.path.isfile(metrics_csv): raise ValueError(f\"metrics_csv is not a file: {metrics_csv!r}\")\n    df=pd.read_csv(metrics_csv)\n    required=[\"design_id\",\"pLDDT\",\"pTM\",\"ipTM\",\"ipSAE_min\",\"PAE_interface\",\"scRMSD\",\"esm_pll\",\"cys_count\",\"instability_index\",\"max_hydrophobic_run\"]\n    missing=[c for c in required if c not in df.columns]\n    if missing: raise ValueError(f\"metrics_csv missing required columns {missing}; got {list(df.columns)}\")\n    if len(df)==0: raise ValueError(\"metrics_csv contains zero designs\")\n    for c in required[1:]: df[c]=pd.to_numeric(df[c],errors=\"coerce\")\n    if df[required[1:]].isna().any().any(): raise ValueError(\"one or more metric columns contain non-numeric/missing values; repair upstream rather than silently passing/failing\")\n    scale_note=\"pLDDT appears 0-1\"\n    pthr=float(plddt_min)\n    if df.pLDDT.max()>1.5 and pthr<=1.5: pthr*=100.0; scale_note=\"pLDDT appears 0-100; threshold converted\"\n    gates={\n      \"pLDDT\":(df.pLDDT>=pthr,\">=\"+str(pthr)), \"pTM\":(df.pTM>=float(ptm_min),\">=\"+str(ptm_min)), \"ipTM\":(df.ipTM>=float(iptm_min),\">=\"+str(iptm_min)),\n      \"ipSAE_min\":(df.ipSAE_min>=float(ipsae_min),\">=\"+str(ipsae_min)), \"PAE_interface\":(df.PAE_interface<=float(pae_interface_max),\"<=\"+str(pae_interface_max)),\n      \"scRMSD\":(df.scRMSD<=float(scrmsd_max),\"<=\"+str(scrmsd_max)), \"esm_pll\":(df.esm_pll>=float(esm_pll_min),\">=\"+str(esm_pll_min)),\n      \"cys_count\":(df.cys_count<=int(max_cys),\"<=\"+str(max_cys)), \"instability_index\":(df.instability_index<=float(instability_max),\"<=\"+str(instability_max)),\n      \"max_hydrophobic_run\":(df.max_hydrophobic_run<=int(hydrophobic_run_max),\"<=\"+str(hydrophobic_run_max))}\n    passmat=[]\n    for name,(mask,rule) in gates.items(): df[\"pass_\"+name]=mask.astype(bool); passmat.append(mask)\n    df[\"n_gates_passed\"]=sum(passmat); df[\"pass_all_gates\"]=df[[ \"pass_\"+x for x in gates]].all(axis=1)\n    df[\"failed_gates\"]=df.apply(lambda r:\"|\".join(name for name in gates if not r[\"pass_\"+name]) or \"none\",axis=1)\n    df[\"qc_rank_score\"]=(df.pLDDT.rank(pct=True)+df.pTM.rank(pct=True)+df.ipTM.rank(pct=True)+df.ipSAE_min.rank(pct=True)-df.PAE_interface.rank(pct=True)-df.scRMSD.rank(pct=True))/4.0\n    df=df.sort_values([\"pass_all_gates\",\"qc_rank_score\",\"ipSAE_min\"],ascending=[False,False,False])\n    summary=[]\n    for name,(mask,rule) in gates.items(): summary.append({\"gate\":name,\"rule\":rule,\"n_pass\":int(mask.sum()),\"fraction_pass\":float(mask.mean())})\n    sdf=pd.DataFrame(summary)\n    best=str(df.iloc[0].design_id); npass=int(df.pass_all_gates.sum())\n    report={\"n_designs\":int(len(df)),\"n_pass_all\":npass,\"best_design\":best,\"scale_note\":scale_note,\"gates\":summary,\"interpretation\":{\"ipSAE_min\":\" stringent interface gate, default >0.61\",\"ipTM\":\"complex interface confidence gate, default >0.5\",\"PAE_interface\":\"lower is better; <10 \u00c5 used as binder filtering heuristic\",\"scRMSD\":\"refolding/design backbone agreement; this is meaningful only when a different refolding model/protocol than the generator was used\"},\"caveat\":\"Passing in-silico QC is triage, not proof of expression, solubility, specificity, or affinity.\"}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pt=os.path.join(wd,out_table); ps=os.path.join(wd,out_summary); pr=os.path.join(wd,out_report)\n    df.to_csv(pt,index=False); sdf.to_csv(ps,index=False); json.dump(report,open(pr,\"w\"),indent=2)\n    display({\"n_pass_all\":npass,\"best_design\":best}); progress(90,\"QC table written\")\n    return {\"qc_table\":pt,\"summary_table\":ps,\"report\":pr,\"n_pass_all\":npass,\"best_design\":best,\"status\":\"ok\"}",
+        "function_name": "pdesign_composite_qc_table",
+        "iptm_min": 0.5,
+        "ipsae_min": 0.5,
+        "plddt_min": 70,
+        "out_table": "~/workspace/results/T1003/design_composite_qc_table.csv",
+        "out_summary": "~/workspace/results/T1003/design_composite_qc_table.csv",
+        "out_report": "~/workspace/results/T1003/design_composite_qc_table.txt"
+      },
+      "desc": "Design: Composite QC Table \u2014 T1003 stage node",
+      "kind": "script",
+      "label": "Design: Composite QC Table",
+      "origin": "custom:node_pd0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "metrics_csv",
+          "name": "metrics_csv",
+          "dtype": "file",
+          "description": "per-design metrics CSV",
+          "role": "data"
+        },
+        {
+          "id": "plddt_min",
+          "name": "plddt_min",
+          "dtype": "float",
+          "description": "pLDDT minimum, auto-scaled",
+          "role": "param"
+        },
+        {
+          "id": "ptm_min",
+          "name": "ptm_min",
+          "dtype": "float",
+          "description": "pTM minimum",
+          "role": "param"
+        },
+        {
+          "id": "iptm_min",
+          "name": "iptm_min",
+          "dtype": "float",
+          "description": "ipTM minimum",
+          "role": "param"
+        },
+        {
+          "id": "ipsae_min",
+          "name": "ipsae_min",
+          "dtype": "float",
+          "description": "ipSAE minimum",
+          "role": "param"
+        },
+        {
+          "id": "pae_interface_max",
+          "name": "pae_interface_max",
+          "dtype": "float",
+          "description": "maximum interface PAE \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "scrmsd_max",
+          "name": "scrmsd_max",
+          "dtype": "float",
+          "description": "maximum scRMSD",
+          "role": "param"
+        },
+        {
+          "id": "esm_pll_min",
+          "name": "esm_pll_min",
+          "dtype": "float",
+          "description": "minimum ESM pseudo-loglikelihood",
+          "role": "param"
+        },
+        {
+          "id": "max_cys",
+          "name": "max_cys",
+          "dtype": "int",
+          "description": "maximum cysteines",
+          "role": "param"
+        },
+        {
+          "id": "instability_max",
+          "name": "instability_max",
+          "dtype": "float",
+          "description": "maximum instability index",
+          "role": "param"
+        },
+        {
+          "id": "hydrophobic_run_max",
+          "name": "hydrophobic_run_max",
+          "dtype": "int",
+          "description": "maximum hydrophobic run",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "QC table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "gate summary CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "qc_table",
+          "name": "qc_table",
+          "dtype": "table",
+          "description": "per-design QC table"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "gate summary"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "QC report"
+        },
+        {
+          "id": "n_pass_all",
+          "name": "n_pass_all",
+          "dtype": "int",
+          "description": "designs passing all gates"
+        },
+        {
+          "id": "best_design",
+          "name": "best_design",
+          "dtype": "string",
+          "description": "top-ranked design"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 986
+      }
+    },
+    {
+      "id": "input_target_pdb",
+      "ref": "sys:data:string",
+      "title": "input_target_pdb",
+      "params": {
+        "value": "~/workspace/data/structure-demo/target_pdb/6lu7_protein.pdb"
+      },
+      "desc": "input_target_pdb \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_target_pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 346
+      }
+    },
+    {
+      "id": "input_repo_path",
+      "ref": "sys:data:string",
+      "title": "input_repo_path",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/tools/rfdiffusion"
+      },
+      "desc": "input_repo_path \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_repo_path",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 484
+      }
+    },
+    {
+      "id": "input_repo_path_2",
+      "ref": "sys:data:string",
+      "title": "input_repo_path",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/tools/rfdiffusion"
+      },
+      "desc": "input_repo_path \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_repo_path",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 622
+      }
+    },
+    {
+      "id": "input_confidence_file",
+      "ref": "sys:data:string",
+      "title": "input_confidence_file",
+      "params": {
+        "value": "~/workspace/data/structure-demo/demo_confidence.json"
+      },
+      "desc": "input_confidence_file \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_confidence_file",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 760
+      }
+    },
+    {
+      "id": "input_structure_file",
+      "ref": "sys:data:string",
+      "title": "input_structure_file",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/backbone_standin.pdb"
+      },
+      "desc": "input_structure_file \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_structure_file",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 898
+      }
+    },
+    {
+      "id": "input_ipsae_script",
+      "ref": "sys:data:string",
+      "title": "input_ipsae_script",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/tools/ipsae.py"
+      },
+      "desc": "input_ipsae_script \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_ipsae_script",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1036
+      }
+    },
+    {
+      "id": "input_query_structure_dir",
+      "ref": "sys:data:string",
+      "title": "input_query_structure_dir",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/backbone_standin.pdb"
+      },
+      "desc": "input_query_structure_dir \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_query_structure_dir",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1174
+      }
+    },
+    {
+      "id": "input_reference_structure_di",
+      "ref": "sys:data:string",
+      "title": "input_reference_structure_dir",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/designed_binders.fasta"
+      },
+      "desc": "input_reference_structure_dir \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_reference_structure_dir",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1312
+      }
+    },
+    {
+      "id": "input_query",
+      "ref": "sys:data:string",
+      "title": "input_query",
+      "params": {
+        "value": "~/workspace/data/structure-demo/target_pdb/demo_target_A.pdb"
+      },
+      "desc": "input_query \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_query",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1450
+      }
+    },
+    {
+      "id": "input_target_dir",
+      "ref": "sys:data:string",
+      "title": "input_target_dir",
+      "params": {
+        "value": "~/workspace/data/structure-demo/target_pdb"
+      },
+      "desc": "input_target_dir \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_target_dir",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1588
+      }
+    },
+    {
+      "id": "input_metrics_csv",
+      "ref": "sys:data:string",
+      "title": "input_metrics_csv",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/design_metrics.csv"
+      },
+      "desc": "input_metrics_csv \u2014 T1003 stage node",
+      "kind": "tool",
+      "label": "input_metrics_csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1726
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_target_pdb.value",
+      "to": "design_rfdiffusion_backbones.target_pdb"
+    },
+    {
+      "from": "input_repo_path.value",
+      "to": "design_rfdiffusion_backbones.repo_path"
+    },
+    {
+      "from": "design_rfdiffusion_backbones.backbone_dir",
+      "to": "design_proteinmpnn_sequences.backbone_pdb"
+    },
+    {
+      "from": "input_repo_path_2.value",
+      "to": "design_proteinmpnn_sequences.repo_path"
+    },
+    {
+      "from": "design_proteinmpnn_sequences.sequence_fasta",
+      "to": "structure_colabfold_predict.input_fasta"
+    },
+    {
+      "from": "input_structure_file.value",
+      "to": "design_ipsae_interface_score.structure_file"
+    },
+    {
+      "from": "input_ipsae_script.value",
+      "to": "design_ipsae_interface_score.ipsae_script"
+    },
+    {
+      "from": "design_proteinmpnn_sequences.sequence_fasta",
+      "to": "design_cluster_dereplicate.input_fasta"
+    },
+    {
+      "from": "input_query_structure_dir.value",
+      "to": "design_cluster_dereplicate.query_structure_dir"
+    },
+    {
+      "from": "input_reference_structure_di.value",
+      "to": "design_cluster_dereplicate.reference_structure_dir"
+    },
+    {
+      "from": "input_query.value",
+      "to": "foldseek_easysearch.query"
+    },
+    {
+      "from": "input_target_dir.value",
+      "to": "foldseek_easysearch.target_dir"
+    },
+    {
+      "from": "foldseek_easysearch.hits",
+      "to": "structure_parse_hits.hits"
+    },
+    {
+      "from": "input_metrics_csv.value",
+      "to": "design_composite_qc_table.metrics_csv"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

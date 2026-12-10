@@ -1,0 +1,394 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249c4432d1bffa3",
+  "name": "boltz2-designed-protein-qc",
+  "meta": {
+    "created": "2026-12-06T05:12:08.749Z",
+    "modified": "2026-12-06T05:12:08.749Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: Boltz-2 prediction YAML for the designed protein",
+      "id": "in_yaml",
+      "params": {
+        "value": "~/workspace/data/structure-demo/boltz_input.yaml"
+      },
+      "ref": "sys:data:string",
+      "title": "boltz_input.yaml",
+      "kind": "tool",
+      "label": "boltz_input.yaml",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: AlphaFold-style confidence JSON for the analysis chain",
+      "id": "in_conf",
+      "params": {
+        "value": "~/workspace/data/structure-demo/demo_confidence.json"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_confidence.json",
+      "kind": "tool",
+      "label": "demo_confidence.json",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Dry-run validated Boltz-2 prediction with MSA server disabled (GPU stage \u2014 executed on the user's NVIDIA machine)",
+      "id": "predict",
+      "params": {
+        "code": "def spred_boltz_predict(input_yaml=\"\", output_dir=\"boltz_out\", model=\"boltz2\", use_msa_server=True, use_potentials=True, override=True, require_gpu=True, dry_run=False, out_report=\"boltz_report.json\"):\n    \"\"\"Run Boltz-2 through `boltz predict`, preserving affinity outputs when requested by the input YAML and honestly checking CLI/GPU prerequisites.\"\"\"\n    import os, json, shutil, subprocess\n    if model not in (\"boltz1\",\"boltz2\"): raise ValueError(\"model must be boltz1 or boltz2\")\n    if not input_yaml or not os.path.isfile(input_yaml): raise ValueError(f\"input_yaml is not a file: {input_yaml!r}; provide a Boltz YAML with sequences/constraints/properties\")\n    txt=open(input_yaml).read()\n    if \"sequences:\" not in txt: raise ValueError(\"input_yaml does not contain a sequences: section; use boltzgen/boltz YAML schema, not a bare FASTA\")\n    gpu=False\n    try:\n        import torch; gpu=bool(torch.cuda.is_available())\n    except Exception: gpu=False\n    if require_gpu and not gpu and not dry_run: raise RuntimeError(\"Boltz prediction requires a CUDA-capable GPU. Install torch with CUDA or explicitly set require_gpu=False for a small CPU experiment.\")\n    exe=shutil.which(\"boltz\")\n    if not exe and not dry_run: raise RuntimeError(\"boltz CLI was not found on PATH. Install with pip install 'boltz[cuda]' in this environment.\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    cmd=[exe or \"boltz\",\"predict\",input_yaml,\"--out_dir\",outdir,\"--model\",model]\n    if use_msa_server: cmd.append(\"--use_msa_server\")\n    if use_potentials: cmd.append(\"--use_potentials\")\n    if override: cmd.append(\"--override\")\n    result_dir=os.path.join(outdir,\"boltz_results_\"+os.path.splitext(os.path.basename(input_yaml))[0])\n    report={\"tool\":\"boltz\",\"command\":cmd,\"input_yaml\":os.path.abspath(input_yaml),\"output_dir\":outdir,\"result_dir\":result_dir,\"model\":model,\"use_msa_server\":bool(use_msa_server),\"use_potentials\":bool(use_potentials),\"gpu_visible\":gpu,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_contract\":\"Boltz writes mmCIF structures, confidence npz/json files, and affinity_pred_value as log10(IC50 in micromolar) plus affinity_probability_binary when affinity properties are requested.\"}\n    if not dry_run:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running boltz predict\")\n        proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"boltz predict failed; inspect report log_tail. Check CUDA, cached weights, network access to MSA server, and YAML validity.\")\n    models=[]\n    if os.path.isdir(outdir):\n        for root,dirs,files in os.walk(outdir):\n            for f in files:\n                if f.endswith((\".cif\",\".pdb\")) and \"model\" in f: models.append(os.path.join(root,f))\n    report[\"n_models\"]=len(models); report[\"models\"]=sorted(models); report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"n_models\":len(models)}); progress(90,\"Boltz report written\")\n    return {\"prediction_dir\":result_dir if os.path.isdir(result_dir) else outdir,\"report\":pr,\"n_models\":len(models),\"status\":report[\"status\"]}",
+        "function_name": "spred_boltz_predict",
+        "dry_run": true,
+        "out_report": "~/workspace/data/structure-results/st-s0208/predict_report.json",
+        "output_dir": "~/workspace/data/structure-results/st-s0208/prediction",
+        "require_gpu": true,
+        "use_msa_server": false
+      },
+      "ref": "custom:node_sp0002",
+      "title": "Structure: Boltz-2 Predict",
+      "kind": "script",
+      "label": "Structure: Boltz-2 Predict",
+      "origin": "custom:node_sp0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_yaml",
+          "name": "input_yaml",
+          "dtype": "file",
+          "description": "Boltz YAML input",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "model",
+          "name": "model",
+          "dtype": "string",
+          "description": "boltz1 or boltz2",
+          "role": "param"
+        },
+        {
+          "id": "use_msa_server",
+          "name": "use_msa_server",
+          "dtype": "bool",
+          "description": "use Boltz MSA server",
+          "role": "param"
+        },
+        {
+          "id": "use_potentials",
+          "name": "use_potentials",
+          "dtype": "bool",
+          "description": "use potentials",
+          "role": "param"
+        },
+        {
+          "id": "override",
+          "name": "override",
+          "dtype": "bool",
+          "description": "override existing output",
+          "role": "param"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require CUDA GPU",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command/report without running",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "prediction_dir",
+          "name": "prediction_dir",
+          "dtype": "file",
+          "description": "prediction directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_models",
+          "name": "n_models",
+          "dtype": "int",
+          "description": "model count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Extract per-residue pLDDT and PAE tables from the confidence file",
+      "id": "extract",
+      "params": {
+        "code": "def spred_extract_confidence(confidence_file=\"\", chain_lengths=\"\", output_prefix=\"confidence\", out_residue_table=\"\", out_pae_table=\"\", out_report=\"confidence_report.json\"):\n    \"\"\"Extract pLDDT, PAE, pTM, ipTM, confidence bands, and interface PAE summaries from AlphaFold/ColabFold JSON or Boltz/Chai NPZ confidence artifacts.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    if not confidence_file or not os.path.isfile(confidence_file): raise ValueError(f\"confidence_file is not a file: {confidence_file!r}\")\n    progress(15,\"reading confidence artifact\")\n    ext=os.path.splitext(confidence_file)[1].lower(); data={}\n    if ext==\".json\":\n        raw=json.load(open(confidence_file))\n        for key in (\"plddt\",\"pae\",\"ptm\",\"iptm\",\"max_pae\",\"model_id\"):\n            if key in raw: data[key]=raw[key]\n        if \"atom_plddts\" in raw and \"plddt\" not in data: data[\"plddt\"]=raw[\"atom_plddts\"]\n        if \"predicted_aligned_error\" in raw and \"pae\" not in data: data[\"pae\"]=raw[\"predicted_aligned_error\"]\n    elif ext==\".npz\":\n        z=np.load(confidence_file,allow_pickle=True)\n        aliases={\"plddt\":[\"plddt\",\"plddts\",\"atom_plddts\"],\"pae\":[\"pae\",\"predicted_aligned_error\"],\"ptm\":[\"ptm\"],\"iptm\":[\"iptm\"]}\n        for dest,keys in aliases.items():\n            for k in keys:\n                if k in z:\n                    arr=z[k]; data[dest]=arr.tolist() if hasattr(arr,\"tolist\") else arr; break\n    else: raise ValueError(\"confidence_file must end in .json or .npz\")\n    if \"plddt\" not in data or \"pae\" not in data: raise ValueError(f\"confidence artifact lacks plddt and/or pae arrays; recognized keys were {sorted(data)}\")\n    plddt=np.asarray(data[\"plddt\"],dtype=float).reshape(-1); pae=np.asarray(data[\"pae\"],dtype=float)\n    if pae.ndim!=2 or pae.shape[0]!=pae.shape[1]: raise ValueError(f\"PAE must be a square matrix; got shape {pae.shape}\")\n    n=len(plddt)\n    if pae.shape[0]!=n: raise ValueError(f\"pLDDT length {n} does not match PAE dimension {pae.shape[0]}\")\n    bands=[]\n    for x in plddt:\n        bands.append(\"very_high\" if x>90 else \"confident\" if x>=70 else \"low\" if x>=50 else \"very_low\")\n    chain_lengths=str(chain_lengths or \"\").strip(); labels=[]; chains=[]\n    if chain_lengths:\n        pos=0\n        for part in chain_lengths.split(\",\"):\n            if not part.strip(): continue\n            if \":\" not in part: raise ValueError(\"chain_lengths must look like A:100,B:80\")\n            c,l=part.split(\":\",1); l=int(l)\n            for j in range(l): chains.append(c.strip()); labels.append(f\"{c.strip()}{j+1}\")\n        if len(labels)!=n: raise ValueError(f\"chain_lengths total {len(labels)} does not match residue count {n}\")\n    else:\n        chains=[\"A\"]*n; labels=[str(i+1) for i in range(n)]\n    rdf=pd.DataFrame({\"residue_index\":range(1,n+1),\"residue_label\":labels,\"chain\":chains,\"plddt\":plddt,\"plddt_band\":bands})\n    rows=[]\n    for i in range(n):\n        for j in range(n): rows.append({\"i\":i+1,\"j\":j+1,\"chain_i\":chains[i],\"chain_j\":chains[j],\"pae\":float(pae[i,j])})\n    padf=pd.DataFrame(rows)\n    interface_pairs=pae[np.asarray(chains)!=np.asarray(chains)[:,None]]\n    interface_mean=float(interface_pairs.mean()) if interface_pairs.size else None\n    counts={b:int(sum(x==b for x in bands)) for b in (\"very_high\",\"confident\",\"low\",\"very_low\")}\n    ptm=data.get(\"ptm\"); iptm=data.get(\"iptm\")\n    if hasattr(ptm,\"item\"): ptm=ptm.item()\n    if hasattr(iptm,\"item\"): iptm=iptm.item()\n    nchains=len(set(chains))\n    report={\"source\":os.path.abspath(confidence_file),\"n_residues\":int(n),\"n_chains\":int(nchains),\"mean_plddt\":float(plddt.mean()),\"plddt_band_counts\":counts,\"mean_pae\":float(pae.mean()),\"interface_mean_pae\":interface_mean,\"ptm\":None if ptm is None else float(ptm),\"iptm\":None if iptm is None else float(iptm),\"interpretation\":{\"plddt\":\"per-residue: >90 very high, 70-90 confident, 50-70 low, <50 very low/disorder-prone\",\"pae\":\"lower is better; <5 \u00c5 generally confident relative placement, >15 \u00c5 often means separate/mobile domains\",\"iptm\":\"interface confidence for complexes; ipTM is undefined/not meaningful for monomers\",\"units\":\"PAE is in Angstrom\"},\"caveat\":\"pLDDT and PAE are model confidence, not experimental accuracy or binding affinity.\"}\n    if nchains==1 and iptm is not None: report[\"iptm_caveat\"]=\"ipTM is not meaningful for a monomer even if a file contains a scalar.\"\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); prefix=os.path.join(wd,output_prefix) if output_prefix else wd\n    rt=out_residue_table or output_prefix+\"_residues.csv\"; pt=out_pae_table or output_prefix+\"_pae.csv\"; rp=out_report\n    prt=os.path.join(wd,rt) if not os.path.isabs(rt) else rt; ppt=os.path.join(wd,pt) if not os.path.isabs(pt) else pt; prp=os.path.join(wd,rp) if not os.path.isabs(rp) else rp\n    rdf.to_csv(prt,index=False); padf.to_csv(ppt,index=False); json.dump(report,open(prp,\"w\"),indent=2)\n    display({k:report[k] for k in (\"mean_plddt\",\"interface_mean_pae\",\"ptm\",\"iptm\")}); progress(90,\"confidence extraction complete\")\n    return {\"residue_table\":prt,\"pae_table\":ppt,\"report\":prp,\"mean_plddt\":report[\"mean_plddt\"],\"ptm\":report[\"ptm\"],\"iptm\":report[\"iptm\"],\"interface_mean_pae\":interface_mean,\"status\":\"ok\"}",
+        "function_name": "spred_extract_confidence",
+        "out_pae_table": "~/workspace/data/structure-results/st-s0208/pae_table.csv",
+        "out_report": "~/workspace/data/structure-results/st-s0208/confidence_report.json",
+        "out_residue_table": "~/workspace/data/structure-results/st-s0208/residue_table.csv",
+        "output_prefix": "st_s0208"
+      },
+      "ref": "custom:node_sp0004",
+      "title": "Structure: Extract Confidence",
+      "kind": "script",
+      "label": "Structure: Extract Confidence",
+      "origin": "custom:node_sp0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "confidence_file",
+          "name": "confidence_file",
+          "dtype": "file",
+          "description": "confidence .json or .npz",
+          "role": "data"
+        },
+        {
+          "id": "chain_lengths",
+          "name": "chain_lengths",
+          "dtype": "string",
+          "description": "optional chain lengths like A:100,B:80",
+          "role": "param"
+        },
+        {
+          "id": "output_prefix",
+          "name": "output_prefix",
+          "dtype": "string",
+          "description": "output prefix",
+          "role": "sink"
+        },
+        {
+          "id": "out_residue_table",
+          "name": "out_residue_table",
+          "dtype": "file",
+          "description": "residue CSV override",
+          "role": "sink"
+        },
+        {
+          "id": "out_pae_table",
+          "name": "out_pae_table",
+          "dtype": "file",
+          "description": "PAE long table CSV override",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "residue_table",
+          "name": "residue_table",
+          "dtype": "table",
+          "description": "per-residue pLDDT table"
+        },
+        {
+          "id": "pae_table",
+          "name": "pae_table",
+          "dtype": "table",
+          "description": "long-form PAE table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "summary report"
+        },
+        {
+          "id": "mean_plddt",
+          "name": "mean_plddt",
+          "dtype": "float",
+          "description": "mean pLDDT"
+        },
+        {
+          "id": "ptm",
+          "name": "ptm",
+          "dtype": "float",
+          "description": "pTM or null"
+        },
+        {
+          "id": "iptm",
+          "name": "iptm",
+          "dtype": "float",
+          "description": "ipTM or null"
+        },
+        {
+          "id": "interface_mean_pae",
+          "name": "interface_mean_pae",
+          "dtype": "float",
+          "description": "mean interchain PAE or null"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 346
+      }
+    },
+    {
+      "desc": "pLDDT/PAE confidence plots for the designed-protein model",
+      "id": "plots",
+      "params": {
+        "code": "def spred_confidence_plots(confidence_file=\"\", out_plot=\"confidence_plots.png\", out_report=\"confidence_plot_report.json\"):\n    \"\"\"Render pLDDT-by-residue and PAE heatmap diagnostic plots from a JSON/NPZ confidence artifact, with standard confidence-band annotations.\"\"\"\n    import os, json\n    import numpy as np\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    if not confidence_file or not os.path.isfile(confidence_file): raise ValueError(f\"confidence_file is not a file: {confidence_file!r}\")\n    ext=os.path.splitext(confidence_file)[1].lower()\n    if ext==\".json\":\n        raw=json.load(open(confidence_file)); plddt=np.asarray(raw.get(\"plddt\",raw.get(\"atom_plddts\",[])),float); pae=np.asarray(raw.get(\"pae\",raw.get(\"predicted_aligned_error\",[])),float)\n    elif ext==\".npz\":\n        z=np.load(confidence_file,allow_pickle=True); plddt=np.asarray(z[\"plddt\"] if \"plddt\" in z else z[\"plddts\"],float); pae=np.asarray(z[\"pae\"] if \"pae\" in z else z[\"predicted_aligned_error\"],float)\n    else: raise ValueError(\"confidence_file must be .json or .npz\")\n    if plddt.size==0 or pae.ndim!=2: raise ValueError(\"confidence artifact lacks usable plddt/PAE arrays\")\n    progress(30,\"drawing confidence plots\")\n    x=np.arange(1,len(plddt)+1)\n    fig,ax=plt.subplots(1,2,figsize=(11,4))\n    ax[0].plot(x,plddt,marker=\"o\",lw=1); ax[0].axhspan(90,100,color=\"darkblue\",alpha=.12,label=\"very high >90\"); ax[0].axhspan(70,90,color=\"cyan\",alpha=.12,label=\"confident 70-90\"); ax[0].axhspan(50,70,color=\"yellow\",alpha=.12,label=\"low 50-70\"); ax[0].axhspan(0,50,color=\"orange\",alpha=.12,label=\"very low <50\"); ax[0].set_ylim(0,100); ax[0].set_xlabel(\"residue\"); ax[0].set_ylabel(\"pLDDT\"); ax[0].legend(fontsize=7)\n    im=ax[1].imshow(pae,vmin=0,vmax=max(15,float(np.nanmax(pae))),cmap=\"viridis_r\"); ax[1].set_xlabel(\"scored residue\"); ax[1].set_ylabel(\"aligned residue\"); ax[1].set_title(\"PAE (\u00c5; lower is better)\"); fig.colorbar(im,ax=ax[1],label=\"expected position error \u00c5\")\n    fig.tight_layout()\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pp=os.path.join(wd,out_plot); pr=os.path.join(wd,out_report)\n    fig.savefig(pp,dpi=180); plt.close(fig)\n    report={\"source\":os.path.abspath(confidence_file),\"n_residues\":int(len(plddt)),\"mean_plddt\":float(plddt.mean()),\"mean_pae\":float(pae.mean()),\"plot\":os.path.abspath(pp),\"interpretation\":\"pLDDT bands >90/70-90/50-70/<50; PAE <5 \u00c5 is confident and high off-diagonal PAE >15 \u00c5 often indicates mobile/separate domains.\"}\n    json.dump(report,open(pr,\"w\"),indent=2); display(report); progress(90,\"confidence plots written\")\n    return {\"plot\":pp,\"report\":pr,\"mean_plddt\":report[\"mean_plddt\"],\"status\":\"ok\"}",
+        "function_name": "spred_confidence_plots",
+        "out_plot": "~/workspace/data/structure-results/st-s0208/confidence_plot.png",
+        "out_report": "~/workspace/data/structure-results/st-s0208/plot_report.json"
+      },
+      "ref": "custom:node_sp0005",
+      "title": "Structure: Confidence Plots",
+      "kind": "script",
+      "label": "Structure: Confidence Plots",
+      "origin": "custom:node_sp0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "confidence_file",
+          "name": "confidence_file",
+          "dtype": "file",
+          "description": "confidence .json or .npz",
+          "role": "data"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "plot PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "diagnostic plot"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "plot report"
+        },
+        {
+          "id": "mean_plddt",
+          "name": "mean_plddt",
+          "dtype": "float",
+          "description": "mean pLDDT"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 666
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_yaml.value",
+      "to": "predict.input_yaml"
+    },
+    {
+      "from": "in_conf.value",
+      "to": "extract.confidence_file"
+    },
+    {
+      "from": "in_conf.value",
+      "to": "plots.confidence_file"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

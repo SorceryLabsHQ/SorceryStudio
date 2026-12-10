@@ -1,0 +1,481 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24be954b3818ca5",
+  "name": "fba-growth-carbon-sources",
+  "meta": {
+    "created": "2026-12-06T15:11:52.499Z",
+    "modified": "2026-12-06T15:11:52.499Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "E. coli core metabolic model (SBML) for constraint-based analysis",
+      "id": "in_model",
+      "params": {
+        "value": "data/flux/e_coli_core.xml"
+      },
+      "ref": "sys:data:string",
+      "title": "e_coli_core.xml",
+      "kind": "tool",
+      "label": "e_coli_core.xml",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Medium definitions per carbon source for growth-rate sweeps",
+      "id": "in_medium",
+      "params": {
+        "value": "data/flux/carbon_source_medium.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "carbon_source_medium.csv",
+      "kind": "tool",
+      "label": "carbon_source_medium.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Load and validate the E. coli core model, recording objective and medium state",
+      "id": "load",
+      "params": {
+        "code": "def cobra_load_validate(model_file='', builtin_model='textbook', objective_reaction='', glucose_uptake=10.0, oxygen_uptake=1000.0, medium_csv='', out_model='cobra_model.json', out_summary='cobra_model_summary.json'):\n    import os,json\n    try:\n        from cobra.io import load_model,read_sbml_model,load_json_model,load_yaml_model,load_matlab_model,save_json_model,validate_sbml_model\n    except ImportError as exc: raise ImportError('cobrapy is required; install the cobrapy pack environment') from exc\n\n    def _pick(model,candidates):\n        for c in candidates:\n            try:\n                model.reactions.get_by_id(c); return c\n            except KeyError: pass\n        for r in model.reactions:\n            if any(r.id==c or r.id.endswith(c) or r.id.endswith('_'+c) for c in candidates): return r.id\n        return None\n    def _load_model(model_file,builtin_model):\n        import os\n        if model_file:\n            if not os.path.isfile(model_file): raise ValueError('model_file does not exist: '+str(model_file))\n            low=model_file.lower()\n            if low.endswith(('.xml','.xml.gz','.sbml')):\n                if low.endswith('.gz'):\n                    import gzip,tempfile\n                    with gzip.open(model_file,'rb') as fi, tempfile.NamedTemporaryFile(suffix='.xml',delete=False) as fo:\n                        fo.write(fi.read()); tmp=fo.name\n                    try: return read_sbml_model(tmp)\n                    finally:\n                        try: os.unlink(tmp)\n                        except OSError: pass\n                return read_sbml_model(model_file)\n            if low.endswith('.json'): return load_json_model(model_file)\n            if low.endswith(('.yml','.yaml')): return load_yaml_model(model_file)\n            if low.endswith('.mat'): return load_matlab_model(model_file)\n            raise ValueError('unsupported model_file extension; use SBML/XML, JSON, YAML, or MAT')\n        return load_model(builtin_model)\n    def _medium_file(model,path):\n        import pandas as pd, os\n        if not path: return 0\n        if not os.path.isfile(path): raise ValueError('medium_csv does not exist: '+str(path))\n        tab=pd.read_csv(path)\n        cols={c.lower():c for c in tab.columns}\n        ridcol=cols.get('reaction',cols.get('reaction_id',cols.get('exchange',None)))\n        valcol=cols.get('uptake',cols.get('value',cols.get('flux',None)))\n        if ridcol is None or valcol is None: raise ValueError('medium_csv requires reaction/reaction_id and uptake/value columns')\n        med={}\n        for _,row in tab.iterrows():\n            rid=str(row[ridcol]).strip()\n            try: rxn=model.reactions.get_by_id(rid)\n            except KeyError: raise ValueError('medium exchange reaction not found in model: '+rid)\n            if not rid.startswith('EX_') and not rxn.id.startswith('R_EX_'): raise ValueError('medium reaction is not an exchange reaction: '+rid)\n            med[rxn.id]=abs(float(row[valcol]))\n        model.medium=med\n        return len(med)\n    def _prepare(model,objective_reaction,glucose_uptake,oxygen_uptake,medium_csv):\n        if str(glucose_uptake)!='':\n            rid=_pick(model,['EX_glc__D_e','R_EX_glc__D_e'])\n            if rid is None: raise ValueError('glucose exchange reaction not found in model')\n            model.reactions.get_by_id(rid).lower_bound=-abs(float(glucose_uptake))\n        if str(oxygen_uptake)!='':\n            rid=_pick(model,['EX_o2_e','R_EX_o2_e'])\n            if rid is None: raise ValueError('oxygen exchange reaction not found in model')\n            model.reactions.get_by_id(rid).lower_bound=-abs(float(oxygen_uptake))\n        nmed=_medium_file(model,medium_csv)\n        obj=''\n        if objective_reaction:\n            try: rxn=model.reactions.get_by_id(objective_reaction)\n            except KeyError: raise ValueError('objective_reaction not found in model: '+objective_reaction)\n            model.objective=rxn; obj=rxn.id\n        else:\n            objs=[r.id for r in model.reactions if abs(r.objective_coefficient)>0]\n            obj=objs[0] if objs else ''\n        if not obj: raise ValueError('model has no nonzero objective coefficient; pass objective_reaction explicitly')\n        return obj,nmed\n    def _write_result(path,result):\n        os.makedirs(os.path.dirname(os.path.abspath(path)),exist_ok=True)\n        with open(path,'w') as h: json.dump(result,h,indent=2)\n    def _out(path):\n        p=path if os.path.isabs(str(path)) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),str(path))\n        os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n        return os.path.abspath(p)\n\n    progress(10,'loading model')\n    model=_load_model(model_file,builtin_model)\n    errors={}\n    validation_file=''\n    if model_file and model_file.lower().endswith(('.xml','.sbml')):\n        progress(25,'validating SBML')\n        _m,errors=validate_sbml_model(model_file)\n        validation_file=model_file\n    elif model_file and model_file.lower().endswith('.xml.gz'):\n        validation_file=model_file\n    objective,nmed=_prepare(model,objective_reaction,glucose_uptake,oxygen_uptake,medium_csv)\n    sol=model.optimize()\n    mp,sp=map(_out,(out_model,out_summary))\n    save_json_model(model,mp)\n    exchanges={r.id:{'lower_bound':float(r.lower_bound),'upper_bound':float(r.upper_bound)} for r in model.exchanges}\n    medium={k:float(v) for k,v in model.medium.items()}\n    counts={k:int(len(v)) for k,v in errors.items()} if isinstance(errors,dict) else {}\n    result={'model':mp,'summary':sp,'status':'ok','solver_status':str(sol.status),'objective_value':float(sol.objective_value) if sol.objective_value is not None else float('nan'),'objective_reaction':objective,'n_reactions':int(len(model.reactions)),'n_metabolites':int(len(model.metabolites)),'n_genes':int(len(model.genes)),'n_medium_entries':int(len(medium)),'n_validation_issues':int(sum(counts.values())),'validation_error_counts':counts,'model_id':str(model.id or builtin_model)}\n    result['medium']=medium; result['exchange_bounds']=exchanges; result['validation_file']=validation_file\n    _write_result(sp,result)\n    print(json.dumps(result,indent=2,default=str))\n    return result\n",
+        "function_name": "cobra_load_validate",
+        "out_model": "~/workspace/data/flux-results/t0696_model.json",
+        "out_summary": "~/workspace/data/flux-results/t0696_model_summary.json"
+      },
+      "ref": "custom:node_cb0001",
+      "title": "cobrapy: Load/Validate Model",
+      "kind": "script",
+      "label": "cobrapy: Load/Validate Model",
+      "origin": "custom:node_cb0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "model_file",
+          "name": "model_file",
+          "dtype": "file",
+          "description": "optional local SBML/XML/JSON/YAML/MAT model",
+          "role": "data"
+        },
+        {
+          "id": "builtin_model",
+          "name": "builtin_model",
+          "dtype": "string",
+          "description": "bundled cobrapy model ID when model_file is empty",
+          "role": "param"
+        },
+        {
+          "id": "objective_reaction",
+          "name": "objective_reaction",
+          "dtype": "string",
+          "description": "optional objective reaction override",
+          "role": "param"
+        },
+        {
+          "id": "glucose_uptake",
+          "name": "glucose_uptake",
+          "dtype": "float",
+          "description": "positive glucose uptake bound",
+          "role": "param"
+        },
+        {
+          "id": "oxygen_uptake",
+          "name": "oxygen_uptake",
+          "dtype": "float",
+          "description": "positive oxygen uptake bound",
+          "role": "param"
+        },
+        {
+          "id": "medium_csv",
+          "name": "medium_csv",
+          "dtype": "file",
+          "description": "optional exchange/uptake CSV",
+          "role": "data"
+        },
+        {
+          "id": "out_model",
+          "name": "out_model",
+          "dtype": "file",
+          "description": "serialized JSON model",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "model summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "model",
+          "name": "model",
+          "dtype": "file",
+          "description": "serialized JSON model"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "model summary JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "node status"
+        },
+        {
+          "id": "solver_status",
+          "name": "solver_status",
+          "dtype": "string",
+          "description": "initial optimize status"
+        },
+        {
+          "id": "objective_value",
+          "name": "objective_value",
+          "dtype": "float",
+          "description": "initial objective value"
+        },
+        {
+          "id": "objective_reaction",
+          "name": "objective_reaction",
+          "dtype": "string",
+          "description": "objective reaction used"
+        },
+        {
+          "id": "n_reactions",
+          "name": "n_reactions",
+          "dtype": "int",
+          "description": "reaction count"
+        },
+        {
+          "id": "n_metabolites",
+          "name": "n_metabolites",
+          "dtype": "int",
+          "description": "metabolite count"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "gene count"
+        },
+        {
+          "id": "n_medium_entries",
+          "name": "n_medium_entries",
+          "dtype": "int",
+          "description": "positive uptake medium entries"
+        },
+        {
+          "id": "n_validation_issues",
+          "name": "n_validation_issues",
+          "dtype": "int",
+          "description": "SBML validation issue count"
+        },
+        {
+          "id": "validation_error_counts",
+          "name": "validation_error_counts",
+          "dtype": "dict",
+          "description": "validation issue counts by group"
+        },
+        {
+          "id": "model_id",
+          "name": "model_id",
+          "dtype": "string",
+          "description": "model identifier"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "obj",
+          "name": "obj",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "nmed",
+          "name": "nmed",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "c",
+          "name": "c",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "FBA across carbon-source media to predict growth rates",
+      "id": "fba",
+      "params": {
+        "code": "def cobra_fba(model_file='', builtin_model='textbook', objective_reaction='', objective_sense='maximize', method='fba', fraction_of_optimum=1.0, glucose_uptake=10.0, oxygen_uptake=1000.0, medium_csv='', out_fluxes='fba_fluxes.csv', out_shadow='fba_shadow_prices.csv', out_summary='fba_summary.json'):\n    import os,json,math\n    import pandas as pd\n    try:\n        from cobra.io import load_model,read_sbml_model,load_json_model,load_yaml_model,load_matlab_model\n        from cobra.flux_analysis import pfba\n    except ImportError as exc: raise ImportError('cobrapy is required; install the cobrapy pack environment') from exc\n\n    def _pick(model,candidates):\n        for c in candidates:\n            try:\n                model.reactions.get_by_id(c); return c\n            except KeyError: pass\n        for r in model.reactions:\n            if any(r.id==c or r.id.endswith(c) or r.id.endswith('_'+c) for c in candidates): return r.id\n        return None\n    def _load_model(model_file,builtin_model):\n        import os\n        if model_file:\n            if not os.path.isfile(model_file): raise ValueError('model_file does not exist: '+str(model_file))\n            low=model_file.lower()\n            if low.endswith(('.xml','.xml.gz','.sbml')):\n                if low.endswith('.gz'):\n                    import gzip,tempfile\n                    with gzip.open(model_file,'rb') as fi, tempfile.NamedTemporaryFile(suffix='.xml',delete=False) as fo:\n                        fo.write(fi.read()); tmp=fo.name\n                    try: return read_sbml_model(tmp)\n                    finally:\n                        try: os.unlink(tmp)\n                        except OSError: pass\n                return read_sbml_model(model_file)\n            if low.endswith('.json'): return load_json_model(model_file)\n            if low.endswith(('.yml','.yaml')): return load_yaml_model(model_file)\n            if low.endswith('.mat'): return load_matlab_model(model_file)\n            raise ValueError('unsupported model_file extension; use SBML/XML, JSON, YAML, or MAT')\n        return load_model(builtin_model)\n    def _medium_file(model,path):\n        import pandas as pd, os\n        if not path: return 0\n        if not os.path.isfile(path): raise ValueError('medium_csv does not exist: '+str(path))\n        tab=pd.read_csv(path)\n        cols={c.lower():c for c in tab.columns}\n        ridcol=cols.get('reaction',cols.get('reaction_id',cols.get('exchange',None)))\n        valcol=cols.get('uptake',cols.get('value',cols.get('flux',None)))\n        if ridcol is None or valcol is None: raise ValueError('medium_csv requires reaction/reaction_id and uptake/value columns')\n        med={}\n        for _,row in tab.iterrows():\n            rid=str(row[ridcol]).strip()\n            try: rxn=model.reactions.get_by_id(rid)\n            except KeyError: raise ValueError('medium exchange reaction not found in model: '+rid)\n            if not rid.startswith('EX_') and not rxn.id.startswith('R_EX_'): raise ValueError('medium reaction is not an exchange reaction: '+rid)\n            med[rxn.id]=abs(float(row[valcol]))\n        model.medium=med\n        return len(med)\n    def _prepare(model,objective_reaction,glucose_uptake,oxygen_uptake,medium_csv):\n        if str(glucose_uptake)!='':\n            rid=_pick(model,['EX_glc__D_e','R_EX_glc__D_e'])\n            if rid is None: raise ValueError('glucose exchange reaction not found in model')\n            model.reactions.get_by_id(rid).lower_bound=-abs(float(glucose_uptake))\n        if str(oxygen_uptake)!='':\n            rid=_pick(model,['EX_o2_e','R_EX_o2_e'])\n            if rid is None: raise ValueError('oxygen exchange reaction not found in model')\n            model.reactions.get_by_id(rid).lower_bound=-abs(float(oxygen_uptake))\n        nmed=_medium_file(model,medium_csv)\n        obj=''\n        if objective_reaction:\n            try: rxn=model.reactions.get_by_id(objective_reaction)\n            except KeyError: raise ValueError('objective_reaction not found in model: '+objective_reaction)\n            model.objective=rxn; obj=rxn.id\n        else:\n            objs=[r.id for r in model.reactions if abs(r.objective_coefficient)>0]\n            obj=objs[0] if objs else ''\n        if not obj: raise ValueError('model has no nonzero objective coefficient; pass objective_reaction explicitly')\n        return obj,nmed\n    def _write_result(path,result):\n        os.makedirs(os.path.dirname(os.path.abspath(path)),exist_ok=True)\n        with open(path,'w') as h: json.dump(result,h,indent=2)\n    def _out(path):\n        p=path if os.path.isabs(str(path)) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),str(path))\n        os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n        return os.path.abspath(p)\n\n    if method not in ('fba','pfba'): raise ValueError('method must be fba or pfba')\n    if objective_sense not in ('maximize','minimize'): raise ValueError('objective_sense must be maximize or minimize')\n    if not (0<float(fraction_of_optimum)<=1): raise ValueError('fraction_of_optimum must be in (0,1]')\n    progress(10,'loading and constraining model')\n    model=_load_model(model_file,builtin_model)\n    objective,nmed=_prepare(model,objective_reaction,glucose_uptake,oxygen_uptake,medium_csv)\n    model.objective_direction=objective_sense\n    if method=='pfba':\n        sol=pfba(model,fraction_of_optimum=float(fraction_of_optimum)); growth=float(model.slim_optimize())\n        objective_label='pfba_minimized_total_flux'\n    else:\n        sol=model.optimize(); growth=float(sol.objective_value) if sol.objective_value is not None else float('nan'); objective_label=objective\n    status=str(sol.status)\n    fp,sp,rp=map(_out,(out_fluxes,out_shadow,out_summary))\n    fluxrows=[]\n    if sol.fluxes is not None:\n        for rid,val in sol.fluxes.items(): fluxrows.append({'reaction_id':rid,'flux':float(val),'abs_flux':abs(float(val))})\n    ftab=pd.DataFrame(fluxrows,columns=['reaction_id','flux','abs_flux']).sort_values('abs_flux',ascending=False)\n    red={}\n    if sol.reduced_costs is not None: red={str(k):float(v) for k,v in sol.reduced_costs.items()}\n    if len(ftab) and len(red): ftab['reduced_cost']=ftab.reaction_id.map(red)\n    ftab.to_csv(fp,index=False)\n    shrows=[]\n    if sol.shadow_prices is not None:\n        for mid,val in sol.shadow_prices.items(): shrows.append({'metabolite_id':mid,'shadow_price':float(val)})\n    pd.DataFrame(shrows,columns=['metabolite_id','shadow_price']).to_csv(sp,index=False)\n    summary={'method':method,'solver_status':status,'growth_rate':growth,'objective_reaction':objective,'objective_label':objective_label,'objective_value_reported':float(sol.objective_value) if sol.objective_value is not None else float('nan'),'fraction_of_optimum':float(fraction_of_optimum),'medium':{k:float(v) for k,v in model.medium.items()},'n_medium_entries':int(len(model.medium))}\n    nonzero=int((ftab.abs_flux>1e-9).sum()) if len(ftab) else 0\n    result={'fluxes':fp,'shadow_prices':sp,'summary':rp,'status':status,'growth_rate':growth,'objective_value':float(sol.objective_value) if sol.objective_value is not None else float('nan'),'objective_reaction':objective,'method':method,'n_nonzero_fluxes':nonzero,'n_reactions':int(len(model.reactions)),'max_abs_flux':float(ftab.abs_flux.max()) if len(ftab) else 0.0,'n_medium_entries':int(len(model.medium))}\n    result.update(summary)\n    _write_result(rp,result)\n    if status!='optimal' or not math.isfinite(growth): raise RuntimeError('FBA failed with solver status '+status+'; NaN growth is never coerced to zero')\n    print(json.dumps(result,indent=2,default=str))\n    return result\n",
+        "function_name": "cobra_fba",
+        "glucose_uptake": 10,
+        "out_fluxes": "~/workspace/data/flux-results/t0696_fluxes.csv",
+        "out_shadow": "~/workspace/data/flux-results/t0696_shadow_prices.csv",
+        "out_summary": "~/workspace/data/flux-results/t0696_fba_summary.json"
+      },
+      "ref": "custom:node_cb0002",
+      "title": "cobrapy: FBA",
+      "kind": "script",
+      "label": "cobrapy: FBA",
+      "origin": "custom:node_cb0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "model_file",
+          "name": "model_file",
+          "dtype": "file",
+          "description": "optional model file",
+          "role": "data"
+        },
+        {
+          "id": "builtin_model",
+          "name": "builtin_model",
+          "dtype": "string",
+          "description": "bundled model ID",
+          "role": "param"
+        },
+        {
+          "id": "objective_reaction",
+          "name": "objective_reaction",
+          "dtype": "string",
+          "description": "objective reaction override",
+          "role": "param"
+        },
+        {
+          "id": "objective_sense",
+          "name": "objective_sense",
+          "dtype": "string",
+          "description": "maximize or minimize",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "fba or pfba",
+          "role": "param"
+        },
+        {
+          "id": "fraction_of_optimum",
+          "name": "fraction_of_optimum",
+          "dtype": "float",
+          "description": "pFBA optimality fraction",
+          "role": "param"
+        },
+        {
+          "id": "glucose_uptake",
+          "name": "glucose_uptake",
+          "dtype": "float",
+          "description": "positive glucose uptake bound",
+          "role": "param"
+        },
+        {
+          "id": "oxygen_uptake",
+          "name": "oxygen_uptake",
+          "dtype": "float",
+          "description": "positive oxygen uptake bound",
+          "role": "param"
+        },
+        {
+          "id": "medium_csv",
+          "name": "medium_csv",
+          "dtype": "file",
+          "description": "optional medium override CSV",
+          "role": "data"
+        },
+        {
+          "id": "out_fluxes",
+          "name": "out_fluxes",
+          "dtype": "file",
+          "description": "reaction flux CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_shadow",
+          "name": "out_shadow",
+          "dtype": "file",
+          "description": "shadow-price CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "run summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "fluxes",
+          "name": "fluxes",
+          "dtype": "file",
+          "description": "reaction flux table"
+        },
+        {
+          "id": "shadow_prices",
+          "name": "shadow_prices",
+          "dtype": "file",
+          "description": "metabolite shadow prices"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "run summary JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "solver status"
+        },
+        {
+          "id": "growth_rate",
+          "name": "growth_rate",
+          "dtype": "float",
+          "description": "objective growth-rate value for FBA"
+        },
+        {
+          "id": "objective_value",
+          "name": "objective_value",
+          "dtype": "float",
+          "description": "objective value reported by the solution"
+        },
+        {
+          "id": "objective_reaction",
+          "name": "objective_reaction",
+          "dtype": "string",
+          "description": "objective reaction used"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "fba or pfba"
+        },
+        {
+          "id": "n_nonzero_fluxes",
+          "name": "n_nonzero_fluxes",
+          "dtype": "int",
+          "description": "nonzero flux count"
+        },
+        {
+          "id": "n_reactions",
+          "name": "n_reactions",
+          "dtype": "int",
+          "description": "model reaction count"
+        },
+        {
+          "id": "max_abs_flux",
+          "name": "max_abs_flux",
+          "dtype": "int",
+          "description": "largest absolute flux"
+        },
+        {
+          "id": "n_medium_entries",
+          "name": "n_medium_entries",
+          "dtype": "int",
+          "description": "positive uptake entries in model.medium"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "obj",
+          "name": "obj",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "nmed",
+          "name": "nmed",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "c",
+          "name": "c",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_model.value",
+      "to": "load.model_file"
+    },
+    {
+      "from": "load.model",
+      "to": "fba.model_file"
+    },
+    {
+      "from": "in_medium.value",
+      "to": "fba.medium_csv"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

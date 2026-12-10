@@ -1,0 +1,485 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24befcd405cbedb",
+  "name": "coexpr-neighborhood-paths",
+  "meta": {
+    "created": "2026-12-06T15:18:56.576Z",
+    "modified": "2026-12-06T15:18:56.576Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_edges",
+      "params": {
+        "value": "data/network/sample_coexpr_edges.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "input_coexpr_edges",
+      "desc": "Edge table of gene co-expression correlations from the expression matrix",
+      "kind": "tool",
+      "label": "input_coexpr_edges",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "build",
+      "ref": "custom:node_na0001",
+      "title": "Network: Build from Edges",
+      "desc": "Build typed networkx graph from co-expression edge table with component and density accounting",
+      "kind": "script",
+      "label": "Network: Build from Edges",
+      "origin": "custom:node_na0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "file",
+          "description": "csv/tsv edge table",
+          "role": "data"
+        },
+        {
+          "id": "node_table",
+          "name": "node_table",
+          "dtype": "file",
+          "description": "optional csv/tsv node attribute table",
+          "role": "data"
+        },
+        {
+          "id": "source_col",
+          "name": "source_col",
+          "dtype": "string",
+          "description": "source endpoint column",
+          "role": "param"
+        },
+        {
+          "id": "target_col",
+          "name": "target_col",
+          "dtype": "string",
+          "description": "target endpoint column",
+          "role": "param"
+        },
+        {
+          "id": "weight_col",
+          "name": "weight_col",
+          "dtype": "string",
+          "description": "optional nonnegative edge-weight column",
+          "role": "param"
+        },
+        {
+          "id": "edge_type_col",
+          "name": "edge_type_col",
+          "dtype": "string",
+          "description": "optional edge type column",
+          "role": "param"
+        },
+        {
+          "id": "directed",
+          "name": "directed",
+          "dtype": "bool",
+          "description": "build a directed graph",
+          "role": "param"
+        },
+        {
+          "id": "node_id_col",
+          "name": "node_id_col",
+          "dtype": "string",
+          "description": "node identifier column in node_table",
+          "role": "param"
+        },
+        {
+          "id": "out_graph",
+          "name": "out_graph",
+          "dtype": "string",
+          "description": "GraphML graph artifact",
+          "role": "sink"
+        },
+        {
+          "id": "out_nodes",
+          "name": "out_nodes",
+          "dtype": "file",
+          "description": "node table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_edges",
+          "name": "out_edges",
+          "dtype": "file",
+          "description": "edge table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "build report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "graph",
+          "name": "graph",
+          "dtype": "file",
+          "description": "GraphML graph artifact"
+        },
+        {
+          "id": "node_table",
+          "name": "node_table",
+          "dtype": "table",
+          "description": "nodes with degree and attributes"
+        },
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "table",
+          "description": "deduplicated typed edges"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "build report JSON"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "node count"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "edge count"
+        },
+        {
+          "id": "density",
+          "name": "density",
+          "dtype": "float",
+          "description": "graph density"
+        }
+      ],
+      "params": {
+        "code": "def network_build_from_edges(edge_table=\"\", node_table=\"\", source_col=\"source\", target_col=\"target\", weight_col=\"weight\", edge_type_col=\"edge_type\", directed=False, node_id_col=\"node\", out_graph=\"network.graphml\", out_nodes=\"network_nodes.csv\", out_edges=\"network_edges.csv\", out_report=\"network_build_report.json\"):\n    \"\"\"Build a directed or undirected networkx graph artifact from a typed edge table, aggregating duplicate edges and preserving edge/node attributes.\"\"\"\n    import os\n    import json\n    import pandas as pd\n    import networkx as nx\n\n    if not edge_table or not os.path.isfile(edge_table):\n        raise ValueError(f\"edge_table is not a file: {edge_table!r}; wire an existing csv/tsv edge table\")\n    df = pd.read_csv(edge_table, sep=None, engine=\"python\")\n    for col, label in ((source_col, \"source_col\"), (target_col, \"target_col\")):\n        if not col or col not in df.columns:\n            raise ValueError(f\"{label} {col!r} is not in the edge table; available columns are {list(df.columns)[:12]}\")\n    if weight_col and weight_col not in df.columns:\n        raise ValueError(f\"weight_col {weight_col!r} is not in the edge table; leave it blank for unweighted edges\")\n    if edge_type_col and edge_type_col not in df.columns:\n        raise ValueError(f\"edge_type_col {edge_type_col!r} is not in the edge table; leave it blank or choose a real column\")\n    if len(df) == 0:\n        raise ValueError(\"edge_table has zero rows; a graph artifact would be empty\")\n    if df[source_col].isna().any() or df[target_col].isna().any():\n        raise ValueError(\"edge_table contains missing source/target endpoints; repair or filter those rows before graph construction\")\n\n    weights = None\n    if weight_col:\n        weights = pd.to_numeric(df[weight_col], errors=\"coerce\")\n        if weights.isna().any():\n            raise ValueError(f\"weight_col {weight_col!r} contains non-numeric or missing values; clean it before building the graph\")\n        if (weights < 0).any():\n            raise ValueError(\"edge weights must be nonnegative for the centrality/community contracts in this pack\")\n\n    progress(20, \"building graph\")\n    G = nx.DiGraph() if bool(directed) else nx.Graph()\n    for i in range(len(df)):\n        u = str(df.iloc[i][source_col])\n        v = str(df.iloc[i][target_col])\n        w = float(weights.iloc[i]) if weights is not None else 1.0\n        etype = str(df.iloc[i][edge_type_col]) if edge_type_col else \"edge\"\n        if G.has_edge(u, v):\n            data = G[u][v]\n            data[\"weight\"] = float(data.get(\"weight\", 0.0)) + w\n            data[\"edge_count\"] = int(data.get(\"edge_count\", 1)) + 1\n            types = str(data.get(\"edge_type\", \"\"))\n            if etype not in types.split(\"|\"):\n                data[\"edge_type\"] = (types + \"|\" + etype).strip(\"|\")\n        else:\n            G.add_edge(u, v, weight=w, edge_type=etype, edge_count=1)\n\n    nodes_added_from_table = 0\n    if node_table:\n        if not os.path.isfile(node_table):\n            raise ValueError(f\"node_table is not a file: {node_table!r}; omit it or wire an existing csv/tsv\")\n        ndf = pd.read_csv(node_table, sep=None, engine=\"python\")\n        if not node_id_col or node_id_col not in ndf.columns:\n            raise ValueError(f\"node_id_col {node_id_col!r} is not in the node table; available columns are {list(ndf.columns)[:12]}\")\n        for i in range(len(ndf)):\n            node_id = str(ndf.iloc[i][node_id_col])\n            if node_id not in G:\n                G.add_node(node_id)\n                nodes_added_from_table += 1\n            for col in ndf.columns:\n                if col == node_id_col:\n                    continue\n                val = ndf.iloc[i][col]\n                if pd.isna(val):\n                    continue\n                if hasattr(val, \"item\"):\n                    try:\n                        val = val.item()\n                    except Exception:\n                        pass\n                if not isinstance(val, (str, int, float, bool)):\n                    val = str(val)\n                G.nodes[node_id][str(col)] = val\n\n    out_graph_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_graph)\n    out_nodes_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_nodes)\n    out_edges_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_edges)\n    out_report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_graph_path, out_nodes_path, out_edges_path, out_report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n\n    progress(65, \"writing graph artifact\")\n    nx.write_graphml(G, out_graph_path)\n    node_rows = []\n    for node, data in G.nodes(data=True):\n        row = {\"node\": str(node), \"degree\": int(G.degree(node))}\n        for key, val in data.items():\n            row[str(key)] = val\n        node_rows.append(row)\n    edge_rows = []\n    for u, v, data in G.edges(data=True):\n        row = {\"source\": str(u), \"target\": str(v)}\n        for key, val in data.items():\n            row[str(key)] = val\n        edge_rows.append(row)\n    pd.DataFrame(node_rows).to_csv(out_nodes_path, index=False)\n    pd.DataFrame(edge_rows).to_csv(out_edges_path, index=False)\n\n    isolates = list(nx.isolates(G))\n    if directed:\n        component_count = int(nx.number_weakly_connected_components(G)) if G.number_of_nodes() else 0\n    else:\n        component_count = int(nx.number_connected_components(G)) if G.number_of_nodes() else 0\n    report = {\n        \"status\": \"ok\",\n        \"directed\": bool(directed),\n        \"n_nodes\": int(G.number_of_nodes()),\n        \"n_edges\": int(G.number_of_edges()),\n        \"density\": float(nx.density(G)),\n        \"components\": component_count,\n        \"isolates\": [str(x) for x in isolates],\n        \"duplicate_edges_aggregated\": int(len(df) - G.number_of_edges()) if not directed else None,\n        \"nodes_added_from_node_table\": int(nodes_added_from_table),\n        \"edge_weight_contract\": \"weight is a nonnegative strength; centrality nodes document any distance inversion explicitly\",\n    }\n    with open(out_report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"graph\": out_graph_path, \"node_table\": out_nodes_path, \"edge_table\": out_edges_path, \"report\": out_report_path, \"n_nodes\": int(G.number_of_nodes()), \"n_edges\": int(G.number_of_edges()), \"density\": float(nx.density(G))}\n",
+        "function_name": "network_build_from_edges"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "neighborhood",
+      "ref": "custom:node_na0004",
+      "title": "Network: Neighborhood/Paths",
+      "desc": "Extract k-hop neighborhood around CDK1 and report shortest path to PLK1",
+      "kind": "script",
+      "label": "Network: Neighborhood/Paths",
+      "origin": "custom:node_na0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "graph",
+          "name": "graph",
+          "dtype": "file",
+          "description": "GraphML artifact or csv/tsv edge table",
+          "role": "data"
+        },
+        {
+          "id": "node",
+          "name": "node",
+          "dtype": "string",
+          "description": "center node identifier",
+          "role": "param"
+        },
+        {
+          "id": "radius",
+          "name": "radius",
+          "dtype": "int",
+          "description": "k-hop radius",
+          "role": "param"
+        },
+        {
+          "id": "target",
+          "name": "target",
+          "dtype": "string",
+          "description": "optional target node for shortest path",
+          "role": "param"
+        },
+        {
+          "id": "weight_col",
+          "name": "weight_col",
+          "dtype": "string",
+          "description": "edge weight attribute for weighted shortest paths",
+          "role": "param"
+        },
+        {
+          "id": "out_subgraph",
+          "name": "out_subgraph",
+          "dtype": "string",
+          "description": "induced neighborhood GraphML",
+          "role": "sink"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "neighborhood node table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "neighborhood/path report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "subgraph",
+          "name": "subgraph",
+          "dtype": "file",
+          "description": "induced neighborhood GraphML"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "neighborhood node table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "neighborhood/path report JSON"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "nodes in neighborhood"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "edges in neighborhood"
+        },
+        {
+          "id": "path_length",
+          "name": "path_length",
+          "dtype": "file",
+          "description": "shortest path length in edges, or -1 if absent/not requested"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok or partial"
+        }
+      ],
+      "params": {
+        "code": "def network_neighborhood_paths(graph=\"\", node=\"\", radius=1, target=\"\", weight_col=\"weight\", out_subgraph=\"neighborhood.graphml\", out_table=\"neighborhood_nodes.csv\", out_report=\"neighborhood_report.json\"):\n    \"\"\"Extract the k-hop neighborhood around a node, annotate hop distances, optionally compute a shortest path to a target, and write the induced subgraph.\"\"\"\n    import os\n    import json\n    import pandas as pd\n    import networkx as nx\n\n    if not graph or not os.path.isfile(graph):\n        raise ValueError(f\"graph is not a file: {graph!r}; wire a graphml artifact or csv/tsv edge table\")\n    if not node:\n        raise ValueError(\"node is required; supply the exact node identifier visible in the graph\")\n    radius = int(radius)\n    if radius < 0:\n        raise ValueError(\"radius must be a nonnegative integer\")\n    ext = os.path.splitext(str(graph))[1].lower()\n    if ext in (\".graphml\", \".xml\"):\n        G = nx.read_graphml(graph)\n    elif ext in (\".csv\", \".tsv\", \".txt\"):\n        edf = pd.read_csv(graph, sep=None, engine=\"python\")\n        if \"source\" not in edf.columns or \"target\" not in edf.columns:\n            raise ValueError(\"edge-table input must contain source and target columns\")\n        G = nx.from_pandas_edgelist(edf, source=\"source\", target=\"target\", edge_attr=True)\n    else:\n        raise ValueError(f\"unsupported graph input extension {ext!r}; use GraphML or a csv/tsv edge table\")\n\n    node_id = str(node)\n    if node_id not in G:\n        raise ValueError(f\"node {node_id!r} is not in the graph; example nodes are {[str(x) for x in list(G.nodes())[:12]]}\")\n    target_id = str(target) if target else \"\"\n    if target_id and target_id not in G:\n        raise ValueError(f\"target {target_id!r} is not in the graph; example nodes are {[str(x) for x in list(G.nodes())[:12]]}\")\n\n    progress(25, \"extracting neighborhood\")\n    sub = nx.ego_graph(G, node_id, radius=radius)\n    hop_map = dict(nx.single_source_shortest_path_length(G, node_id, cutoff=radius))\n    path = []\n    path_edges = -1\n    weighted_distance = \"\"\n    warnings = []\n    if target_id:\n        edge_has_weight = bool(weight_col) and any(weight_col in data for _, _, data in G.edges(data=True))\n        weight_arg = weight_col if edge_has_weight else None\n        try:\n            path = [str(x) for x in nx.shortest_path(G, source=node_id, target=target_id, weight=weight_arg)]\n            path_edges = len(path) - 1\n            if weight_arg:\n                weighted_distance = float(nx.shortest_path_length(G, source=node_id, target=target_id, weight=weight_arg))\n        except nx.NetworkXNoPath:\n            warnings.append(f\"no path exists from {node_id} to {target_id}\")\n            path = []\n            path_edges = -1\n\n    rows = []\n    path_nodes = set(path)\n    for n in sub.nodes():\n        rows.append({\n            \"node\": str(n),\n            \"hop_distance\": int(hop_map.get(n, -1)),\n            \"degree_in_full_graph\": int(G.degree(n)),\n            \"in_shortest_path\": bool(n in path_nodes),\n        })\n    out = pd.DataFrame(rows).sort_values([\"hop_distance\", \"node\"]).reset_index(drop=True)\n    out_sub_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_subgraph)\n    out_table_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_table)\n    out_report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path_out in (out_sub_path, out_table_path, out_report_path):\n        os.makedirs(os.path.dirname(path_out) or \".\", exist_ok=True)\n    nx.write_graphml(sub, out_sub_path)\n    out.to_csv(out_table_path, index=False)\n    status = \"ok\" if not warnings else \"partial\"\n    report = {\n        \"status\": status,\n        \"warnings\": warnings,\n        \"center\": node_id,\n        \"radius\": radius,\n        \"target\": target_id,\n        \"shortest_path\": path,\n        \"path_length_edges\": int(path_edges),\n        \"weighted_distance\": weighted_distance,\n        \"n_nodes\": int(sub.number_of_nodes()),\n        \"n_edges\": int(sub.number_of_edges()),\n    }\n    with open(out_report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"subgraph\": out_sub_path, \"table\": out_table_path, \"report\": out_report_path, \"n_nodes\": int(sub.number_of_nodes()), \"n_edges\": int(sub.number_of_edges()), \"path_length\": int(path_edges), \"status\": status}\n",
+        "function_name": "network_neighborhood_paths"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "export",
+      "ref": "custom:node_na0005",
+      "title": "Network: Export/Visualize",
+      "desc": "Render network visualization PNG and export GraphML for external tools",
+      "kind": "script",
+      "label": "Network: Export/Visualize",
+      "origin": "custom:node_na0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "graph",
+          "name": "graph",
+          "dtype": "file",
+          "description": "GraphML artifact or csv/tsv edge table",
+          "role": "data"
+        },
+        {
+          "id": "layout",
+          "name": "layout",
+          "dtype": "string",
+          "description": "spring, kamada, circular, or spectral",
+          "role": "param"
+        },
+        {
+          "id": "seed",
+          "name": "seed",
+          "dtype": "int",
+          "description": "layout random seed",
+          "role": "param"
+        },
+        {
+          "id": "weight_col",
+          "name": "weight_col",
+          "dtype": "string",
+          "description": "edge weight attribute for layouts that use weights",
+          "role": "param"
+        },
+        {
+          "id": "width",
+          "name": "width",
+          "dtype": "float",
+          "description": "plot width in inches",
+          "role": "param"
+        },
+        {
+          "id": "height",
+          "name": "height",
+          "dtype": "float",
+          "description": "plot height in inches",
+          "role": "param"
+        },
+        {
+          "id": "out_graphml",
+          "name": "out_graphml",
+          "dtype": "string",
+          "description": "Cytoscape GraphML output",
+          "role": "sink"
+        },
+        {
+          "id": "out_nodes",
+          "name": "out_nodes",
+          "dtype": "file",
+          "description": "Cytoscape node table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_edges",
+          "name": "out_edges",
+          "dtype": "file",
+          "description": "Cytoscape edge table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "static network PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "export report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "graphml",
+          "name": "graphml",
+          "dtype": "file",
+          "description": "Cytoscape GraphML"
+        },
+        {
+          "id": "node_table",
+          "name": "node_table",
+          "dtype": "table",
+          "description": "node table with layout coordinates"
+        },
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "table",
+          "description": "edge table"
+        },
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "static network layout PNG"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "export report JSON"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "node count"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "edge count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok when export completes"
+        }
+      ],
+      "params": {
+        "code": "def network_export_visualize(graph=\"\", layout=\"spring\", seed=42, weight_col=\"weight\", width=8.0, height=6.0, out_graphml=\"network_cytoscape.graphml\", out_nodes=\"cytoscape_nodes.csv\", out_edges=\"cytoscape_edges.csv\", out_plot=\"network_layout.png\", out_report=\"network_export_report.json\"):\n    \"\"\"Export GraphML plus Cytoscape-friendly node/edge tables with layout coordinates and render a static PNG layout for quick inspection.\"\"\"\n    import os\n    import json\n    import pandas as pd\n    import networkx as nx\n    import matplotlib\n    matplotlib.use(\"Agg\", force=True)\n    import matplotlib.pyplot as plt\n\n    if not graph or not os.path.isfile(graph):\n        raise ValueError(f\"graph is not a file: {graph!r}; wire a graphml artifact or csv/tsv edge table\")\n    layout = str(layout or \"spring\").strip().lower()\n    if layout not in (\"spring\", \"kamada\", \"circular\", \"spectral\"):\n        raise ValueError(\"layout must be spring, kamada, circular, or spectral\")\n    width = float(width)\n    height = float(height)\n    if width <= 0 or height <= 0:\n        raise ValueError(\"width and height must be positive inches\")\n    ext = os.path.splitext(str(graph))[1].lower()\n    if ext in (\".graphml\", \".xml\"):\n        G0 = nx.read_graphml(graph)\n    elif ext in (\".csv\", \".tsv\", \".txt\"):\n        edf = pd.read_csv(graph, sep=None, engine=\"python\")\n        if \"source\" not in edf.columns or \"target\" not in edf.columns:\n            raise ValueError(\"edge-table input must contain source and target columns\")\n        G0 = nx.from_pandas_edgelist(edf, source=\"source\", target=\"target\", edge_attr=True)\n    else:\n        raise ValueError(f\"unsupported graph input extension {ext!r}; use GraphML or a csv/tsv edge table\")\n    if G0.number_of_nodes() == 0:\n        raise ValueError(\"graph contains zero nodes\")\n\n    edge_has_weight = bool(weight_col) and any(weight_col in data for _, _, data in G0.edges(data=True))\n    weight_arg = weight_col if edge_has_weight else None\n    progress(25, \"computing layout\")\n    if layout == \"spring\":\n        pos = nx.spring_layout(G0, seed=int(seed), weight=weight_arg)\n    elif layout == \"kamada\":\n        pos = nx.kamada_kawai_layout(G0, weight=weight_arg)\n    elif layout == \"circular\":\n        pos = nx.circular_layout(G0)\n    else:\n        pos = nx.spectral_layout(G0, weight=weight_arg)\n\n    G = G0.copy()\n    for node, xy in pos.items():\n        G.nodes[node][\"layout_x\"] = float(xy[0])\n        G.nodes[node][\"layout_y\"] = float(xy[1])\n\n    out_graph_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_graphml)\n    out_nodes_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_nodes)\n    out_edges_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_edges)\n    out_plot_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_plot)\n    out_report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_graph_path, out_nodes_path, out_edges_path, out_plot_path, out_report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n\n    progress(55, \"writing cytoscape tables\")\n    nx.write_graphml(G, out_graph_path)\n    node_rows = []\n    for node, data in G.nodes(data=True):\n        row = {\"node\": str(node), \"degree\": int(G.degree(node))}\n        for key, val in data.items():\n            row[str(key)] = val\n        node_rows.append(row)\n    edge_rows = []\n    for u, v, data in G.edges(data=True):\n        row = {\"source\": str(u), \"target\": str(v), \"interaction\": str(data.get(\"edge_type\", \"edge\"))}\n        for key, val in data.items():\n            row[str(key)] = val\n        edge_rows.append(row)\n    pd.DataFrame(node_rows).to_csv(out_nodes_path, index=False)\n    pd.DataFrame(edge_rows).to_csv(out_edges_path, index=False)\n\n    progress(75, \"rendering static layout\")\n    fig, ax = plt.subplots(figsize=(width, height))\n    nx.draw_networkx_edges(G, pos=pos, ax=ax, alpha=0.55, width=1.2)\n    nx.draw_networkx_nodes(G, pos=pos, ax=ax, node_size=max(80, min(500, 12000 / max(1, G.number_of_nodes()))), node_color=\"#4C78A8\", edgecolors=\"white\", linewidths=0.8)\n    if G.number_of_nodes() <= 100:\n        nx.draw_networkx_labels(G, pos=pos, ax=ax, font_size=8)\n    ax.set_axis_off()\n    fig.tight_layout()\n    fig.savefig(out_plot_path, dpi=150)\n    plt.close(fig)\n\n    report = {\n        \"status\": \"ok\",\n        \"layout\": layout,\n        \"seed\": int(seed),\n        \"weight_col\": weight_arg or \"\",\n        \"n_nodes\": int(G.number_of_nodes()),\n        \"n_edges\": int(G.number_of_edges()),\n        \"cytoscape_contract\": \"import GraphML directly or import the node/edge csv tables; layout_x/layout_y are included in both\",\n    }\n    with open(out_report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"graphml\": out_graph_path, \"node_table\": out_nodes_path, \"edge_table\": out_edges_path, \"plot\": out_plot_path, \"report\": out_report_path, \"n_nodes\": int(G.number_of_nodes()), \"n_edges\": int(G.number_of_edges()), \"status\": \"ok\"}\n",
+        "function_name": "network_export_visualize"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 320
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_edges.value",
+      "to": "build.edge_table"
+    },
+    {
+      "from": "build.graph",
+      "to": "neighborhood.graph"
+    },
+    {
+      "from": "build.graph",
+      "to": "export.graph"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

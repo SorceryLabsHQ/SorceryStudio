@@ -1,0 +1,311 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249992d34d450bd",
+  "name": "foldseek-createdb-search-parse",
+  "meta": {
+    "created": "2026-12-06T04:25:05.076Z",
+    "modified": "2026-12-06T04:25:05.076Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Query structure for the foldseek search",
+      "id": "query_pdb",
+      "params": {
+        "value": "~/workspace/data/structure-demo/target_pdb/demo_target_A.pdb"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_target_A.pdb",
+      "kind": "tool",
+      "label": "demo_target_A.pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "PDB directory to build the foldseek database from",
+      "id": "pdb_dir",
+      "params": {
+        "value": "~/workspace/data/structure-demo/target_pdb"
+      },
+      "ref": "sys:data:string",
+      "title": "target_pdb",
+      "kind": "tool",
+      "label": "target_pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Build a foldseek database from the target PDB directory",
+      "id": "db",
+      "params": {
+        "code": "def foldseek_createdb(pdb_dir='', out_dir='foldseek_db'):\n    '''Build a foldseek database with prefix foldseekdb inside out_dir. Input may be a structure directory or one PDB/mmCIF file. A directory with no structures is a valid degenerate empty database.'''\n    import os\n    import subprocess\n    import shutil\n    import glob\n\n    if not pdb_dir or not os.path.exists(pdb_dir):\n        raise ValueError('pdb_dir is not a file or directory: ' + str(pdb_dir))\n    exe = shutil.which('foldseek')\n    if not exe:\n        raise ValueError('foldseek binary not found on PATH; run the structure-search pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    outpath = os.path.join(workdir, out_dir)\n    os.makedirs(outpath, exist_ok=True)\n    candidates = []\n    if os.path.isdir(pdb_dir):\n        for root, dirs, files in os.walk(pdb_dir):\n            for fn in files:\n                low = fn.lower()\n                if low.endswith(('.pdb', '.cif', '.mmcif', '.pdb.gz', '.cif.gz', '.mmcif.gz')):\n                    candidates.append(os.path.join(root, fn))\n    elif pdb_dir.lower().endswith(('.pdb', '.cif', '.mmcif', '.pdb.gz', '.cif.gz', '.mmcif.gz')):\n        candidates.append(pdb_dir)\n    dbprefix = os.path.join(outpath, 'foldseekdb')\n    empty = not bool(candidates)\n    if candidates:\n        progress(20, 'creating foldseek database')\n        try:\n            subprocess.run([exe, 'createdb', pdb_dir, dbprefix], check=True, capture_output=True, text=True)\n        except subprocess.CalledProcessError as e:\n            blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1400:]\n            raise RuntimeError('foldseek createdb failed: ' + blob)\n        if not glob.glob(dbprefix + '*'):\n            raise RuntimeError('foldseek createdb completed but no database files appeared at ' + dbprefix)\n    else:\n        marker = os.path.join(outpath, 'EMPTY_DATABASE.txt')\n        with open(marker, 'w') as fh:\n            fh.write('No PDB or mmCIF files were present in the input; this directory intentionally represents an empty foldseek database.' + chr(10))\n    progress(100, 'database ready')\n    return {'db_dir': outpath, 'db_prefix': dbprefix, 'n_structures': int(len(candidates)), 'empty': bool(empty)}\n",
+        "function_name": "foldseek_createdb",
+        "out_dir": "foldseekdb_s0213"
+      },
+      "ref": "custom:node_ss0002",
+      "title": "Foldseek: CreateDB",
+      "kind": "script",
+      "label": "Foldseek: CreateDB",
+      "origin": "custom:node_ss0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "pdb_dir",
+          "name": "pdb_dir",
+          "dtype": "file",
+          "description": "directory of PDB/mmCIF files, or one structure file",
+          "role": "data"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "output directory for the foldseekdb prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "db_dir",
+          "name": "db_dir",
+          "dtype": "file",
+          "description": "directory containing database files or EMPTY_DATABASE.txt"
+        },
+        {
+          "id": "db_prefix",
+          "name": "db_prefix",
+          "dtype": "string",
+          "description": "foldseek database prefix"
+        },
+        {
+          "id": "n_structures",
+          "name": "n_structures",
+          "dtype": "int",
+          "description": "structure files discovered"
+        },
+        {
+          "id": "empty",
+          "name": "empty",
+          "dtype": "bool",
+          "description": "true when no structures were present"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Foldseek structure search of the query against the created database",
+      "id": "fs",
+      "params": {
+        "code": "def foldseek_search(query='', target_dir='', sensitivity=7.5, threads=2, out_file='foldseek_hits.tsv'):\n    '''Run foldseek easy-search. target_dir may be a directory of PDB/mmCIF files, a database directory made by Foldseek: CreateDB, or a direct database prefix. If no structural target is present, an explicit empty hits table is written.'''\n    import os\n    import subprocess\n    import shutil\n    import uuid\n    import glob\n    import pandas as pd\n\n    if not query or not os.path.exists(query):\n        raise ValueError('query is not a file or directory: ' + str(query))\n    if not target_dir or not os.path.exists(target_dir):\n        raise ValueError('target_dir is not a file or directory: ' + str(target_dir))\n    if float(sensitivity) < 1.0 or float(sensitivity) > 10.0:\n        raise ValueError('sensitivity must be between 1 and 10')\n    if int(threads) < 1:\n        raise ValueError('threads must be at least 1')\n    exe = shutil.which('foldseek')\n    if not exe:\n        raise ValueError('foldseek binary not found on PATH; run the structure-search pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    out_path = os.path.join(workdir, out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    target_arg = ''\n    if os.path.isdir(target_dir):\n        dbprefix = os.path.join(target_dir, 'foldseekdb')\n        if glob.glob(dbprefix + '*'):\n            target_arg = dbprefix\n        else:\n            nstruct = 0\n            for root, dirs, files in os.walk(target_dir):\n                for fn in files:\n                    low = fn.lower()\n                    if low.endswith(('.pdb', '.cif', '.mmcif', '.pdb.gz', '.cif.gz', '.mmcif.gz')):\n                        nstruct += 1\n            if nstruct:\n                target_arg = target_dir\n    else:\n        if os.path.isfile(target_dir) or glob.glob(target_dir + '*'):\n            target_arg = target_dir\n    fmt = 'query,target,fident,alnlen,mismatch,gapopen,qstart,qend,tstart,tend,evalue,bits,qcov,tcov,qtmscore,ttmscore,alntmscore'\n    cols = fmt.split(',')\n    empty_note = ''\n    raw = os.path.join(workdir, '_foldseek_raw_' + uuid.uuid4().hex[:10] + '.tsv')\n    if not target_arg:\n        empty_note = 'no PDB/mmCIF files or foldseekdb prefix found in target; wrote an empty hits table'\n        df = pd.DataFrame(columns=cols)\n    else:\n        tmpdir = os.path.join(workdir, '_foldseek_tmp_' + uuid.uuid4().hex[:10])\n        os.makedirs(tmpdir, exist_ok=True)\n        progress(20, 'running foldseek easy-search')\n        cmd = [exe, 'easy-search', query, target_arg, raw, tmpdir, '--format-output', fmt, '-s', str(float(sensitivity)), '--threads', str(int(threads))]\n        try:\n            subprocess.run(cmd, check=True, capture_output=True, text=True)\n        except subprocess.CalledProcessError as e:\n            blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1600:]\n            raise RuntimeError('foldseek easy-search failed: ' + blob)\n        if os.path.isfile(raw) and os.path.getsize(raw) > 0:\n            df = pd.read_csv(raw, sep=chr(9), header=None, names=cols)\n        else:\n            empty_note = 'foldseek produced no hits'\n            df = pd.DataFrame(columns=cols)\n    df.to_csv(out_path, sep=chr(9), index=False)\n    tm = pd.Series(dtype='float64')\n    if 'alntmscore' in df.columns:\n        tm = pd.to_numeric(df['alntmscore'], errors='coerce')\n    elif 'qtmscore' in df.columns:\n        tm = pd.to_numeric(df['qtmscore'], errors='coerce')\n    ev = pd.to_numeric(df['evalue'], errors='coerce') if 'evalue' in df.columns else pd.Series(dtype='float64')\n    best_tm = float(tm.max()) if len(tm) and tm.notna().any() else 0.0\n    best_ev = float(ev.min()) if len(ev) and ev.notna().any() else None\n    progress(100, 'foldseek search complete')\n    return {'hits': out_path, 'n_hits': int(len(df)), 'best_tmscore': best_tm, 'best_evalue': best_ev, 'note': empty_note or 'ok'}\n",
+        "function_name": "foldseek_search",
+        "out_file": "foldseek_hits.tsv",
+        "sensitivity": 7.5,
+        "threads": 2
+      },
+      "ref": "custom:node_ss0001",
+      "title": "Foldseek: EasySearch",
+      "kind": "script",
+      "label": "Foldseek: EasySearch",
+      "origin": "custom:node_ss0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "query",
+          "name": "query",
+          "dtype": "file",
+          "description": "query PDB/mmCIF, structure directory, database, or sequence FASTA when a ProstT5-capable foldseek is configured",
+          "role": "data"
+        },
+        {
+          "id": "target_dir",
+          "name": "target_dir",
+          "dtype": "file",
+          "description": "target PDB/mmCIF directory, CreateDB output directory, or database prefix",
+          "role": "data"
+        },
+        {
+          "id": "sensitivity",
+          "name": "sensitivity",
+          "dtype": "float",
+          "description": "foldseek -s sensitivity",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "search threads",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output hits TSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "hits",
+          "name": "hits",
+          "dtype": "file",
+          "description": "tab-separated structural hits table"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "number of hits"
+        },
+        {
+          "id": "best_tmscore",
+          "name": "best_tmscore",
+          "dtype": "float",
+          "description": "best alignment TM-score, 0 when empty"
+        },
+        {
+          "id": "best_evalue",
+          "name": "best_evalue",
+          "dtype": "float",
+          "description": "lowest e-value, null when empty"
+        },
+        {
+          "id": "note",
+          "name": "note",
+          "dtype": "string",
+          "description": "status note, including empty-target explanations"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Parse foldseek hits into a tidy table with top-hit summary",
+      "id": "parse",
+      "params": {
+        "code": "def structure_parse(hits='', out_file='structure_hits.csv'):\n    '''Parse headed or headerless foldseek/mmseqs hit tables. identity and coverage are normalized to fractions; e-value sorts ascending when present, otherwise score/TM-score/bitscore sorts descending. Generic tables are accepted degenerately and simply ranked by their first numeric column.'''\n    import os\n    import pandas as pd\n\n    if not hits or not os.path.isfile(hits):\n        raise ValueError('hits is not a file: ' + str(hits))\n    if os.path.getsize(hits) == 0:\n        raise ValueError('hits file is empty: ' + str(hits))\n    with open(hits, errors='replace') as fh:\n        first = fh.readline().strip().lower()\n    headed = any(x in first for x in ('query', 'target', 'pident', 'fident', 'evalue', 'bits', 'tmscore', 'qseqid', 'sseqid'))\n    try:\n        if headed:\n            df = pd.read_csv(hits, sep=None, engine='python')\n        else:\n            df = pd.read_csv(hits, sep=None, engine='python', header=None)\n    except Exception as e:\n        raise ValueError('could not parse hits table ' + str(hits) + ': ' + str(e))\n    standard = ['query', 'target', 'pident', 'alnlen', 'mismatch', 'gapopen', 'qstart', 'qend', 'tstart', 'tend', 'evalue', 'bits', 'qcov', 'tcov', 'qtmscore', 'ttmscore', 'alntmscore']\n    if not headed:\n        if df.shape[1] >= 12:\n            names = standard[:df.shape[1]]\n            while len(names) < df.shape[1]:\n                names.append('extra' + str(len(names) + 1))\n            df.columns = names\n        else:\n            df.columns = ['col' + str(i + 1) for i in range(df.shape[1])]\n    df.columns = [str(c).strip().lstrip('#').lower() for c in df.columns]\n    if not headed and 'pident' in df.columns and len(df):\n        trial_ident = pd.to_numeric(df['pident'], errors='coerce')\n        if trial_ident.notna().any() and float(trial_ident.max()) <= 1.0:\n            df = df.rename(columns={'pident': 'fident'})\n    if 'qseqid' in df.columns and 'query' not in df.columns:\n        df['query'] = df['qseqid']\n    if 'sseqid' in df.columns and 'target' not in df.columns:\n        df['target'] = df['sseqid']\n    if 'pident' in df.columns:\n        df['identity'] = pd.to_numeric(df['pident'], errors='coerce') / 100.0\n    elif 'fident' in df.columns:\n        df['identity'] = pd.to_numeric(df['fident'], errors='coerce')\n    else:\n        df['identity'] = None\n    if 'qcov' in df.columns:\n        cov = pd.to_numeric(df['qcov'], errors='coerce')\n        if len(cov) and cov.notna().any() and float(cov.max()) > 1.0:\n            cov = cov / 100.0\n        df['coverage'] = cov\n    elif 'alnlen' in df.columns and 'qlen' in df.columns:\n        denom = pd.to_numeric(df['qlen'], errors='coerce')\n        denom = denom.where(denom != 0)\n        df['coverage'] = pd.to_numeric(df['alnlen'], errors='coerce') / denom\n    elif 'tcov' in df.columns:\n        cov = pd.to_numeric(df['tcov'], errors='coerce')\n        if len(cov) and cov.notna().any() and float(cov.max()) > 1.0:\n            cov = cov / 100.0\n        df['coverage'] = cov\n    else:\n        df['coverage'] = None\n    if 'evalue' in df.columns:\n        df['evalue'] = pd.to_numeric(df['evalue'], errors='coerce')\n    score = None\n    for c in ('alntmscore', 'qtmscore', 'ttmscore', 'bits'):\n        if c in df.columns:\n            score = pd.to_numeric(df[c], errors='coerce')\n            break\n    if score is None:\n        for c in df.columns:\n            trial = pd.to_numeric(df[c], errors='coerce')\n            if len(trial) and trial.notna().any():\n                score = trial\n                break\n    if score is None:\n        score = pd.Series([0.0] * len(df))\n    df['score'] = score\n    if 'evalue' in df.columns and df['evalue'].notna().any():\n        df = df.sort_values(['evalue', 'score'], ascending=[True, False], na_position='last')\n    elif len(df):\n        df = df.sort_values('score', ascending=False, na_position='last')\n    df = df.reset_index(drop=True)\n    df.insert(0, 'rank', range(1, len(df) + 1))\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    df.to_csv(out_path, index=False)\n    n_queries = int(df['query'].nunique()) if 'query' in df.columns and len(df) else 0\n    top_hit = str(df.iloc[0]['target']) if 'target' in df.columns and len(df) else ''\n    progress(100, 'hits parsed')\n    return {'table': out_path, 'n_hits': int(len(df)), 'n_queries': n_queries, 'top_hit': top_hit}\n",
+        "function_name": "structure_parse",
+        "out_file": "parsed_hits.csv"
+      },
+      "ref": "custom:node_ss0005",
+      "title": "Structure: Parse Hits",
+      "kind": "script",
+      "label": "Structure: Parse Hits",
+      "origin": "custom:node_ss0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "hits",
+          "name": "hits",
+          "dtype": "file",
+          "description": "foldseek/mmseqs hit table, headed or headerless",
+          "role": "data"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "ranked tidy CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "normalized ranked hit CSV"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "hits parsed"
+        },
+        {
+          "id": "n_queries",
+          "name": "n_queries",
+          "dtype": "int",
+          "description": "unique queries"
+        },
+        {
+          "id": "top_hit",
+          "name": "top_hit",
+          "dtype": "string",
+          "description": "top-ranked target identifier, empty when unavailable"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "pdb_dir.value",
+      "to": "db.pdb_dir"
+    },
+    {
+      "from": "query_pdb.value",
+      "to": "fs.query"
+    },
+    {
+      "from": "db.db_dir",
+      "to": "fs.target_dir"
+    },
+    {
+      "from": "fs.hits",
+      "to": "parse.hits"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

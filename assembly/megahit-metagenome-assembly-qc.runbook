@@ -1,0 +1,359 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249ae2a4db71c03",
+  "name": "megahit-metagenome-assembly-qc",
+  "meta": {
+    "created": "2026-12-06T04:48:00.589Z",
+    "modified": "2026-12-06T04:48:00.589Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: single-end metagenome reads (control sample 1)",
+      "id": "in_reads",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/control_1_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "control_1_R1.fastq",
+      "kind": "tool",
+      "label": "control_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Assemble single-end metagenome reads with MEGAHIT",
+      "id": "megahit",
+      "params": {
+        "code": "def megahit_assemble(reads_r1='', reads_r2='', reads_single='', preset='', min_count=2, k_list='', min_contig_len=200, threads=4, memory_fraction=0.5, out_dir='megahit_out'):\n    import os, re, shutil, subprocess, glob\n    def fasta_stats(path):\n        n=0; total=0; seq=[]\n        opener=open\n        if path.endswith('.gz'):\n            import gzip; opener=gzip.open\n        with opener(path,'rt') as fh:\n            for line in fh:\n                if line.startswith('>'):\n                    if seq: total += sum(map(len,seq)); seq=[]\n                    n += 1\n                else: seq.append(line.strip())\n        if seq: total += sum(map(len,seq))\n        return n,total\n    for label,path in [('reads_r1',reads_r1),('reads_r2',reads_r2),('reads_single',reads_single)]:\n        if path and not os.path.isfile(path): raise ValueError(label+' is not a file: '+str(path))\n    if bool(reads_r1) != bool(reads_r2): raise ValueError('paired-end assembly requires both reads_r1 and reads_r2')\n    if not (reads_r1 or reads_single): raise ValueError('provide paired reads_r1/reads_r2 and/or reads_single')\n    if preset and preset not in {'meta-sensitive','meta-large'}: raise ValueError(\"preset must be '', meta-sensitive, or meta-large\")\n    if int(min_count)<1: raise ValueError('min_count must be >= 1')\n    if int(min_contig_len)<1: raise ValueError('min_contig_len must be >= 1')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if not (0<float(memory_fraction)<1 or float(memory_fraction)>=1): raise ValueError('memory_fraction must be a fraction in (0,1) or bytes >= 1')\n    if k_list and not re.fullmatch(r'\\d+(,\\d+)*',str(k_list)): raise ValueError('k_list must be comma-separated odd integers')\n    exe=shutil.which('megahit')\n    if not exe: raise ValueError('megahit executable not found on PATH; run the assembly pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    memstr=str(int(memory_fraction)) if float(memory_fraction)>=1 and float(memory_fraction).is_integer() else str(float(memory_fraction))\n    cmd=[exe,'-o',outdir,'-t',str(int(threads)),'-m',memstr,'--min-count',str(int(min_count)),'--min-contig-len',str(int(min_contig_len))]\n    if reads_r1: cmd += ['-1',reads_r1,'-2',reads_r2]\n    if reads_single: cmd += ['-r',reads_single]\n    if preset: cmd += ['--presets',preset]\n    if k_list: cmd += ['--k-list',str(k_list)]\n    progress(10,'running MEGAHIT')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('MEGAHIT failed: '+blob)\n    contigs=os.path.join(outdir,'final.contigs.fa')\n    if not os.path.isfile(contigs):\n        hits=sorted(glob.glob(os.path.join(outdir,'*.contigs.fa')))\n        contigs=hits[0] if hits else contigs\n    if not os.path.isfile(contigs) or os.path.getsize(contigs)==0: raise RuntimeError('MEGAHIT exited 0 but produced no nonempty final.contigs.fa; treat this as a failed assembly stage')\n    ncontigs,bases=fasta_stats(contigs)\n    log_file=os.path.join(outdir,'megahit_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'assembly complete')\n    return {'assembly_fasta':contigs,'log_file':log_file,'output_dir':outdir,'n_contigs':int(ncontigs),'total_bases':int(bases),'status':'ok'}\n",
+        "function_name": "megahit_assemble",
+        "min_contig_len": 200,
+        "out_dir": "~/workspace/data/assembly-results/as-s0596/megahit",
+        "threads": 2
+      },
+      "ref": "custom:node_as0002",
+      "title": "MEGAHIT: Assemble Metagenome",
+      "kind": "script",
+      "label": "MEGAHIT: Assemble Metagenome",
+      "origin": "custom:node_as0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "reads_r1",
+          "name": "reads_r1",
+          "dtype": "file",
+          "description": "forward paired-end reads",
+          "role": "data"
+        },
+        {
+          "id": "reads_r2",
+          "name": "reads_r2",
+          "dtype": "file",
+          "description": "reverse paired-end reads",
+          "role": "data"
+        },
+        {
+          "id": "reads_single",
+          "name": "reads_single",
+          "dtype": "file",
+          "description": "single-end reads",
+          "role": "data"
+        },
+        {
+          "id": "preset",
+          "name": "preset",
+          "dtype": "string",
+          "description": "empty, meta-sensitive, or meta-large",
+          "role": "param"
+        },
+        {
+          "id": "min_count",
+          "name": "min_count",
+          "dtype": "int",
+          "description": "minimum multiplicity for filtering (k_min+1)-mers",
+          "role": "param"
+        },
+        {
+          "id": "k_list",
+          "name": "k_list",
+          "dtype": "string",
+          "description": "optional comma-separated k-mer sizes",
+          "role": "param"
+        },
+        {
+          "id": "min_contig_len",
+          "name": "min_contig_len",
+          "dtype": "int",
+          "description": "minimum output contig length",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "memory_fraction",
+          "name": "memory_fraction",
+          "dtype": "float",
+          "description": "fraction of memory in (0,1), or byte count >=1",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory inside the node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "assembly_fasta",
+          "name": "assembly_fasta",
+          "dtype": "file",
+          "description": "MEGAHIT final contigs FASTA"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr log"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "MEGAHIT output directory"
+        },
+        {
+          "id": "n_contigs",
+          "name": "n_contigs",
+          "dtype": "int",
+          "description": "number of contigs"
+        },
+        {
+          "id": "total_bases",
+          "name": "total_bases",
+          "dtype": "int",
+          "description": "total assembled bases"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "n",
+          "name": "n",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "total",
+          "name": "total",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "env": {
+        "python_env": "conda:assembly-biostudio",
+        "python": "~/envs/assembly-biostudio/bin/python"
+      }
+    },
+    {
+      "desc": "Reference-free QUAST QC of the metagenomic assembly",
+      "id": "quast",
+      "params": {
+        "code": "def quast_qc(assembly='', reference='', expected_genome_size=0, min_contig=0, threads=2, out_dir='quast_out'):\n    import os, shutil, subprocess, csv, json\n    if not assembly or not os.path.isfile(assembly): raise ValueError('assembly is not a file: '+str(assembly))\n    if reference and not os.path.isfile(reference): raise ValueError('reference is not a file: '+str(reference))\n    if int(min_contig)<0: raise ValueError('min_contig must be >= 0')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if int(expected_genome_size)<0: raise ValueError('expected_genome_size must be >= 0')\n    exe=shutil.which('quast.py') or shutil.which('quast')\n    if not exe: raise ValueError('quast.py executable not found on PATH; run the assembly pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    cmd=[exe,assembly,'-o',outdir,'-t',str(int(threads)),'-m',str(int(min_contig)),'--no-plots','--no-html']\n    if reference: cmd += ['-r',reference]\n    elif int(expected_genome_size)>0: cmd += ['--est-ref-size',str(int(expected_genome_size))]\n    progress(10,'running QUAST')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('QUAST failed: '+blob)\n    report=os.path.join(outdir,'report.tsv'); txt=os.path.join(outdir,'report.txt')\n    if not os.path.isfile(report) or os.path.getsize(report)==0: raise RuntimeError('QUAST exited 0 but report.tsv is missing or empty')\n    metrics={}\n    with open(report,newline='') as fh:\n        rows=list(csv.reader(fh,delimiter='\\t'))\n    for row in rows:\n        if len(row)>=2 and row[0] not in {'Assembly',''}: metrics[row[0]]=row[1]\n    def num(key,default=0.0):\n        try: return float(str(metrics.get(key,default)).replace(',',''))\n        except Exception: return float(default)\n    summary={'n_contigs':int(num('# contigs')),'total_length':int(num('Total length')),'n50':num('N50'),'l50':num('L50'),'largest_contig':num('Largest contig'),'gc_percent':num('GC (%)'),'misassemblies':num('# misassemblies'),'genome_fraction_percent':num('Genome fraction (%)'),'duplication_ratio':num('Duplication ratio',1.0),'nga50':num('NGA50')}\n    metrics_csv=os.path.join(outdir,'quast_metrics.csv')\n    with open(metrics_csv,'w',newline='') as fh:\n        w=csv.writer(fh); w.writerow(['metric','value'])\n        for k,v in summary.items(): w.writerow([k,v])\n    metrics_json=os.path.join(outdir,'quast_metrics.json')\n    with open(metrics_json,'w') as fh: json.dump({'metrics':summary,'raw_metrics':metrics},fh,indent=2)\n    log_file=os.path.join(outdir,'quast_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'QUAST complete')\n    return {'report_tsv':report,'report_txt':txt if os.path.isfile(txt) else '', 'metrics_csv':metrics_csv,'metrics_json':metrics_json,'log_file':log_file,'output_dir':outdir,'n_contigs':summary['n_contigs'],'total_length':summary['total_length'],'n50':summary['n50'],'misassemblies':summary['misassemblies'],'genome_fraction_percent':summary['genome_fraction_percent'],'status':'ok'}\n",
+        "function_name": "quast_qc",
+        "out_dir": "~/workspace/data/assembly-results/as-s0596/quast",
+        "threads": 2
+      },
+      "ref": "custom:node_as0004",
+      "title": "QUAST: Assembly QC",
+      "kind": "script",
+      "label": "QUAST: Assembly QC",
+      "origin": "custom:node_as0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "assembly",
+          "name": "assembly",
+          "dtype": "file",
+          "description": "assembly FASTA to evaluate",
+          "role": "data"
+        },
+        {
+          "id": "reference",
+          "name": "reference",
+          "dtype": "file",
+          "description": "optional reference FASTA for reference-aware metrics",
+          "role": "data"
+        },
+        {
+          "id": "expected_genome_size",
+          "name": "expected_genome_size",
+          "dtype": "int",
+          "description": "optional estimated reference size when no reference is supplied",
+          "role": "param"
+        },
+        {
+          "id": "min_contig",
+          "name": "min_contig",
+          "dtype": "int",
+          "description": "minimum contig length threshold",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory inside the node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report_tsv",
+          "name": "report_tsv",
+          "dtype": "file",
+          "description": "QUAST report.tsv"
+        },
+        {
+          "id": "report_txt",
+          "name": "report_txt",
+          "dtype": "file",
+          "description": "QUAST report.txt"
+        },
+        {
+          "id": "metrics_csv",
+          "name": "metrics_csv",
+          "dtype": "file",
+          "description": "parsed key metrics as CSV"
+        },
+        {
+          "id": "metrics_json",
+          "name": "metrics_json",
+          "dtype": "file",
+          "description": "parsed key and raw metrics as JSON"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr log"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "QUAST output directory"
+        },
+        {
+          "id": "n_contigs",
+          "name": "n_contigs",
+          "dtype": "int",
+          "description": "number of contigs"
+        },
+        {
+          "id": "total_length",
+          "name": "total_length",
+          "dtype": "int",
+          "description": "total assembly length"
+        },
+        {
+          "id": "n50",
+          "name": "n50",
+          "dtype": "float",
+          "description": "assembly N50"
+        },
+        {
+          "id": "misassemblies",
+          "name": "misassemblies",
+          "dtype": "float",
+          "description": "reference-aware misassembly count; zero without reference"
+        },
+        {
+          "id": "genome_fraction_percent",
+          "name": "genome_fraction_percent",
+          "dtype": "float",
+          "description": "reference genome fraction percent; zero without reference"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_reads.value",
+      "to": "megahit.reads_single"
+    },
+    {
+      "from": "megahit.assembly_fasta",
+      "to": "quast.assembly"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  },
+  "env": {
+    "python_env": "conda:assembly-biostudio",
+    "python": "~/envs/assembly-biostudio/bin/python"
+  }
+}

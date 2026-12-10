@@ -1,0 +1,378 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249aeaa3414cbb0",
+  "name": "bakta-mag-annotate-validate",
+  "meta": {
+    "created": "2026-12-06T04:48:33.332Z",
+    "modified": "2026-12-06T04:48:33.332Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: genome FASTA to annotate (demo reference as stand-in assembly)",
+      "id": "in_genome",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Bakta annotation in metagenome mode for a MAG/contig set",
+      "id": "bakta",
+      "params": {
+        "code": "def bakta_annotate(genome='', db_path='', prefix='sample', metagenome=False, translation_table=11, keep_contig_headers=False, compliant=False, sanitize_headers=True, threads=2, out_dir='bakta_out'):\n    import os, re, csv, json, shutil, subprocess\n    if not genome or not os.path.isfile(genome): raise ValueError('genome is not a file: '+str(genome))\n    if os.path.getsize(genome)==0: raise ValueError('genome FASTA is empty')\n    if int(translation_table) not in {11,4,25}: raise ValueError('Bakta supports translation_table 11, 4, or 25; use 4 for Mycoplasma-class genomes, never silently assume 11')\n    if not db_path or not os.path.isdir(db_path): raise ValueError('Bakta requires a database directory; db_path is missing or not a directory: '+str(db_path)+'. Download one with bakta_db download or supply BAKTA_DB externally.')\n    if not os.path.isfile(os.path.join(db_path,'version.json')): raise ValueError('db_path does not look like a Bakta database: version.json is absent')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if not re.fullmatch(r'[A-Za-z0-9_.-]+',str(prefix)): raise ValueError('prefix may contain only letters, digits, underscore, dot, and hyphen')\n    exe=shutil.which('bakta')\n    if not exe: raise ValueError('bakta executable not found on PATH; run the annotation pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    os.makedirs(outdir,exist_ok=True)\n    infa=genome; mapping_file=''\n    if sanitize_headers:\n        clean=os.path.join(outdir,'input_sanitized.fasta'); mapping_file=os.path.join(outdir,'contig_header_mapping.csv')\n        changed=False; n=0\n        with open(genome) as inp, open(clean,'w') as out, open(mapping_file,'w',newline='') as mf:\n            w=csv.writer(mf); w.writerow(['original_header','sanitized_header'])\n            for line in inp:\n                if line.startswith('>'):\n                    n+=1; old=line[1:].strip().split()[0]; new=old\n                    if (not re.fullmatch(r'[A-Za-z0-9_.-]+',old)) or len(line[1:].strip().split())>1:\n                        new='contig_%07d'%n; changed=True\n                    w.writerow([line[1:].strip(),new]); out.write('>'+new+'\\n')\n                else: out.write(line)\n        if n==0: raise ValueError('genome FASTA contains no records')\n        if keep_contig_headers: infa=genome\n        else: infa=clean\n    cmd=[exe,infa,'--db',db_path,'--output',outdir,'--prefix',prefix,'--force','--threads',str(int(threads)),'--translation-table',str(int(translation_table))]\n    if metagenome: cmd.append('--meta')\n    if keep_contig_headers: cmd.append('--keep-contig-headers')\n    if compliant: cmd.append('--compliant')\n    progress(10,'running Bakta')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('Bakta failed: '+blob)\n    def p(ext): return os.path.join(outdir,prefix+ext)\n    required=[p('.gff3'),p('.faa'),p('.ffn'),p('.fna'),p('.json')]\n    missing=[x for x in required if not os.path.isfile(x) or os.path.getsize(x)==0]\n    if missing: raise RuntimeError('Bakta exited 0 but required output artifact(s) missing/empty: '+', '.join(missing))\n    stats={}; feature_counts={}\n    try:\n        data=json.load(open(p('.json'))); stats=data.get('stats',{}) or data.get('genome',{})\n        feats=data.get('features',[])\n        for ft in feats:\n            typ=str(ft.get('type',ft.get('feature','unknown'))).lower(); feature_counts[typ]=feature_counts.get(typ,0)+1\n    except Exception: pass\n    log_file=os.path.join(outdir,'bakta_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'Bakta complete')\n    return {'gff3':p('.gff3'),'gbff':p('.gbff') if os.path.isfile(p('.gbff')) else '', 'faa':p('.faa'),'ffn':p('.ffn'),'fna':p('.fna'),'json_report':p('.json'),'header_mapping':mapping_file,'log_file':log_file,'output_dir':outdir,'n_cds':int(feature_counts.get('cds',0)),'n_trna':int(feature_counts.get('trna',0)),'n_rrna':int(feature_counts.get('rrna',0)),'status':'ok'}\n",
+        "function_name": "bakta_annotate",
+        "metagenome": true,
+        "out_dir": "~/workspace/data/annotation-results/an-s0605/bakta",
+        "prefix": "an_s0605",
+        "threads": 2
+      },
+      "ref": "custom:node_an0001",
+      "title": "Bakta: Annotate Genome",
+      "kind": "script",
+      "label": "Bakta: Annotate Genome",
+      "origin": "custom:node_an0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "genome",
+          "name": "genome",
+          "dtype": "file",
+          "description": "assembled genome/contigs FASTA",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "string",
+          "description": "Bakta database directory containing version.json",
+          "role": "param"
+        },
+        {
+          "id": "prefix",
+          "name": "prefix",
+          "dtype": "string",
+          "description": "output file prefix",
+          "role": "param"
+        },
+        {
+          "id": "metagenome",
+          "name": "metagenome",
+          "dtype": "bool",
+          "description": "Bakta metagenome mode for MAGs/bins/uncertain completeness",
+          "role": "param"
+        },
+        {
+          "id": "translation_table",
+          "name": "translation_table",
+          "dtype": "int",
+          "description": "11, 4, or 25; use 4 for Mycoplasma-class genomes",
+          "role": "param"
+        },
+        {
+          "id": "keep_contig_headers",
+          "name": "keep_contig_headers",
+          "dtype": "bool",
+          "description": "pass --keep-contig-headers",
+          "role": "param"
+        },
+        {
+          "id": "compliant",
+          "name": "compliant",
+          "dtype": "bool",
+          "description": "pass --compliant for INSDC-compliant output",
+          "role": "param"
+        },
+        {
+          "id": "sanitize_headers",
+          "name": "sanitize_headers",
+          "dtype": "bool",
+          "description": "sanitize whitespace/special-character FASTA headers and emit a mapping",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "output directory inside node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "gff3",
+          "name": "gff3",
+          "dtype": "file",
+          "description": "Bakta GFF3 annotation with sequences"
+        },
+        {
+          "id": "gbff",
+          "name": "gbff",
+          "dtype": "file",
+          "description": "Bakta GenBank output"
+        },
+        {
+          "id": "faa",
+          "name": "faa",
+          "dtype": "file",
+          "description": "protein FASTA"
+        },
+        {
+          "id": "ffn",
+          "name": "ffn",
+          "dtype": "file",
+          "description": "nucleotide CDS FASTA"
+        },
+        {
+          "id": "fna",
+          "name": "fna",
+          "dtype": "file",
+          "description": "replicon FASTA"
+        },
+        {
+          "id": "json_report",
+          "name": "json_report",
+          "dtype": "file",
+          "description": "Bakta structured JSON output"
+        },
+        {
+          "id": "header_mapping",
+          "name": "header_mapping",
+          "dtype": "file",
+          "description": "original-to-sanitized contig header mapping"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "Bakta output directory"
+        },
+        {
+          "id": "n_cds",
+          "name": "n_cds",
+          "dtype": "int",
+          "description": "CDS count parsed from JSON"
+        },
+        {
+          "id": "n_trna",
+          "name": "n_trna",
+          "dtype": "int",
+          "description": "tRNA count parsed from JSON"
+        },
+        {
+          "id": "n_rrna",
+          "name": "n_rrna",
+          "dtype": "int",
+          "description": "rRNA count parsed from JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Validate the Bakta GFF3 with FASTA embedding required",
+      "id": "gffval",
+      "params": {
+        "code": "def gff_validate_convert(gff='', fasta='', require_fasta=True, strict=True, out_gff='validated.gff3', out_report='gff_report.json'):\n    import os, re, json\n    def read_fasta_records(lines):\n        seqs={}; name=None; buf=[]\n        def flush():\n            if name is not None: seqs[name]=''.join(buf)\n        for line in lines:\n            s=line.strip()\n            if s.startswith('>'):\n                flush(); name=s[1:].split()[0]; buf=[]\n            elif name is not None and s: buf.append(re.sub(r'\\s+','',s))\n        flush(); return seqs\n    if not gff or not os.path.isfile(gff): raise ValueError('gff is not a file: '+str(gff))\n    if fasta and not os.path.isfile(fasta): raise ValueError('fasta is not a file: '+str(fasta))\n    lines=open(gff,errors='replace').read().splitlines()\n    if not any(x.startswith('##gff-version') for x in lines[:20]): raise ValueError('input lacks ##gff-version directive; not recognizable as GFF3')\n    idx=next((i for i,x in enumerate(lines) if x.startswith('##FASTA')),None)\n    has_embedded=idx is not None\n    ann=lines[:idx] if has_embedded else lines\n    fasta_lines=lines[idx+1:] if has_embedded else []\n    issues=[]; counts={}; seqids=set(); ids={}; nfeatures=0\n    for ln,line in enumerate(ann,1):\n        if not line.strip() or line.startswith('#'): continue\n        parts=line.split('\\t')\n        if len(parts)!=9:\n            issues.append('line %d has %d columns, expected 9'%(ln,len(parts))); continue\n        seqid,source,typ,start,end,score,strand,phase,attrs=parts\n        try:\n            si=int(start); ei=int(end)\n            if si<1 or ei<si: issues.append('line %d invalid coordinates %s-%s'%(ln,start,end))\n        except Exception: issues.append('line %d coordinates are not integers'%(ln))\n        if strand not in {'+','-','.','?'}: issues.append('line %d invalid strand %s'%(ln,strand))\n        if phase not in {'0','1','2','.',''}: issues.append('line %d invalid phase %s'%(ln,phase))\n        if attrs and attrs!='.':\n            for item in attrs.split(';'):\n                if item and '=' not in item: issues.append('line %d malformed attribute %r'%(ln,item))\n            m=re.search(r'(?:^|;)ID=([^;]+)',attrs)\n            if m: ids[m.group(1)]=ids.get(m.group(1),0)+1\n        seqids.add(seqid); counts[typ]=counts.get(typ,0)+1; nfeatures+=1\n    embedded=read_fasta_records(fasta_lines) if has_embedded else {}\n    supplied={}\n    if fasta:\n        supplied=read_fasta_records(open(fasta,errors='replace').read().splitlines())\n    if require_fasta and not has_embedded and not supplied: raise ValueError('GFF lacks the required ##FASTA block; supply fasta to append one or set require_fasta=False')\n    if has_embedded and not embedded: issues.append('##FASTA directive is present but contains no sequence records')\n    seqs=embedded or supplied\n    missing_seqids=sorted(x for x in seqids if seqs and x not in seqs)\n    if missing_seqids: issues.append('annotation seqids missing from FASTA: '+','.join(missing_seqids[:10]))\n    duplicate_ids=sorted(k for k,v in ids.items() if v>1)\n    if duplicate_ids: issues.append('duplicate ID attributes: '+','.join(duplicate_ids[:10]))\n    if strict and issues: raise ValueError('strict GFF validation failed: '+ ' | '.join(issues[:8]))\n    outpath=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_gff); reportpath=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_report)\n    os.makedirs(os.path.dirname(os.path.abspath(outpath)),exist_ok=True); os.makedirs(os.path.dirname(os.path.abspath(reportpath)),exist_ok=True)\n    with open(outpath,'w') as out:\n        for line in ann: out.write(line.rstrip('\\n')+'\\n')\n        seq_source=embedded or supplied\n        if require_fasta or has_embedded or supplied:\n            out.write('##FASTA\\n')\n            for nm,seq in seq_source.items():\n                out.write('>'+nm+'\\n')\n                for i in range(0,len(seq),70): out.write(seq[i:i+70]+'\\n')\n    report={'n_features':nfeatures,'feature_counts':counts,'n_contigs_annotated':len(seqids),'has_embedded_fasta':has_embedded,'n_fasta_records':len(seqs),'total_fasta_bases':sum(len(x) for x in seqs.values()),'issues':issues,'duplicate_id_count':len(duplicate_ids),'roary_compatible':bool((has_embedded or supplied) and not (strict and issues))}\n    with open(reportpath,'w') as fh: json.dump(report,fh,indent=2)\n    return {'validated_gff':outpath,'report_json':reportpath,'n_features':nfeatures,'n_cds':int(counts.get('CDS',0)),'n_trna':int(counts.get('tRNA',0)),'n_rrna':int(counts.get('rRNA',0)),'n_contigs':len(seqids),'has_fasta':bool(seqs),'n_issues':len(issues),'status':'ok'}\n",
+        "function_name": "gff_validate_convert",
+        "out_gff": "~/workspace/data/annotation-results/an-s0605/validated.gff",
+        "out_report": "~/workspace/data/annotation-results/an-s0605/gff_report.json",
+        "require_fasta": true,
+        "strict": true
+      },
+      "ref": "custom:node_an0003",
+      "title": "GFF: Validate / Convert",
+      "kind": "script",
+      "label": "GFF: Validate / Convert",
+      "origin": "custom:node_an0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "gff",
+          "name": "gff",
+          "dtype": "file",
+          "description": "input GFF3 file",
+          "role": "data"
+        },
+        {
+          "id": "fasta",
+          "name": "fasta",
+          "dtype": "file",
+          "description": "optional assembly FASTA used to append a missing ##FASTA block",
+          "role": "data"
+        },
+        {
+          "id": "require_fasta",
+          "name": "require_fasta",
+          "dtype": "bool",
+          "description": "require/append the Roary-compatible embedded FASTA block",
+          "role": "param"
+        },
+        {
+          "id": "strict",
+          "name": "strict",
+          "dtype": "bool",
+          "description": "fail on structural validation issues",
+          "role": "param"
+        },
+        {
+          "id": "out_gff",
+          "name": "out_gff",
+          "dtype": "string",
+          "description": "validated/converted GFF destination",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "JSON validation report destination",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "validated_gff",
+          "name": "validated_gff",
+          "dtype": "file",
+          "description": "validated or FASTA-appended GFF3"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "file",
+          "description": "machine-readable validation report"
+        },
+        {
+          "id": "n_features",
+          "name": "n_features",
+          "dtype": "int",
+          "description": "feature line count"
+        },
+        {
+          "id": "n_cds",
+          "name": "n_cds",
+          "dtype": "int",
+          "description": "CDS feature count"
+        },
+        {
+          "id": "n_trna",
+          "name": "n_trna",
+          "dtype": "int",
+          "description": "tRNA feature count"
+        },
+        {
+          "id": "n_rrna",
+          "name": "n_rrna",
+          "dtype": "int",
+          "description": "rRNA feature count"
+        },
+        {
+          "id": "n_contigs",
+          "name": "n_contigs",
+          "dtype": "int",
+          "description": "annotated seqid count"
+        },
+        {
+          "id": "has_fasta",
+          "name": "has_fasta",
+          "dtype": "file",
+          "description": "whether sequence records are embedded/propagated"
+        },
+        {
+          "id": "n_issues",
+          "name": "n_issues",
+          "dtype": "int",
+          "description": "validation issue count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "seqs",
+          "name": "seqs",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_genome.value",
+      "to": "bakta.genome"
+    },
+    {
+      "from": "bakta.gff3",
+      "to": "gffval.gff"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

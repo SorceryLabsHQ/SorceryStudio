@@ -1,0 +1,195 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24be89e02b82d71",
+  "name": "inhibition-model-fit",
+  "meta": {
+    "created": "2026-12-06T15:11:05.730Z",
+    "modified": "2026-12-06T15:11:05.730Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Dose-response initial rates across inhibitor concentrations for competitive Ki estimation",
+      "id": "in_dose",
+      "params": {
+        "value": "data/enzyme-kinetics/inhibition_dose_response.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "inhibition_dose_response.csv",
+      "kind": "tool",
+      "label": "inhibition_dose_response.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Fit competitive/noncompetitive/uncompetitive inhibition models jointly and rank by AIC",
+      "id": "inh_fit",
+      "params": {
+        "code": "def kin_fit_inhibition(data_csv='', substrate_col='substrate', inhibitor_col='inhibitor', rate_col='velocity', out_params='inhibition_params.csv', out_comparison='inhibition_model_comparison.csv', out_report='inhibition_report.json'):\n    import os,json\n    import numpy as np\n    import pandas as pd\n    from scipy.optimize import least_squares\n    if not data_csv or not os.path.isfile(data_csv): raise ValueError('data_csv is not a file: '+str(data_csv))\n    df=pd.read_csv(data_csv)\n    for c in (substrate_col,inhibitor_col,rate_col):\n        if c not in df.columns: raise ValueError('missing required column: '+c)\n    s=pd.to_numeric(df[substrate_col],errors='coerce').to_numpy(float); i=pd.to_numeric(df[inhibitor_col],errors='coerce').to_numpy(float); v=pd.to_numeric(df[rate_col],errors='coerce').to_numpy(float)\n    keep=np.isfinite(s)&np.isfinite(i)&np.isfinite(v); s,i,v=s[keep],i[keep],v[keep]\n    if len(v)<8: raise ValueError('need at least eight finite inhibition observations')\n    if np.any(s<0) or np.any(i<0) or np.any(v<0): raise ValueError('substrate, inhibitor, and velocity must be nonnegative')\n    if len(set(np.round(i,12)))<2: raise ValueError('at least two inhibitor concentrations are required')\n    def pred(model,p):\n        vm,km,ki=np.exp(p[0]),np.exp(p[1]),np.exp(p[2])\n        if model=='competitive': return vm*s/(km*(1+i/ki)+s+1e-15)\n        if model=='noncompetitive': return (vm/(1+i/ki))*s/(km+s+1e-15)\n        return vm*s/(km+s*(1+i/ki)+1e-15)\n    rows=[]; comps=[]; bestdata=None\n    for model in ('competitive','noncompetitive','uncompetitive'):\n        p0=np.log([max(v)*1.1,max(np.median(s),1e-6),max(np.median(i[i>0]) if np.any(i>0) else 1.0,1e-6)])\n        res=least_squares(lambda p:pred(model,p)-v,p0,bounds=([-10,-10,-10],[10,10,10]))\n        if not res.success: raise ValueError(model+' inhibition fit failed: '+res.message)\n        vm,km,ki=np.exp(res.x); ss=float(np.sum(res.fun**2)); aic=float(len(v)*np.log(max(ss/len(v),1e-300))+2*3)\n        comps.append({'model':model,'aic':aic,'rss':ss,'success':bool(res.success),'message':res.message})\n        rows.append({'model':model,'Vmax':vm,'Km':km,'Ki':ki,'aic':aic,'rss':ss,'n_points':len(v)})\n    order=np.argsort([x['aic'] for x in comps]); comp=[comps[x] for x in order]; best=comp[0]['model']; brow=next(x for x in rows if x['model']==best)\n    daic=float(comp[1]['aic']-comp[0]['aic']) if len(comp)>1 else float('inf')\n    def outpath(p):\n        if not p: raise ValueError('output filename cannot be empty')\n        q=p if os.path.isabs(p) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p)\n        os.makedirs(os.path.dirname(q) or '.',exist_ok=True); return q\n    pp,cp,rp=outpath(out_params),outpath(out_comparison),outpath(out_report)\n    pd.DataFrame(rows).to_csv(pp,index=False); pd.DataFrame(comp).to_csv(cp,index=False)\n    json.dump({'status':'ok','best_model':best,'best':brow,'comparison':comp,'delta_aic_second':daic},open(rp,'w'),indent=2)\n    return {'params':pp,'comparison':cp,'report':rp,'status':'ok','best_model':best,'aic_best':float(comp[0]['aic']),'delta_aic_second':daic,'n_points':len(v)}\n",
+        "function_name": "kin_fit_inhibition",
+        "inhibitor_col": "inhibitor",
+        "out_comparison": "~/workspace/data/enzyme-kinetics-results/t0814_inhibition_model_comparison.csv",
+        "out_params": "~/workspace/data/enzyme-kinetics-results/t0814_inhibition_params.csv",
+        "out_report": "~/workspace/data/enzyme-kinetics-results/t0814_inhibition_fit_report.md",
+        "rate_col": "rate",
+        "substrate_col": "substrate"
+      },
+      "ref": "custom:node_ki0002",
+      "title": "Kinetics: Inhibition Model Fit",
+      "kind": "script",
+      "label": "Kinetics: Inhibition Model Fit",
+      "origin": "custom:node_ki0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "data_csv",
+          "name": "data_csv",
+          "dtype": "file",
+          "description": "substrate/inhibitor/velocity CSV",
+          "role": "data"
+        },
+        {
+          "id": "substrate_col",
+          "name": "substrate_col",
+          "dtype": "string",
+          "description": "substrate column",
+          "role": "param"
+        },
+        {
+          "id": "inhibitor_col",
+          "name": "inhibitor_col",
+          "dtype": "string",
+          "description": "inhibitor concentration column",
+          "role": "param"
+        },
+        {
+          "id": "rate_col",
+          "name": "rate_col",
+          "dtype": "string",
+          "description": "velocity column",
+          "role": "param"
+        },
+        {
+          "id": "out_params",
+          "name": "out_params",
+          "dtype": "file",
+          "description": "all model parameter CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_comparison",
+          "name": "out_comparison",
+          "dtype": "file",
+          "description": "AIC comparison CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "best-model report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "params",
+          "name": "params",
+          "dtype": "dict",
+          "description": "model parameters CSV"
+        },
+        {
+          "id": "comparison",
+          "name": "comparison",
+          "dtype": "file",
+          "description": "model comparison CSV"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "inhibition report JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "fit status"
+        },
+        {
+          "id": "best_model",
+          "name": "best_model",
+          "dtype": "string",
+          "description": "best AIC model"
+        },
+        {
+          "id": "aic_best",
+          "name": "aic_best",
+          "dtype": "float",
+          "description": "best model AIC"
+        },
+        {
+          "id": "delta_aic_second",
+          "name": "delta_aic_second",
+          "dtype": "float",
+          "description": "AIC gap to runner-up"
+        },
+        {
+          "id": "n_points",
+          "name": "n_points",
+          "dtype": "int",
+          "description": "observations fitted"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "q",
+          "name": "q",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_dose.value",
+      "to": "inh_fit.data_csv"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

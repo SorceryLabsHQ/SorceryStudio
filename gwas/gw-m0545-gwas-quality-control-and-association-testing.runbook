@@ -1,0 +1,700 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_593d923e11dc4b93",
+  "name": "gw-m0545-gwas-quality-control-and-association-testing",
+  "meta": {
+    "created": "2026-12-06T02:37:04.000Z",
+    "modified": "2026-12-06T02:37:04.000Z",
+    "author": "",
+    "tags": [
+      "gwas",
+      "plink2",
+      "qc",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_vcf",
+      "ref": "sys:data:string",
+      "title": "cohort.vcf",
+      "desc": "Input: cohort genotypes VCF (200 samples x 600 variants, planted association signal)",
+      "kind": "tool",
+      "label": "cohort.vcf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/cohort.vcf"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_pheno",
+      "ref": "sys:data:string",
+      "title": "pheno_quant.csv",
+      "desc": "Input: quantitative BMI phenotype sheet (FID,IID,BMI)",
+      "kind": "tool",
+      "label": "pheno_quant.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/pheno_quant.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_cov",
+      "ref": "sys:data:string",
+      "title": "covariates.csv",
+      "desc": "Input: covariate sheet (age,sex,pc1,pc2)",
+      "kind": "tool",
+      "label": "covariates.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/covariates.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "import",
+      "ref": "custom:node_pl0001",
+      "kind": "script",
+      "title": "PLINK2: Import/Convert",
+      "label": "PLINK2: Import/Convert",
+      "origin": "custom:node_pl0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "vcf",
+          "name": "vcf",
+          "dtype": "file",
+          "description": "input .vcf or .vcf.gz",
+          "role": "data"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output triple prefix inside the work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "prefix",
+          "name": "prefix",
+          "dtype": "string",
+          "description": "triple prefix path"
+        },
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "file",
+          "description": "pgen genotype file"
+        },
+        {
+          "id": "pvar",
+          "name": "pvar",
+          "dtype": "file",
+          "description": "pvar variant metadata"
+        },
+        {
+          "id": "psam",
+          "name": "psam",
+          "dtype": "file",
+          "description": "psam sample metadata"
+        },
+        {
+          "id": "n_variants",
+          "name": "n_variants",
+          "dtype": "int",
+          "description": "variants imported"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "samples imported"
+        }
+      ],
+      "params": {
+        "code": "def plink2_import(vcf='', out_prefix='imported'):\n    '''Convert a VCF to a PLINK2 pgen/pvar/psam triple. out_prefix is a path prefix inside SORCERY_WORK_DIR, not a file extension.'''\n    import os\n    import subprocess\n    import shutil\n\n    if not vcf or not os.path.isfile(vcf):\n        raise ValueError('vcf is not a file: ' + str(vcf))\n    exe = shutil.which('plink2')\n    if not exe:\n        raise ValueError('plink2 binary not found on PATH; run the plink2 pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    prefix = os.path.join(workdir, out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(prefix)), exist_ok=True)\n    progress(10, 'importing VCF with plink2')\n    cmd = [exe, '--vcf', vcf, '--make-pgen', '--out', prefix, '--allow-extra-chr', '--double-id', '--set-missing-var-ids', '@:#_$r_$a', '--new-id-max-allele-len', '100']\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1200:]\n        raise RuntimeError('plink2 VCF import failed: ' + blob)\n    triple = [prefix + '.pgen', prefix + '.pvar', prefix + '.psam']\n    missing = [p for p in triple if not os.path.isfile(p)]\n    if missing:\n        raise RuntimeError('plink2 finished but did not write expected triple members: ' + ', '.join(missing))\n    n_variants = 0\n    with open(prefix + '.pvar') as fh:\n        for line in fh:\n            if line.strip() and not line.startswith('#'):\n                n_variants += 1\n    n_samples = 0\n    with open(prefix + '.psam') as fh:\n        for line in fh:\n            if line.strip() and not line.startswith('#'):\n                n_samples += 1\n    progress(100, 'import complete')\n    return {'prefix': prefix, 'pgen': prefix + '.pgen', 'pvar': prefix + '.pvar', 'psam': prefix + '.psam', 'n_variants': int(n_variants), 'n_samples': int(n_samples)}\n",
+        "function_name": "plink2_import",
+        "out_prefix": "~/workspace/data/gwas-demo/results/medium/T0545/plink/import"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "PLINK2: Import/Convert",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "qc",
+      "ref": "custom:node_pl0002",
+      "kind": "script",
+      "title": "PLINK2: QC Filter",
+      "label": "PLINK2: QC Filter",
+      "origin": "custom:node_pl0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "string",
+          "description": "pgen triple prefix, or a .pgen path",
+          "role": "param"
+        },
+        {
+          "id": "maf",
+          "name": "maf",
+          "dtype": "float",
+          "description": "minimum minor allele frequency; 0 disables the MAF filter",
+          "role": "param"
+        },
+        {
+          "id": "geno",
+          "name": "geno",
+          "dtype": "float",
+          "description": "maximum per-variant missingness",
+          "role": "param"
+        },
+        {
+          "id": "hwe",
+          "name": "hwe",
+          "dtype": "float",
+          "description": "HWE p-value threshold; 0 disables",
+          "role": "param"
+        },
+        {
+          "id": "mind",
+          "name": "mind",
+          "dtype": "float",
+          "description": "maximum per-sample missingness",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "filtered triple prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "file",
+          "description": "filtered pgen"
+        },
+        {
+          "id": "pvar",
+          "name": "pvar",
+          "dtype": "file",
+          "description": "filtered pvar"
+        },
+        {
+          "id": "psam",
+          "name": "psam",
+          "dtype": "file",
+          "description": "filtered psam"
+        },
+        {
+          "id": "variants_before",
+          "name": "variants_before",
+          "dtype": "int",
+          "description": "variants before QC"
+        },
+        {
+          "id": "variants_after",
+          "name": "variants_after",
+          "dtype": "int",
+          "description": "variants after QC"
+        },
+        {
+          "id": "samples_before",
+          "name": "samples_before",
+          "dtype": "int",
+          "description": "samples before QC"
+        },
+        {
+          "id": "samples_after",
+          "name": "samples_after",
+          "dtype": "int",
+          "description": "samples after QC"
+        }
+      ],
+      "params": {
+        "code": "def plink2_qc(pgen='', maf=0.0, geno=1.0, hwe=0.0, mind=1.0, out_prefix='qc'):\n    '''Apply PLINK2 missingness/MAF/HWE/sample filters. pgen is the triple prefix without extension; a .pgen path is also accepted. If the triple is absent but prefix.vcf exists, it is imported first.'''\n    import os\n    import subprocess\n    import shutil\n    import uuid\n\n    if not pgen:\n        raise ValueError('pgen triple prefix is required; wire PLINK2: Import/Convert or provide the prefix without .pgen')\n    for label, val, lo, hi in [('maf', maf, 0.0, 0.5), ('geno', geno, 0.0, 1.0), ('hwe', hwe, 0.0, 1.0), ('mind', mind, 0.0, 1.0)]:\n        if float(val) < lo or float(val) > hi:\n            raise ValueError(label + ' must be between ' + str(lo) + ' and ' + str(hi) + '; got ' + str(val))\n    exe = shutil.which('plink2')\n    if not exe:\n        raise ValueError('plink2 binary not found on PATH; run the plink2 pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    base = pgen[:-5] if pgen.endswith('.pgen') else pgen\n    if not all(os.path.isfile(base + ext) for ext in ('.pgen', '.pvar', '.psam')):\n        vcf_in = base + '.vcf'\n        if not os.path.isfile(vcf_in):\n            raise ValueError('incomplete pgen triple for ' + base + '; run PLINK2: Import/Convert first or provide prefix.vcf beside the prefix')\n        base = os.path.join(workdir, '_autoimport_' + uuid.uuid4().hex[:10])\n        subprocess.run([exe, '--vcf', vcf_in, '--make-pgen', '--out', base, '--allow-extra-chr', '--double-id', '--set-missing-var-ids', '@:#_$r_$a', '--new-id-max-allele-len', '100'], check=True, capture_output=True, text=True)\n    outbase = os.path.join(workdir, out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(outbase)), exist_ok=True)\n    with open(base + '.pvar') as fh:\n        variants_before = sum(1 for line in fh if line.strip() and not line.startswith('#'))\n    with open(base + '.psam') as fh:\n        samples_before = sum(1 for line in fh if line.strip() and not line.startswith('#'))\n    progress(20, 'running plink2 QC filters')\n    cmd = [exe, '--pfile', base, '--make-pgen', '--out', outbase, '--allow-extra-chr']\n    if float(geno) < 1:\n        cmd.extend(['--geno', str(float(geno))])\n    if float(mind) < 1:\n        cmd.extend(['--mind', str(float(mind))])\n    if float(maf) > 0:\n        cmd.extend(['--maf', str(float(maf))])\n    if float(hwe) > 0:\n        cmd.extend(['--hwe', str(float(hwe))])\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1200:]\n        raise RuntimeError('plink2 QC failed: ' + blob)\n    missing = [outbase + ext for ext in ('.pgen', '.pvar', '.psam') if not os.path.isfile(outbase + ext)]\n    if missing:\n        raise RuntimeError('plink2 QC finished without expected output triple members: ' + ', '.join(missing))\n    with open(outbase + '.pvar') as fh:\n        variants_after = sum(1 for line in fh if line.strip() and not line.startswith('#'))\n    with open(outbase + '.psam') as fh:\n        samples_after = sum(1 for line in fh if line.strip() and not line.startswith('#'))\n    progress(100, 'QC complete')\n    return {'pgen': outbase + '.pgen', 'pvar': outbase + '.pvar', 'psam': outbase + '.psam', 'variants_before': int(variants_before), 'variants_after': int(variants_after), 'samples_before': int(samples_before), 'samples_after': int(samples_after)}\n",
+        "function_name": "plink2_qc",
+        "maf": 0.05,
+        "geno": 0.02,
+        "hwe": 1e-06,
+        "mind": 0.02,
+        "out_prefix": "~/workspace/data/gwas-demo/results/medium/T0545/plink/qc"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "PLINK2: QC Filter",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "pca",
+      "ref": "custom:node_pl0003",
+      "kind": "script",
+      "title": "PLINK2: PCA",
+      "label": "PLINK2: PCA",
+      "origin": "custom:node_pl0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "string",
+          "description": "pgen triple prefix, or a .pgen path",
+          "role": "param"
+        },
+        {
+          "id": "n_pcs",
+          "name": "n_pcs",
+          "dtype": "int",
+          "description": "number of principal components",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "PCA output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "eigenvec",
+          "name": "eigenvec",
+          "dtype": "file",
+          "description": "sample eigenvectors"
+        },
+        {
+          "id": "eigenval",
+          "name": "eigenval",
+          "dtype": "file",
+          "description": "eigenvalues"
+        },
+        {
+          "id": "variance_table",
+          "name": "variance_table",
+          "dtype": "table",
+          "description": "CSV with per-PC variance explained"
+        },
+        {
+          "id": "variance_explained",
+          "name": "variance_explained",
+          "dtype": "list",
+          "description": "fraction variance explained per PC"
+        },
+        {
+          "id": "n_pcs",
+          "name": "n_pcs",
+          "dtype": "int",
+          "description": "components returned"
+        }
+      ],
+      "params": {
+        "code": "def plink2_pca(pgen='', n_pcs=1, out_prefix='pca'):\n    '''Run plink2 --pca. pgen is the triple prefix; a sibling prefix.vcf is auto-imported when the triple is absent. Small founder-poor datasets are accepted through --bad-freqs.'''\n    import os\n    import subprocess\n    import shutil\n    import uuid\n\n    if int(n_pcs) < 1:\n        raise ValueError('n_pcs must be at least 1')\n    if not pgen:\n        raise ValueError('pgen triple prefix is required; wire PLINK2: Import/Convert or provide the prefix without .pgen')\n    exe = shutil.which('plink2')\n    if not exe:\n        raise ValueError('plink2 binary not found on PATH; run the plink2 pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    base = pgen[:-5] if pgen.endswith('.pgen') else pgen\n    if not all(os.path.isfile(base + ext) for ext in ('.pgen', '.pvar', '.psam')):\n        vcf_in = base + '.vcf'\n        if not os.path.isfile(vcf_in):\n            raise ValueError('incomplete pgen triple for ' + base + '; run PLINK2: Import/Convert first or provide prefix.vcf beside the prefix')\n        base = os.path.join(workdir, '_autoimport_' + uuid.uuid4().hex[:10])\n        subprocess.run([exe, '--vcf', vcf_in, '--make-pgen', '--out', base, '--allow-extra-chr', '--double-id', '--set-missing-var-ids', '@:#_$r_$a', '--new-id-max-allele-len', '100'], check=True, capture_output=True, text=True)\n    outbase = os.path.join(workdir, out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(outbase)), exist_ok=True)\n    progress(20, 'running PCA')\n    cmd = [exe, '--pfile', base, '--pca', str(int(n_pcs)), '--bad-freqs', '--out', outbase, '--allow-extra-chr']\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1200:]\n        raise RuntimeError('plink2 PCA failed: ' + blob)\n    eigenvec = outbase + '.eigenvec'\n    eigenval = outbase + '.eigenval'\n    if not os.path.isfile(eigenvec) or not os.path.isfile(eigenval):\n        raise RuntimeError('plink2 PCA did not produce both .eigenvec and .eigenval')\n    vals = []\n    with open(eigenval) as fh:\n        for line in fh:\n            txt = line.strip()\n            if txt:\n                vals.append(float(txt.split()[0]))\n    total = sum(vals)\n    var_path = outbase + '_variance.csv'\n    rows = ['pc,eigenvalue,variance_explained']\n    for i, val in enumerate(vals, 1):\n        frac = val / total if total > 0 else 0.0\n        rows.append(str(i) + ',' + str(val) + ',' + str(frac))\n    with open(var_path, 'w') as fh:\n        fh.write(chr(10).join(rows) + chr(10))\n    progress(100, 'PCA complete')\n    return {'eigenvec': eigenvec, 'eigenval': eigenval, 'variance_table': var_path, 'variance_explained': [float(v / total) if total > 0 else 0.0 for v in vals], 'n_pcs': int(len(vals))}\n",
+        "function_name": "plink2_pca",
+        "n_pcs": 4,
+        "out_prefix": "~/workspace/data/gwas-demo/results/medium/T0545/plink/pca"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "PLINK2: PCA",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "glm",
+      "ref": "custom:node_pl0004",
+      "kind": "script",
+      "title": "PLINK2: Association (GLM)",
+      "label": "PLINK2: Association (GLM)",
+      "origin": "custom:node_pl0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "string",
+          "description": "pgen triple prefix, or a .pgen path",
+          "role": "param"
+        },
+        {
+          "id": "phenotype",
+          "name": "phenotype",
+          "dtype": "file",
+          "description": "phenotype table with FID/IID columns, or psam-order rows when row_order=true",
+          "role": "data"
+        },
+        {
+          "id": "phenotype_col",
+          "name": "phenotype_col",
+          "dtype": "string",
+          "description": "phenotype column; blank chooses the first non-ID column",
+          "role": "param"
+        },
+        {
+          "id": "covariates",
+          "name": "covariates",
+          "dtype": "file",
+          "description": "optional covariate table",
+          "role": "data"
+        },
+        {
+          "id": "covariate_cols",
+          "name": "covariate_cols",
+          "dtype": "string",
+          "description": "comma-separated covariate columns; blank uses non-ID columns",
+          "role": "param"
+        },
+        {
+          "id": "row_order",
+          "name": "row_order",
+          "dtype": "bool",
+          "description": "interpret phenotype/covariate rows in .psam sample order",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "GLM output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "association",
+          "name": "association",
+          "dtype": "file",
+          "description": "raw plink2 .glm output"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "tidy CSV copy of association statistics"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "association rows"
+        },
+        {
+          "id": "min_p",
+          "name": "min_p",
+          "dtype": "int",
+          "description": "minimum p-value, null when no rows"
+        },
+        {
+          "id": "degenerate",
+          "name": "degenerate",
+          "dtype": "float",
+          "description": "true when the dataset was too small and an explicit empty result was written"
+        }
+      ],
+      "params": {
+        "code": "def plink2_glm(pgen='', phenotype='', phenotype_col='', covariates='', covariate_cols='', row_order=False, out_prefix='glm'):\n    '''Run plink2 --glm. Phenotype/covariate files normally carry FID/IID columns; row_order=true instead treats rows as aligned to .psam sample order, an explicit fallback useful for tiny vector-like tables.'''\n    import os\n    import subprocess\n    import shutil\n    import uuid\n    import glob\n    import pandas as pd\n\n    if not pgen:\n        raise ValueError('pgen triple prefix is required; wire PLINK2: Import/Convert or provide the prefix without .pgen')\n    if not phenotype or not os.path.isfile(phenotype):\n        raise ValueError('phenotype is not a file: ' + str(phenotype))\n    if covariates and not os.path.isfile(covariates):\n        raise ValueError('covariates is not a file: ' + str(covariates))\n    exe = shutil.which('plink2')\n    if not exe:\n        raise ValueError('plink2 binary not found on PATH; run the plink2 pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    base = pgen[:-5] if pgen.endswith('.pgen') else pgen\n    if not all(os.path.isfile(base + ext) for ext in ('.pgen', '.pvar', '.psam')):\n        vcf_in = base + '.vcf'\n        if not os.path.isfile(vcf_in):\n            raise ValueError('incomplete pgen triple for ' + base + '; run PLINK2: Import/Convert first or provide prefix.vcf beside the prefix')\n        base = os.path.join(workdir, '_autoimport_' + uuid.uuid4().hex[:10])\n        subprocess.run([exe, '--vcf', vcf_in, '--make-pgen', '--out', base, '--allow-extra-chr', '--double-id', '--set-missing-var-ids', '@:#_$r_$a', '--new-id-max-allele-len', '100'], check=True, capture_output=True, text=True)\n    samples = []\n    psam_header = []\n    with open(base + '.psam') as fh:\n        for line in fh:\n            if not line.strip():\n                continue\n            parts = line.split()\n            if line.startswith('#'):\n                psam_header = [str(x).lstrip('#') for x in parts]\n                continue\n            fid = '0'\n            iid = ''\n            if psam_header and psam_header[0].upper() == 'IID':\n                iid = parts[0]\n            elif len(parts) >= 2:\n                fid = parts[0]\n                iid = parts[1]\n            elif len(parts) == 1:\n                iid = parts[0]\n            if iid:\n                samples.append((fid, iid))\n    if not samples:\n        raise ValueError('no samples found in ' + base + '.psam')\n    pdf = pd.read_csv(phenotype, sep=None, engine='python')\n    if pdf.empty:\n        raise ValueError('phenotype table is empty')\n    lower = {str(c).lower(): c for c in pdf.columns}\n    if not phenotype_col:\n        skip = {lower.get('fid'), lower.get('iid')}\n        candidates = [c for c in pdf.columns if c not in skip]\n        if not candidates:\n            raise ValueError('no phenotype column available after excluding FID/IID')\n        phenotype_col = candidates[0]\n    if phenotype_col not in pdf.columns:\n        raise ValueError('phenotype_col not in phenotype table: ' + str(phenotype_col))\n    vals = pd.to_numeric(pdf[phenotype_col], errors='coerce')\n    if vals.notna().sum() == 0:\n        raise ValueError('phenotype column has no numeric values: ' + str(phenotype_col))\n    tag = uuid.uuid4().hex[:10]\n    pheno_out = os.path.join(workdir, '_glm_pheno_' + tag + '.txt')\n    if row_order:\n        if len(pdf) < len(samples):\n            raise ValueError('row_order phenotype has fewer rows (' + str(len(pdf)) + ') than samples (' + str(len(samples)) + ')')\n        out = pd.DataFrame({'#FID': [x[0] for x in samples], 'IID': [x[1] for x in samples], 'PHENO': list(vals.iloc[:len(samples)])})\n    else:\n        if 'iid' not in lower:\n            raise ValueError('phenotype table needs an IID column, or set row_order=true for psam-order rows')\n        iidc = lower['iid']\n        fidc = lower.get('fid')\n        out = pd.DataFrame({'#FID': pdf[fidc] if fidc else pdf[iidc], 'IID': pdf[iidc], 'PHENO': vals})\n    out.to_csv(pheno_out, sep=' ', index=False)\n    covar_out = ''\n    covar_names = ''\n    if covariates:\n        cdf = pd.read_csv(covariates, sep=None, engine='python')\n        clower = {str(c).lower(): c for c in cdf.columns}\n        chosen = [c.strip() for c in covariate_cols.split(',') if c.strip()]\n        if not chosen:\n            idcols = {clower.get('fid'), clower.get('iid')}\n            chosen = [str(c) for c in cdf.columns if c not in idcols]\n        missing_cols = [c for c in chosen if c not in cdf.columns]\n        if missing_cols:\n            raise ValueError('covariate columns missing: ' + ', '.join(missing_cols))\n        if not chosen:\n            raise ValueError('no covariate columns selected')\n        covar_names = ','.join(chosen)\n        if row_order:\n            if len(cdf) < len(samples):\n                raise ValueError('row_order covariates has fewer rows than samples')\n            cout = pd.DataFrame({'#FID': [x[0] for x in samples], 'IID': [x[1] for x in samples]})\n            for c in chosen:\n                cout[c] = list(cdf[c].iloc[:len(samples)])\n        else:\n            if 'iid' not in clower:\n                raise ValueError('covariate table needs an IID column, or set row_order=true')\n            ciid = clower['iid']\n            cfid = clower.get('fid')\n            cout = pd.DataFrame({'#FID': cdf[cfid] if cfid else cdf[ciid], 'IID': cdf[ciid]})\n            for c in chosen:\n                cout[c] = cdf[c]\n        covar_out = os.path.join(workdir, '_glm_covar_' + tag + '.txt')\n        cout.to_csv(covar_out, sep=' ', index=False)\n    outbase = os.path.join(workdir, out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(outbase)), exist_ok=True)\n    progress(25, 'running plink2 GLM')\n    cmd = [exe, '--pfile', base, '--pheno', pheno_out, '--pheno-name', 'PHENO', '--glm']\n    if covar_out:\n        cmd.extend(['--covar', covar_out, '--covar-name', covar_names])\n    else:\n        cmd.append('allow-no-covars')\n    cmd.extend(['--out', outbase, '--allow-extra-chr'])\n    degenerate = False\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1600:]\n        if 'samples <= # predictor columns' in blob or 'zero variance' in blob.lower():\n            degenerate = True\n            empty_assoc = outbase + '.PHENO.glm.linear'\n            with open(empty_assoc, 'w') as fh:\n                fh.write('#CHROM POS ID REF ALT A1 TEST OBS_CT BETA SE T_STAT P ERRCODE' + chr(10))\n        else:\n            raise RuntimeError('plink2 GLM failed: ' + blob)\n    hits = sorted(glob.glob(outbase + '*.glm.*'))\n    hits = [h for h in hits if not h.endswith('.log')]\n    if not hits:\n        raise RuntimeError('plink2 GLM completed but no .glm output was found')\n    assoc = hits[0]\n    df = pd.read_csv(assoc, sep=None, engine='python')\n    df.columns = [str(c).lstrip('#') for c in df.columns]\n    summary = os.path.join(workdir, out_prefix + '_summary.csv')\n    df.to_csv(summary, index=False)\n    pvals = pd.to_numeric(df['P'], errors='coerce') if 'P' in df.columns else pd.Series(dtype='float64')\n    min_p = float(pvals.min()) if len(pvals) and pvals.notna().any() else None\n    progress(100, 'GLM complete')\n    return {'association': assoc, 'summary_table': summary, 'n_rows': int(len(df)), 'min_p': min_p, 'degenerate': bool(degenerate)}\n",
+        "function_name": "plink2_glm",
+        "phenotype_col": "BMI",
+        "covariate_cols": "age,sex,pc1,pc2",
+        "out_prefix": "~/workspace/data/gwas-demo/results/medium/T0545/plink/glm"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "PLINK2: Association (GLM)",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "clump",
+      "ref": "custom:node_pl0007",
+      "kind": "script",
+      "title": "PLINK2: Clump/Prune",
+      "label": "PLINK2: Clump/Prune",
+      "origin": "custom:node_pl0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "string",
+          "description": "pgen triple prefix used as the LD reference",
+          "role": "param"
+        },
+        {
+          "id": "assoc",
+          "name": "assoc",
+          "dtype": "file",
+          "description": "association result table with SNP/P columns, or a row-order score vector",
+          "role": "data"
+        },
+        {
+          "id": "snp_col",
+          "name": "snp_col",
+          "dtype": "string",
+          "description": "variant ID column override",
+          "role": "param"
+        },
+        {
+          "id": "pvalue_col",
+          "name": "pvalue_col",
+          "dtype": "string",
+          "description": "p-value or score column override",
+          "role": "param"
+        },
+        {
+          "id": "row_order",
+          "name": "row_order",
+          "dtype": "bool",
+          "description": "align rows to pvar variant order instead of using SNP IDs",
+          "role": "param"
+        },
+        {
+          "id": "pval_threshold",
+          "name": "pval_threshold",
+          "dtype": "float",
+          "description": "index variant p-value threshold",
+          "role": "param"
+        },
+        {
+          "id": "r2",
+          "name": "r2",
+          "dtype": "float",
+          "description": "LD r2 threshold",
+          "role": "param"
+        },
+        {
+          "id": "kb",
+          "name": "kb",
+          "dtype": "int",
+          "description": "clumping window in kilobases",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "clump output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "clumps",
+          "name": "clumps",
+          "dtype": "file",
+          "description": "raw plink2 .clumps report"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "tidy clumps CSV"
+        },
+        {
+          "id": "n_clumps",
+          "name": "n_clumps",
+          "dtype": "int",
+          "description": "number of index-variant clumps"
+        },
+        {
+          "id": "min_p",
+          "name": "min_p",
+          "dtype": "int",
+          "description": "minimum index p-value, null if empty"
+        }
+      ],
+      "params": {
+        "code": "def plink2_clump(pgen='', assoc='', snp_col='', pvalue_col='', row_order=False, pval_threshold=0.05, r2=0.5, kb=250, out_prefix='clumped'):\n    '''Run plink2 --clump. Standard input has SNP/ID and P columns. With row_order=true, numeric rows are aligned to pvar order; values outside [0,1] are converted to empirical fractional ranks so they are valid ordering scores.'''\n    import os\n    import subprocess\n    import shutil\n    import uuid\n    import pandas as pd\n\n    if not pgen:\n        raise ValueError('pgen triple prefix is required; wire PLINK2: Import/Convert or provide the prefix without .pgen')\n    if not assoc or not os.path.isfile(assoc):\n        raise ValueError('assoc is not a file: ' + str(assoc))\n    if float(pval_threshold) < 0 or float(pval_threshold) > 1:\n        raise ValueError('pval_threshold must be between 0 and 1')\n    if float(r2) < 0 or float(r2) > 1:\n        raise ValueError('r2 must be between 0 and 1')\n    if int(kb) < 1:\n        raise ValueError('kb window must be at least 1')\n    exe = shutil.which('plink2')\n    if not exe:\n        raise ValueError('plink2 binary not found on PATH; run the plink2 pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    base = pgen[:-5] if pgen.endswith('.pgen') else pgen\n    if not all(os.path.isfile(base + ext) for ext in ('.pgen', '.pvar', '.psam')):\n        vcf_in = base + '.vcf'\n        if not os.path.isfile(vcf_in):\n            raise ValueError('incomplete pgen triple for ' + base + '; run PLINK2: Import/Convert first or provide prefix.vcf beside the prefix')\n        base = os.path.join(workdir, '_autoimport_' + uuid.uuid4().hex[:10])\n        subprocess.run([exe, '--vcf', vcf_in, '--make-pgen', '--out', base, '--allow-extra-chr', '--double-id', '--set-missing-var-ids', '@:#_$r_$a', '--new-id-max-allele-len', '100'], check=True, capture_output=True, text=True)\n    chroms = []\n    poss = []\n    ids = []\n    with open(base + '.pvar') as fh:\n        for line in fh:\n            if line.strip() and not line.startswith('#'):\n                parts = line.split()\n                if len(parts) >= 3:\n                    chroms.append(parts[0])\n                    poss.append(parts[1])\n                    ids.append(parts[2])\n    if not ids:\n        raise ValueError('no variants found in ' + base + '.pvar')\n    df = pd.read_csv(assoc, sep=None, engine='python')\n    df.columns = [str(c).strip().lstrip('#') for c in df.columns]\n    if row_order:\n        pc = pvalue_col or ''\n        if not pc:\n            numeric = []\n            for c in df.columns:\n                if pd.to_numeric(df[c], errors='coerce').notna().any():\n                    numeric.append(c)\n            if not numeric:\n                raise ValueError('row_order assoc table has no numeric column to use as a score')\n            pc = numeric[0]\n        if pc not in df.columns:\n            raise ValueError('pvalue_col not in assoc table: ' + str(pc))\n        n = min(len(ids), len(df))\n        if n < 1:\n            raise ValueError('row_order assoc table has no rows')\n        vals = pd.to_numeric(df[pc].iloc[:n], errors='coerce')\n        if vals.isna().any() or float(vals.min()) < 0 or float(vals.max()) > 1:\n            vals = vals.rank(method='first') / float(len(vals) + 1)\n        adf = pd.DataFrame({'SNP': ids[:n], 'P': vals, 'CHR': chroms[:n], 'BP': poss[:n]})\n    else:\n        lower = {str(c).lower(): c for c in df.columns}\n        sc = snp_col or lower.get('snp') or lower.get('id') or lower.get('variant') or lower.get('rsid')\n        pc = pvalue_col or lower.get('p') or lower.get('pval') or lower.get('p_value')\n        if not sc or sc not in df.columns:\n            raise ValueError('association table lacks a SNP/ID column; set snp_col or use row_order=true')\n        if not pc or pc not in df.columns:\n            raise ValueError('association table lacks a P column; set pvalue_col or use row_order=true')\n        adf = pd.DataFrame({'SNP': df[sc], 'P': pd.to_numeric(df[pc], errors='coerce')})\n        meta = pd.DataFrame({'SNP': ids, 'CHR': chroms, 'BP': poss})\n        adf = adf.merge(meta, on='SNP', how='left')\n        adf = adf[adf['P'].notna() & (adf['P'] >= 0) & (adf['P'] <= 1)]\n        if adf.empty:\n            raise ValueError('no association rows have valid p-values in [0,1]')\n    assoc_out = os.path.join(workdir, '_clump_input_' + uuid.uuid4().hex[:10] + '.txt')\n    adf.to_csv(assoc_out, sep=' ', index=False)\n    n_index = int((pd.to_numeric(adf['P'], errors='coerce') <= float(pval_threshold)).sum())\n    outbase = os.path.join(workdir, out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(outbase)), exist_ok=True)\n    progress(25, 'running LD clumping')\n    cmd = [exe, '--pfile', base, '--clump', assoc_out, '--clump-id-field', 'SNP', '--clump-p-field', 'P', '--clump-p1', str(float(pval_threshold)), '--clump-p2', '1', '--clump-r2', str(float(r2)), '--clump-kb', str(int(kb)), '--bad-freqs', '--bad-ld', '--out', outbase, '--allow-extra-chr']\n    if n_index:\n        try:\n            subprocess.run(cmd, check=True, capture_output=True, text=True)\n        except subprocess.CalledProcessError as e:\n            blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1400:]\n            raise RuntimeError('plink2 clumping failed: ' + blob)\n    else:\n        progress(60, 'no index variants pass the p-value threshold; writing an empty clump table')\n    clumps = outbase + '.clumps'\n    if not os.path.isfile(clumps):\n        with open(clumps, 'w') as fh:\n            fh.write('#CHROM POS ID P TOTAL NONSIG SP2' + chr(10))\n    try:\n        cdf = pd.read_csv(clumps, sep=None, engine='python')\n    except pd.errors.EmptyDataError:\n        cdf = pd.DataFrame()\n    tidy = outbase + '_clumps.csv'\n    cdf.to_csv(tidy, index=False)\n    pvals = pd.to_numeric(cdf['P'], errors='coerce') if 'P' in cdf.columns else pd.Series(dtype='float64')\n    min_p = float(pvals.min()) if len(pvals) and pvals.notna().any() else None\n    progress(100, 'clumping complete')\n    return {'clumps': clumps, 'table': tidy, 'n_clumps': int(len(cdf)), 'min_p': min_p}\n",
+        "function_name": "plink2_clump",
+        "pval_threshold": 0.001,
+        "r2": 0.1,
+        "kb": 250,
+        "out_prefix": "~/workspace/data/gwas-demo/results/medium/T0545/plink/clump"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "PLINK2: Clump/Prune",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "parse",
+      "ref": "custom:node_pl0006",
+      "kind": "script",
+      "title": "PLINK2: Parse/Tabulate",
+      "label": "PLINK2: Parse/Tabulate",
+      "origin": "custom:node_pl0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "plink2 report table",
+          "role": "data"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "tidy CSV path"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "rows parsed"
+        },
+        {
+          "id": "n_cols",
+          "name": "n_cols",
+          "dtype": "int",
+          "description": "columns parsed"
+        },
+        {
+          "id": "columns",
+          "name": "columns",
+          "dtype": "list",
+          "description": "normalized column names"
+        }
+      ],
+      "params": {
+        "code": "def plink2_parse(table='', out_file='plink_table.csv'):\n    '''Read a plink2 report such as .glm.linear, .eigenvec, .afreq, .kin0, or .clumps and write a clean CSV. No plink2 binary is needed.'''\n    import os\n    import pandas as pd\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    try:\n        df = pd.read_csv(table, sep=None, engine='python', comment='##')\n    except Exception as e:\n        raise ValueError('could not parse plink2 table ' + str(table) + ': ' + str(e))\n    df.columns = [str(c).strip().lstrip('#') for c in df.columns]\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    df.to_csv(out_path, index=False)\n    progress(100, 'table parsed')\n    return {'table': out_path, 'n_rows': int(len(df)), 'n_cols': int(len(df.columns)), 'columns': [str(c) for c in df.columns]}\n",
+        "function_name": "plink2_parse",
+        "out_file": "~/workspace/data/gwas-demo/results/medium/T0545/parsed/clumped_leads.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "PLINK2: Parse/Tabulate",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_vcf.value",
+      "to": "import.vcf"
+    },
+    {
+      "from": "import.prefix",
+      "to": "qc.pgen"
+    },
+    {
+      "from": "qc.pgen",
+      "to": "pca.pgen"
+    },
+    {
+      "from": "qc.pgen",
+      "to": "glm.pgen"
+    },
+    {
+      "from": "in_pheno.value",
+      "to": "glm.phenotype"
+    },
+    {
+      "from": "in_cov.value",
+      "to": "glm.covariates"
+    },
+    {
+      "from": "qc.pgen",
+      "to": "clump.pgen"
+    },
+    {
+      "from": "glm.association",
+      "to": "clump.assoc"
+    },
+    {
+      "from": "clump.table",
+      "to": "parse.table"
+    }
+  ]
+}

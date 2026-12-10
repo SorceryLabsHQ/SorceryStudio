@@ -1,0 +1,612 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_243205a51fb04724",
+  "name": "polygenic-risk-score-construction-and-evalua",
+  "meta": {
+    "created": "2026-12-06T02:37:04.000Z",
+    "modified": "2026-12-06T02:37:04.000Z",
+    "author": "",
+    "tags": [
+      "gwas",
+      "prs",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_sumstats",
+      "ref": "sys:data:string",
+      "title": "cad_sumstats.csv",
+      "desc": "Input: published GWAS summary statistics (snp,effect_allele,beta,se,pval)",
+      "kind": "tool",
+      "label": "cad_sumstats.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/cad_sumstats.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_bim",
+      "ref": "sys:data:string",
+      "title": "demo.bim_prefix",
+      "desc": "Input: PLINK .bim prefix for the LD reference (demo.bim)",
+      "kind": "tool",
+      "label": "demo.bim_prefix",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/demo"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_refdir",
+      "ref": "sys:data:string",
+      "title": "prscs_ref_dir",
+      "desc": "Input: PRS-CS LD reference directory (PLACEHOLDER - user-managed panel required)",
+      "kind": "tool",
+      "label": "prscs_ref_dir",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/prscs_ref"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_vcf",
+      "ref": "sys:data:string",
+      "title": "cohort.vcf",
+      "desc": "Input: target-cohort genotypes VCF for scoring",
+      "kind": "tool",
+      "label": "cohort.vcf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/cohort.vcf"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_pheno",
+      "ref": "sys:data:string",
+      "title": "prs_pheno.csv",
+      "desc": "Input: validation-cohort phenotype sheet (sample,phenotype)",
+      "kind": "tool",
+      "label": "prs_pheno.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/prs_pheno.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "weights",
+      "ref": "custom:node_ps0001",
+      "kind": "script",
+      "title": "PRS: Build Posterior Weights",
+      "label": "PRS: Build Posterior Weights",
+      "origin": "custom:node_ps0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "sumstats",
+          "name": "sumstats",
+          "dtype": "file",
+          "description": "PRS-CS summary statistics",
+          "role": "data"
+        },
+        {
+          "id": "bim_prefix",
+          "name": "bim_prefix",
+          "dtype": "string",
+          "description": "target/validation PLINK BIM prefix",
+          "role": "param"
+        },
+        {
+          "id": "ref_dir",
+          "name": "ref_dir",
+          "dtype": "string",
+          "description": "PRS-CS LD reference directory",
+          "role": "param"
+        },
+        {
+          "id": "n_gwas",
+          "name": "n_gwas",
+          "dtype": "int",
+          "description": "GWAS sample size",
+          "role": "param"
+        },
+        {
+          "id": "chrom",
+          "name": "chrom",
+          "dtype": "string",
+          "description": "comma-separated chromosome list",
+          "role": "param"
+        },
+        {
+          "id": "phi",
+          "name": "phi",
+          "dtype": "float",
+          "description": "global shrinkage parameter",
+          "role": "param"
+        },
+        {
+          "id": "n_iter",
+          "name": "n_iter",
+          "dtype": "int",
+          "description": "MCMC iterations",
+          "role": "param"
+        },
+        {
+          "id": "n_burnin",
+          "name": "n_burnin",
+          "dtype": "int",
+          "description": "MCMC burn-in",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "execution status"
+        },
+        {
+          "id": "weight_files",
+          "name": "weight_files",
+          "dtype": "list",
+          "description": "per-chromosome posterior files"
+        },
+        {
+          "id": "combined_weights",
+          "name": "combined_weights",
+          "dtype": "file",
+          "description": "combined weight CSV"
+        },
+        {
+          "id": "n_files",
+          "name": "n_files",
+          "dtype": "int",
+          "description": "chromosome output files"
+        },
+        {
+          "id": "n_variants",
+          "name": "n_variants",
+          "dtype": "int",
+          "description": "weight rows"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "captured PRS-CS log"
+        }
+      ],
+      "params": {
+        "code": "def prs_build_weights(sumstats='', bim_prefix='', ref_dir='', n_gwas=0, chrom='1', phi=0.01, n_iter=1000, n_burnin=500, out_prefix='prscs'):\n    import os, sys, shutil, subprocess, glob\n    import pandas as pd\n    if not sumstats or not os.path.isfile(sumstats): raise ValueError('sumstats is not a file: '+str(sumstats))\n    if not bim_prefix or not os.path.isfile(bim_prefix+'.bim'): raise ValueError('bim_prefix does not have a .bim file: '+str(bim_prefix))\n    if not ref_dir or not os.path.isdir(ref_dir): raise ValueError('ref_dir is not a directory: '+str(ref_dir)+'; PRS-CS requires a multi-ancestry-matched LD reference panel')\n    if int(n_gwas)<=0: raise ValueError('n_gwas must be a positive integer GWAS sample size')\n    if float(phi)<=0: raise ValueError('phi must be positive')\n    if int(n_iter)<=int(n_burnin): raise ValueError('n_iter must be greater than n_burnin')\n    exe=shutil.which('PRScs.py') or shutil.which('prscs')\n    if not exe: raise ValueError('PRScs.py/prscs executable not found on PATH; install prscs first')\n    cmd=[sys.executable,exe] if exe.endswith('.py') else [exe]\n    work=os.environ.get('SORCERY_WORK_DIR','.'); prefix=os.path.join(work,out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(prefix)),exist_ok=True)\n    cmd += ['--ref_dir='+ref_dir,'--bim_prefix='+bim_prefix,'--sst_file='+sumstats,'--n_gwas='+str(int(n_gwas)),'--out_dir='+prefix,'--chrom='+str(chrom),'--phi='+str(float(phi)),'--n_iter='+str(int(n_iter)),'--n_burnin='+str(int(n_burnin)),'--seed=1']\n    progress(20,'running PRS-CS')\n    try: res=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n        raise RuntimeError('PRS-CS failed: '+blob)\n    files=sorted(glob.glob(prefix+'_pst_eff*_chr*.txt'))\n    if not files: raise RuntimeError('PRS-CS completed but no posterior effect files were written')\n    frames=[]\n    for f in files:\n        frames.append(pd.read_csv(f,sep=r'\\s+',header=None,names=['chrom','snp','pos','effect_allele','other_allele','weight']))\n    df=pd.concat(frames,ignore_index=True)\n    combined=prefix+'_weights.csv'; df.to_csv(combined,index=False)\n    log=prefix+'.log'; open(log,'w').write((res.stdout or '')+'\\n'+(res.stderr or ''))\n    progress(100,'posterior weights built')\n    return {'status':'ok','weight_files':files,'combined_weights':combined,'n_files':int(len(files)),'n_variants':int(len(df)),'log':log}\n",
+        "function_name": "prs_build_weights",
+        "n_gwas": 200,
+        "chrom": "1",
+        "phi": 0.01,
+        "n_iter": 1000,
+        "n_burnin": 500,
+        "out_prefix": "~/workspace/data/gwas-demo/results/short/T0554/prscs"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "PRS: Build Posterior Weights",
+      "env": {
+        "python": "~/envs/prs-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "score",
+      "ref": "custom:node_ps0002",
+      "kind": "script",
+      "title": "PRS: Score Samples",
+      "label": "PRS: Score Samples",
+      "origin": "custom:node_ps0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "weights",
+          "name": "weights",
+          "dtype": "file",
+          "description": "SNP/effect allele/weight table",
+          "role": "data"
+        },
+        {
+          "id": "target_vcf",
+          "name": "target_vcf",
+          "dtype": "file",
+          "description": "target genotype VCF",
+          "role": "data"
+        },
+        {
+          "id": "score_col",
+          "name": "score_col",
+          "dtype": "string",
+          "description": "weight column",
+          "role": "param"
+        },
+        {
+          "id": "effect_allele_col",
+          "name": "effect_allele_col",
+          "dtype": "string",
+          "description": "effect allele column",
+          "role": "param"
+        },
+        {
+          "id": "snp_col",
+          "name": "snp_col",
+          "dtype": "string",
+          "description": "SNP ID column",
+          "role": "param"
+        },
+        {
+          "id": "normalize",
+          "name": "normalize",
+          "dtype": "bool",
+          "description": "normalize by number of non-missing variants",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output score CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "scoring status"
+        },
+        {
+          "id": "score_table",
+          "name": "score_table",
+          "dtype": "table",
+          "description": "per-sample scores"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "samples scored"
+        },
+        {
+          "id": "n_variants",
+          "name": "n_variants",
+          "dtype": "int",
+          "description": "variants used"
+        },
+        {
+          "id": "n_allele_mismatch",
+          "name": "n_allele_mismatch",
+          "dtype": "int",
+          "description": "matched IDs whose alleles did not match"
+        },
+        {
+          "id": "n_missing_calls",
+          "name": "n_missing_calls",
+          "dtype": "int",
+          "description": "missing genotype calls"
+        }
+      ],
+      "params": {
+        "code": "def prs_score_samples(weights='', target_vcf='', score_col='weight', effect_allele_col='effect_allele', snp_col='snp', normalize=True, out_file='prs_scores.csv'):\n    import os, gzip\n    import pandas as pd\n    if not weights or not os.path.isfile(weights): raise ValueError('weights is not a file: '+str(weights))\n    if not target_vcf or not os.path.isfile(target_vcf): raise ValueError('target_vcf is not a file: '+str(target_vcf))\n    w=pd.read_csv(weights,sep=None,engine='python')\n    w.columns=[str(c).strip() for c in w.columns]\n    for c in (snp_col,score_col,effect_allele_col):\n        if c not in w.columns: raise ValueError('weights missing required column '+c)\n    w[w.columns[0]]=w[w.columns[0]].astype(str)\n    weights_map={str(r[snp_col]):(str(r[effect_allele_col]).upper(),float(r[score_col])) for _,r in w.iterrows()}\n    opener=gzip.open if target_vcf.endswith('.gz') else open\n    samples=[]; rows=[]\n    with opener(target_vcf,'rt',errors='replace') as fh:\n        for line in fh:\n            if line.startswith('##'): continue\n            p=line.rstrip('\\n').split('\\t')\n            if line.startswith('#CHROM'):\n                samples=p[9:]; continue\n            if len(p)<10 or not samples: continue\n            vid=p[2] if p[2]!='.' else p[0]+':'+p[1]+':'+p[3]+':'+p[4]\n            ref=p[3].upper(); alts=p[4].upper().split(',')\n            if vid not in weights_map: continue\n            eff,beta=weights_map[vid]\n            if eff==ref: alt_index=-1\n            elif eff in alts: alt_index=alts.index(eff)+1\n            else:\n                rows.append({'id':vid,'values':['.']*len(samples),'beta':beta,'effect_allele':eff,'match':'allele_mismatch'}); continue\n            vals=[]\n            fmt=p[8].split(':') if len(p)>8 else []\n            gtix=fmt.index('GT') if 'GT' in fmt else 0\n            for cell in p[9:]:\n                parts=cell.split(':'); gt=parts[gtix] if len(parts)>gtix else '.'\n                alleles=gt.replace('|','/').split('/')\n                if any(x=='.' or not x.isdigit() for x in alleles): vals.append(None)\n                elif alt_index==-1: vals.append(sum(1 for x in alleles if int(x)==0))\n                else: vals.append(sum(1 for x in alleles if int(x)==alt_index))\n            rows.append({'id':vid,'values':vals,'beta':beta,'effect_allele':eff,'match':'ok'})\n    if not samples: raise ValueError('target_vcf has no sample columns')\n    used=[r for r in rows if r['match']=='ok']\n    out=[]\n    for i,s in enumerate(samples):\n        total=0.0; nused=0; nmiss=0\n        for r in used:\n            v=r['values'][i]\n            if v is None: nmiss+=1\n            else: total+=float(v)*r['beta']; nused+=1\n        mean=total/max(nused,1) if normalize else total\n        out.append({'sample':s,'score':total,'normalized_score':mean,'n_variants_scored':nused,'n_missing':nmiss,'n_weight_matched':len(used)})\n    if not used: raise ValueError('no weight SNP IDs matched target VCF IDs')\n    df=pd.DataFrame(out)\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    df.to_csv(out_path,index=False)\n    progress(100,'samples scored')\n    return {'status':'ok','score_table':out_path,'n_samples':int(len(df)),'n_variants':int(len(used)),'n_allele_mismatch':int(sum(1 for r in rows if r['match']=='allele_mismatch')),'n_missing_calls':int(df['n_missing'].sum())}\n",
+        "function_name": "prs_score_samples",
+        "normalize": true,
+        "out_file": "~/workspace/data/gwas-demo/results/short/T0554/prs_scores.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "PRS: Score Samples",
+      "env": {
+        "python": "~/envs/prs-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "merge_pheno",
+      "ref": "sys:script:python",
+      "title": "Merge PRS Phenotypes",
+      "desc": "Adapter: join per-sample PRS scores with the phenotype sheet (ps3 reads the phenotype from the score table); adds a zero ancestry_distance column",
+      "kind": "script",
+      "label": "Merge PRS Phenotypes",
+      "language": "python",
+      "in": [
+        {
+          "id": "scores",
+          "name": "scores",
+          "dtype": "any",
+          "description": "per-sample PRS score table",
+          "role": "data"
+        },
+        {
+          "id": "pheno",
+          "name": "pheno",
+          "dtype": "file",
+          "description": "phenotype sheet",
+          "role": "data"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "merged evaluation input",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "merged",
+          "name": "merged",
+          "dtype": "file",
+          "description": "merged score+phenotype table"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "merged sample count"
+        }
+      ],
+      "params": {
+        "code": "def merge_prs_pheno(scores='', pheno='', out_file='prs_eval_input.csv'):\n    import os\n    import pandas as pd\n    if not scores or not os.path.isfile(str(scores)):\n        raise ValueError('merge_prs_pheno: score table not found: %s' % scores)\n    if not pheno or not os.path.isfile(str(pheno)):\n        raise ValueError('merge_prs_pheno: phenotype table not found: %s' % pheno)\n    df = pd.read_csv(scores, sep=None, engine='python')\n    ph = pd.read_csv(pheno, sep=None, engine='python')\n    if 'phenotype' not in ph.columns:\n        raise ValueError('phenotype table needs a phenotype column')\n    score_col = next((c for c in ('score', 'normalized_score') if c in df.columns), None)\n    if score_col is None:\n        raise ValueError('score table has no score/normalized_score column: ' + ','.join(df.columns))\n    id_df = df.columns[0]; id_ph = ph.columns[0]\n    m = df.merge(ph, left_on=id_df, right_on=id_ph, how='inner')\n    if m.empty:\n        raise ValueError('merge_prs_pheno: no overlapping sample ids between score table and phenotype table')\n    m = m.rename(columns={id_df: 'sample'})\n    if 'phenotype' not in m.columns:\n        raise ValueError('merged table lost the phenotype column')\n    m['ancestry_distance'] = 0.0\n    m[['sample', score_col, 'phenotype', 'ancestry_distance']].to_csv(out_file, index=False)\n    print('merged PRS scores x phenotypes: %d samples -> %s' % (len(m), out_file))\n    return {'merged': out_file, 'n_samples': int(len(m))}",
+        "function_name": "merge_prs_pheno"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "evaluate",
+      "ref": "custom:node_ps0003",
+      "kind": "script",
+      "title": "PRS: Evaluate/Normalize",
+      "label": "PRS: Evaluate/Normalize",
+      "origin": "custom:node_ps0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "score_table",
+          "name": "score_table",
+          "dtype": "file",
+          "description": "score table with phenotype/ancestry metadata",
+          "role": "data"
+        },
+        {
+          "id": "phenotype_col",
+          "name": "phenotype_col",
+          "dtype": "string",
+          "description": "phenotype column",
+          "role": "param"
+        },
+        {
+          "id": "covariate_cols",
+          "name": "covariate_cols",
+          "dtype": "string",
+          "description": "comma-separated covariates such as PCs",
+          "role": "param"
+        },
+        {
+          "id": "ancestry_col",
+          "name": "ancestry_col",
+          "dtype": "string",
+          "description": "ancestry distance column",
+          "role": "param"
+        },
+        {
+          "id": "reference_max_distance",
+          "name": "reference_max_distance",
+          "dtype": "float",
+          "description": "maximum distance to reference population",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output evaluation CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "evaluation status"
+        },
+        {
+          "id": "evaluation_table",
+          "name": "evaluation_table",
+          "dtype": "table",
+          "description": "per-sample evaluation/abstention table"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "samples evaluated"
+        },
+        {
+          "id": "n_applicable",
+          "name": "n_applicable",
+          "dtype": "int",
+          "description": "samples passing applicability gate"
+        },
+        {
+          "id": "correlation",
+          "name": "correlation",
+          "dtype": "float",
+          "description": "score-phenotype correlation among applicable samples"
+        },
+        {
+          "id": "r2",
+          "name": "r2",
+          "dtype": "float",
+          "description": "covariate-adjusted model R2"
+        },
+        {
+          "id": "beta",
+          "name": "beta",
+          "dtype": "float",
+          "description": "score coefficient"
+        },
+        {
+          "id": "applicability_verdict",
+          "name": "applicability_verdict",
+          "dtype": "dict",
+          "description": "overall applicability verdict"
+        },
+        {
+          "id": "applicability_reason",
+          "name": "applicability_reason",
+          "dtype": "string",
+          "description": "what limits applicability and what would change it"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def prs_evaluate(score_table='', phenotype_col='phenotype', covariate_cols='', ancestry_col='ancestry_distance', reference_max_distance=0.1, out_file='prs_evaluation.csv'):\n    import os\n    import pandas as pd\n    import numpy as np\n    if not score_table or not os.path.isfile(score_table): raise ValueError('score_table is not a file: '+str(score_table))\n    if float(reference_max_distance)<0: raise ValueError('reference_max_distance must be non-negative')\n    df=pd.read_csv(score_table,sep=None,engine='python')\n    if 'score' not in df.columns and 'normalized_score' not in df.columns: raise ValueError('score_table needs score or normalized_score')\n    scorecol='normalized_score' if 'normalized_score' in df.columns else 'score'\n    if phenotype_col not in df.columns: raise ValueError('phenotype column '+phenotype_col+' is absent')\n    if ancestry_col and ancestry_col not in df.columns: raise ValueError('ancestry_col '+ancestry_col+' is absent; use an empty ancestry_col only if the score is known applicable')\n    df['_raw_score']=pd.to_numeric(df[scorecol],errors='coerce')\n    df['_phenotype']=pd.to_numeric(df[phenotype_col],errors='coerce')\n    if ancestry_col:\n        dist=pd.to_numeric(df[ancestry_col],errors='coerce')\n        df['applicable']=dist<=float(reference_max_distance)\n        df['abstain_reason']=['' if x else 'ancestry distance exceeds reference maximum' for x in df['applicable']]\n    else:\n        df['applicable']=True; df['abstain_reason']=''\n    use=df[df['applicable'] & df['_raw_score'].notna() & df['_phenotype'].notna()].copy()\n    napp=int(len(use)); r2=float('nan'); corr=float('nan'); beta=float('nan')\n    if napp>=3 and use['_raw_score'].std()>0 and use['_phenotype'].std()>0:\n        corr=float(use['_raw_score'].corr(use['_phenotype']))\n        y=use['_phenotype'].values.astype(float); x=use['_raw_score'].values.astype(float)\n        X=[np.ones(len(x)),x]\n        for c in [z.strip() for z in covariate_cols.split(',') if z.strip()]:\n            if c not in df.columns: raise ValueError('covariate column '+c+' is absent')\n            X.append(pd.to_numeric(use[c],errors='coerce').fillna(0).values.astype(float))\n        X=np.vstack(X).T\n        coef=np.linalg.lstsq(X,y,rcond=None)[0]\n        pred=X@coef; denom=float(((y-y.mean())**2).sum())\n        r2=float(1-((y-pred)**2).sum()/denom) if denom>0 else float('nan')\n        beta=float(coef[1])\n    zmean=float(use['_raw_score'].mean()) if napp else 0.0; zstd=float(use['_raw_score'].std()) if napp>1 else 0.0\n    def norm(v,a):\n        if not a or not np.isfinite(v) or zstd==0: return ''\n        return float((v-zmean)/zstd)\n    df['ancestry_normalized_score']=[norm(v,a) for v,a in zip(df['_raw_score'],df['applicable'])]\n    df['score_interpretation']=['not reported \u2014 inapplicable ancestry' if not a else ('insufficient applicable reference samples' if napp<3 else 'z-score relative to applicable samples') for a in df['applicable']]\n    total=int(len(df)); n_inapp=total-int(df['applicable'].sum())\n    verdict='applicable' if n_inapp==0 else ('not_applicable' if n_inapp==total else 'partially_applicable')\n    reason='all samples pass applicability gate' if n_inapp==0 else 'ancestry-matched reference/calibration is missing for excluded samples; supplying matched reference or relaxing a scientifically justified distance threshold would change applicability'\n    cols=['sample' if 'sample' in df.columns else df.columns[0],scorecol,'ancestry_normalized_score','applicable','abstain_reason','score_interpretation']\n    ans=df[cols].copy()\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    ans.to_csv(out_path,index=False)\n    progress(100,'PRS evaluation complete')\n    return {'status':'ok','evaluation_table':out_path,'n_samples':total,'n_applicable':int(df['applicable'].sum()),'correlation':corr,'r2':r2,'beta':beta,'applicability_verdict':verdict,'applicability_reason':reason}\n",
+        "function_name": "prs_evaluate",
+        "phenotype_col": "phenotype",
+        "ancestry_col": "ancestry_distance",
+        "out_file": "~/workspace/data/gwas-demo/results/short/T0554/prs_evaluation.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "PRS: Evaluate/Normalize",
+      "env": {
+        "python": "~/envs/prs-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_sumstats.value",
+      "to": "weights.sumstats"
+    },
+    {
+      "from": "in_bim.value",
+      "to": "weights.bim_prefix"
+    },
+    {
+      "from": "in_refdir.value",
+      "to": "weights.ref_dir"
+    },
+    {
+      "from": "weights.combined_weights",
+      "to": "score.weights"
+    },
+    {
+      "from": "in_vcf.value",
+      "to": "score.target_vcf"
+    },
+    {
+      "from": "score.score_table",
+      "to": "merge_pheno.scores"
+    },
+    {
+      "from": "in_pheno.value",
+      "to": "merge_pheno.pheno"
+    },
+    {
+      "from": "merge_pheno.merged",
+      "to": "evaluate.score_table"
+    }
+  ]
+}

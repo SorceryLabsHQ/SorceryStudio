@@ -1,0 +1,373 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24a17196d937138",
+  "name": "variant-clinical-interpretation",
+  "meta": {
+    "created": "2026-12-06T06:42:37.549Z",
+    "modified": "2026-12-06T06:42:37.549Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Patient candidate variants VCF (5 rare variants)",
+      "id": "variants",
+      "params": {
+        "value": "~/workspace/data/cross-genomics-demo/patient_variants.vcf"
+      },
+      "ref": "sys:data:string",
+      "title": "patient_variants.vcf",
+      "kind": "tool",
+      "label": "patient_variants.vcf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Demo reference FASTA for bcftools stats",
+      "id": "ref",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "bcftools stats on the patient VCF for QC summary",
+      "id": "vcfstats",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nVCF=\"out/wgs/filtered/cohort_filtered.vcf.gz\"\nREF_FASTA=\"\"\nOUTPUT_DIR=\"out/wgs/vcf_stats\"\nPLOTS=\"true\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nstats_file=\"$OUTPUT_DIR/vcf_stats.txt\"\nfargs=()\nif [ -n \"${REF_FASTA:-}\" ] && [ \"$REF_FASTA\" != \"null\" ]; then\n    fargs=(-F \"$REF_FASTA\")\nfi\n\necho \"Computing bcftools stats on $VCF...\"\nbcftools stats \"${fargs[@]}\" \"$VCF\" > \"$stats_file\"\n\nplots_dir=\"\"\nif [ \"$PLOTS\" = \"true\" ] && command -v plot-vcfstats &>/dev/null; then\n    plots_dir=\"$OUTPUT_DIR/plots\"\n    plot-vcfstats -p \"$plots_dir\" \"$stats_file\" 2>/dev/null || {\n        echo \"plot-vcfstats failed (continuing)\"; plots_dir=\"\"\n    }\nfi\n\nvariant_count=$(grep \"number of records:\" \"$stats_file\" | awk '{print $NF}')\nsnp_count=$(grep \"number of SNPs:\" \"$stats_file\" | awk '{print $NF}')\necho \"Records: $variant_count (SNPs: $snp_count)\"\n\n# Output variables\necho \"__BASH_OUTPUT__ stats_file=$stats_file\"\necho \"__BASH_OUTPUT__ plots_dir=$plots_dir\"\necho \"__BASH_OUTPUT__ variant_count=$variant_count\"\necho \"__BASH_OUTPUT__ snp_count=$snp_count\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "wgs_vcf_stats_bcftools",
+        "CONDA_ENV": "conda:wgs-biostudio",
+        "OUTPUT_DIR": "~/workspace/data/cross-genomics-results/t0860/vcfstats",
+        "PLOTS": "true"
+      },
+      "ref": "custom:wgs_vcf_stats_bcftools",
+      "title": "WGS: VCF Stats (bcftools)",
+      "kind": "script",
+      "label": "WGS: VCF Stats (bcftools)",
+      "origin": "custom:wgs_vcf_stats_bcftools",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "VCF",
+          "name": "VCF",
+          "dtype": "file",
+          "description": "out/wgs/filtered/cohort_filtered.vcf.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_FASTA",
+          "name": "REF_FASTA",
+          "dtype": "file",
+          "description": "optional reference FASTA (empty = skip)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/vcf_stats",
+          "role": "sink"
+        },
+        {
+          "id": "PLOTS",
+          "name": "PLOTS",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "stats_file",
+          "name": "stats_file",
+          "dtype": "file",
+          "description": "out/wgs/vcf_stats/vcf_stats.txt"
+        },
+        {
+          "id": "plots_dir",
+          "name": "plots_dir",
+          "dtype": "file",
+          "description": "PNG plots directory (empty if PLOTS=false)"
+        },
+        {
+          "id": "variant_count",
+          "name": "variant_count",
+          "dtype": "int",
+          "description": "total records"
+        },
+        {
+          "id": "snp_count",
+          "name": "snp_count",
+          "dtype": "int",
+          "description": "SNP records"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/vcf_stats"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "ClinVar lookup for clinical significance of candidate variants",
+      "id": "clinvar",
+      "params": {
+        "code": "def clinvar_search_variants(query='', limit=10):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n\n    kwargs = {}\n    kwargs[\"query\"] = query\n    kwargs[\"limit\"] = int(limit)\n\n    res = execute_database_operation(\"clinvar\", \"search_variants\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('query', 'limit') if k in globals()}\n_res = clinvar_search_variants(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "clinvar_search_variants",
+        "limit": 10,
+        "query": "BRCA1"
+      },
+      "ref": "custom:node_950175ac",
+      "title": "ClinVar \u2014 Search Variants",
+      "kind": "script",
+      "label": "ClinVar \u2014 Search Variants",
+      "origin": "custom:node_950175ac",
+      "language": "python",
+      "in": [
+        {
+          "id": "query",
+          "name": "query",
+          "dtype": "string",
+          "description": "Search query (e.g., \"BRCA1\", \"c.5266dupC\")",
+          "role": "param"
+        },
+        {
+          "id": "limit",
+          "name": "limit",
+          "dtype": "int",
+          "description": "Max results",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from ClinVar.search_variants"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "gnomAD population frequency check for the lead variant",
+      "id": "gnomad",
+      "params": {
+        "code": "def gnomad_search_variant(chrom='', pos=0, ref='', alt='', dataset='gnomad_r4'):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n\n    kwargs = {}\n    kwargs[\"chrom\"] = chrom\n    kwargs[\"pos\"] = int(pos)\n    kwargs[\"ref\"] = ref\n    kwargs[\"alt\"] = alt\n    kwargs[\"dataset\"] = dataset\n\n    res = execute_database_operation(\"gnomad\", \"search_variant\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('chrom', 'pos', 'ref', 'alt', 'dataset') if k in globals()}\n_res = gnomad_search_variant(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "gnomad_search_variant",
+        "alt": "T",
+        "chrom": "chr17",
+        "dataset": "gnomad_r4",
+        "pos": 43091077,
+        "ref": "C"
+      },
+      "ref": "custom:node_7693e98a",
+      "title": "gnomAD \u2014 Search Variant",
+      "kind": "script",
+      "label": "gnomAD \u2014 Search Variant",
+      "origin": "custom:node_7693e98a",
+      "language": "python",
+      "in": [
+        {
+          "id": "chrom",
+          "name": "chrom",
+          "dtype": "string",
+          "description": "Chromosome (e.g., \"1\")",
+          "role": "param"
+        },
+        {
+          "id": "pos",
+          "name": "pos",
+          "dtype": "int",
+          "description": "Position",
+          "role": "param"
+        },
+        {
+          "id": "ref",
+          "name": "ref",
+          "dtype": "string",
+          "description": "Reference allele",
+          "role": "param"
+        },
+        {
+          "id": "alt",
+          "name": "alt",
+          "dtype": "string",
+          "description": "Alternate allele",
+          "role": "param"
+        },
+        {
+          "id": "dataset",
+          "name": "dataset",
+          "dtype": "string",
+          "description": "gnomAD dataset (gnomad_r4, gnomad_r3, etc.)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from gnomAD.search_variant"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 466
+      }
+    },
+    {
+      "desc": "HGNC record for the implicated gene symbol",
+      "id": "hgnc",
+      "params": {
+        "code": "def hgnc_fetch_by_symbol(symbol=''):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n\n    kwargs = {}\n    kwargs[\"symbol\"] = symbol\n\n    res = execute_database_operation(\"hgnc\", \"fetch_by_symbol\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('symbol',) if k in globals()}\n_res = hgnc_fetch_by_symbol(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "hgnc_fetch_by_symbol",
+        "symbol": "BRCA1"
+      },
+      "ref": "custom:node_c153faff",
+      "title": "HGNC \u2014 Fetch By Symbol",
+      "kind": "script",
+      "label": "HGNC \u2014 Fetch By Symbol",
+      "origin": "custom:node_c153faff",
+      "language": "python",
+      "in": [
+        {
+          "id": "symbol",
+          "name": "symbol",
+          "dtype": "string",
+          "description": "symbol parameter",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from HGNC.fetch_by_symbol"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 708
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "variants.value",
+      "to": "vcfstats.VCF"
+    },
+    {
+      "from": "ref.value",
+      "to": "vcfstats.REF_FASTA"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

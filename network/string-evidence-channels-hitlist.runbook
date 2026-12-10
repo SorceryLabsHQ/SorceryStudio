@@ -1,0 +1,419 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf7bd82e0dbd2",
+  "name": "string-evidence-channels-hitlist",
+  "meta": {
+    "created": "2026-12-06T15:27:36.834Z",
+    "modified": "2026-12-06T15:27:36.834Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_genes_text",
+      "params": {
+        "value": "TP53,EGFR,AKT1,MYC,STAT3,JUN,BRCA1,CDK2,CDKN2A,PTEN"
+      },
+      "ref": "sys:data:string",
+      "title": "input_hit_genes",
+      "desc": "Hit-list gene symbols (comma-separated) for the STRING evidence fetch",
+      "kind": "tool",
+      "label": "input_hit_genes",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "string_fetch",
+      "ref": "custom:node_st0001",
+      "title": "STRING: Network Evidence Fetch",
+      "desc": "Fetch STRING network preserving combined score plus all seven evidence-channel scores",
+      "kind": "script",
+      "label": "STRING: Network Evidence Fetch",
+      "origin": "custom:node_st0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "identifiers",
+          "name": "identifiers",
+          "dtype": "string",
+          "description": "comma/newline-separated gene or protein identifiers",
+          "role": "param"
+        },
+        {
+          "id": "species",
+          "name": "species",
+          "dtype": "int",
+          "description": "NCBI taxonomy identifier, human=9606",
+          "role": "param"
+        },
+        {
+          "id": "network_type",
+          "name": "network_type",
+          "dtype": "string",
+          "description": "functional, physical, or regulatory",
+          "role": "param"
+        },
+        {
+          "id": "required_score",
+          "name": "required_score",
+          "dtype": "int",
+          "description": "STRING combined threshold 0..1000",
+          "role": "param"
+        },
+        {
+          "id": "response_tsv",
+          "name": "response_tsv",
+          "dtype": "file",
+          "description": "optional local STRING TSV for deterministic replay",
+          "role": "data"
+        },
+        {
+          "id": "api_base",
+          "name": "api_base",
+          "dtype": "string",
+          "description": "STRING API base URL",
+          "role": "param"
+        },
+        {
+          "id": "out_edges",
+          "name": "out_edges",
+          "dtype": "file",
+          "description": "edge CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "table",
+          "description": "network edges"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "fetch/parse report"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "edge count"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "node count"
+        },
+        {
+          "id": "mean_score",
+          "name": "mean_score",
+          "dtype": "float",
+          "description": "mean combined 0..1 score"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "params": {
+        "code": "def string_network_fetch(identifiers=\"\", species=9606, network_type=\"functional\", required_score=400, response_tsv=\"\", api_base=\"https://string-db.org\", out_edges=\"string_network_edges.csv\", out_report=\"string_network_report.json\"):\n    \"\"\"Fetch or parse a STRING network edge table, preserving combined score plus every evidence-channel score rather than collapsing evidence to one number.\"\"\"\n    import os, json\n    import urllib.parse, urllib.request\n    import pandas as pd\n    if network_type not in (\"functional\",\"physical\",\"regulatory\"):\n        raise ValueError(\"network_type must be one of functional, physical, regulatory\")\n    if not (0 <= int(required_score) <= 1000):\n        raise ValueError(\"required_score must be in STRING's 0..1000 scale, not 0..1\")\n    if response_tsv:\n        if not os.path.isfile(response_tsv): raise ValueError(f\"response_tsv is not a file: {response_tsv!r}\")\n        source = os.path.abspath(response_tsv); fetched = False\n        text = open(response_tsv).read()\n    else:\n        ids=[x.strip() for x in identifiers.replace(\"\\n\",\",\").split(\",\") if x.strip()]\n        if not ids: raise ValueError(\"identifiers is empty; provide comma- or newline-separated gene/protein identifiers\")\n        if not api_base.startswith(\"http\"): raise ValueError(\"api_base must be an http(s) base URL\")\n        q=urllib.parse.urlencode({\"identifiers\":\"\\r\".join(ids),\"species\":int(species),\"network_type\":network_type,\"required_score\":int(required_score)})\n        url=api_base.rstrip(\"/\")+\"/api/tsv/network?\"+q\n        progress(20,\"querying STRING network API\")\n        try:\n            with urllib.request.urlopen(url,timeout=30) as r: text=r.read().decode(\"utf-8\")\n        except Exception as e:\n            raise RuntimeError(f\"STRING network API request failed for {url.split('?')[0]}: {type(e).__name__}: {e}\") from e\n        source=url; fetched=True\n    if not text.strip(): raise RuntimeError(\"STRING returned an empty response; check identifiers, species, and required_score\")\n    from io import StringIO\n    df=pd.read_csv(StringIO(text),sep=\"\\t\")\n    needed=[\"stringId_A\",\"stringId_B\",\"preferredName_A\",\"preferredName_B\",\"ncbiTaxonId\",\"score\",\"nscore\",\"fscore\",\"pscore\",\"ascore\",\"escore\",\"dscore\",\"tscore\"]\n    missing=[c for c in needed if c not in df.columns]\n    if missing: raise ValueError(f\"STRING response is missing columns {missing}; got {list(df.columns)}\")\n    if len(df)==0: raise RuntimeError(\"STRING returned a header but zero edges; lower required_score or check identifiers/species\")\n    channels=[\"nscore\",\"fscore\",\"pscore\",\"ascore\",\"escore\",\"dscore\",\"tscore\"]\n    for c in [\"score\"]+channels: df[c]=pd.to_numeric(df[c],errors=\"coerce\").fillna(0.0)\n    df[\"evidence_channels_present\"]=df[channels].apply(lambda r:\"|\".join(c for c in channels if r[c]>0) or \"none\",axis=1)\n    df[\"score_band\"]=pd.cut(df[\"score\"]*1000.0,bins=[-1,150,400,700,900,1000],labels=[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]).astype(str)\n    means={c:float(df[c].mean()) for c in channels}\n    edges_with={c:int((df[c]>0).sum()) for c in channels}\n    report={\"source\":source,\"fetched_live\":fetched,\"network_type\":network_type,\"species\":int(species),\"required_score\":int(required_score),\"n_edges\":int(len(df)),\"n_nodes\":int(len(set(df.preferredName_A.astype(str))|set(df.preferredName_B.astype(str)))),\"combined_score_mean\":float(df.score.mean()),\"channel_means\":means,\"edges_with_channel_evidence\":edges_with,\"channel_names\":{\"nscore\":\"gene neighborhood\",\"fscore\":\"gene fusion\",\"pscore\":\"cooccurrence/phylogenetic profile\",\"ascore\":\"coexpression\",\"escore\":\"experimental\",\"dscore\":\"database\",\"tscore\":\"textmining\"},\"interpretation\":\"network_type selects STRING's combined functional/physical/regulatory network; individual channel scores are reported separately and are not themselves a physical-versus-functional proof.\",\"score_bands_0_to_1000\":{\"very_low\":\"<150\",\"low\":\"150-400\",\"medium\":\"400-700\",\"high\":\"700-900\",\"very_high\":\">=900\"}}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pe=os.path.join(wd,out_edges); pr=os.path.join(wd,out_report)\n    df.to_csv(pe,index=False); json.dump(report,open(pr,\"w\"),indent=2)\n    display(report); progress(90,\"STRING network written\")\n    return {\"edge_table\":pe,\"report\":pr,\"n_edges\":len(df),\"n_nodes\":report[\"n_nodes\"],\"mean_score\":report[\"combined_score_mean\"],\"status\":\"ok\"}",
+        "function_name": "string_network_fetch",
+        "species": 9606,
+        "network_type": "functional",
+        "required_score": 700,
+        "out_edges": "data/network-results/str-s839-network-edges.csv",
+        "out_report": "data/network-results/str-s839-network-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "channel_table",
+      "ref": "custom:node_st0003",
+      "title": "STRING: Channel Score Table",
+      "desc": "Parse the STRING TSV into normalized edges and long-form per-channel score table with score bands",
+      "kind": "script",
+      "label": "STRING: Channel Score Table",
+      "origin": "custom:node_st0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "network_tsv",
+          "name": "network_tsv",
+          "dtype": "file",
+          "description": "STRING network TSV",
+          "role": "data"
+        },
+        {
+          "id": "network_type",
+          "name": "network_type",
+          "dtype": "string",
+          "description": "optional metadata: functional/physical/regulatory",
+          "role": "param"
+        },
+        {
+          "id": "min_combined_score",
+          "name": "min_combined_score",
+          "dtype": "float",
+          "description": "minimum combined score on 0..1000 scale",
+          "role": "param"
+        },
+        {
+          "id": "out_edges",
+          "name": "out_edges",
+          "dtype": "file",
+          "description": "normalized edge CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_channel_table",
+          "name": "out_channel_table",
+          "dtype": "file",
+          "description": "long channel-score CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "channel summary CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "table",
+          "description": "normalized edges"
+        },
+        {
+          "id": "channel_table",
+          "name": "channel_table",
+          "dtype": "table",
+          "description": "long-form channel table"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "per-channel summary"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "parse report"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "edge count"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "node count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "params": {
+        "code": "def string_channel_score_table(network_tsv=\"\", network_type=\"\", min_combined_score=0.0, out_edges=\"string_edges_normalized.csv\", out_channel_table=\"string_channel_scores_long.csv\", out_summary=\"string_channel_summary.csv\", out_report=\"string_parse_report.json\"):\n    \"\"\"Parse a STRING network TSV into normalized edge rows and one row per edge/evidence channel, with explicit per-channel summary statistics.\"\"\"\n    import os, json\n    import pandas as pd\n    if not network_tsv or not os.path.isfile(network_tsv): raise ValueError(f\"network_tsv is not a file: {network_tsv!r}\")\n    df=pd.read_csv(network_tsv,sep=\"\\t\")\n    if len(df.columns)<3 and (network_tsv.endswith(\".csv\") or \",\" in open(network_tsv).readline()): df=pd.read_csv(network_tsv)\n    base_cols=[\"stringId_A\",\"stringId_B\",\"preferredName_A\",\"preferredName_B\",\"score\"]\n    channels=[\"nscore\",\"fscore\",\"pscore\",\"ascore\",\"escore\",\"dscore\",\"tscore\"]\n    missing=[c for c in base_cols if c not in df.columns]\n    if missing: raise ValueError(f\"STRING table is missing required columns {missing}; available columns are {list(df.columns)[:15]}\")\n    present_channels=[c for c in channels if c in df.columns]\n    if len(present_channels)<7: raise ValueError(f\"STRING table lacks one or more channel columns; expected {channels}, present {present_channels}. Do not treat combined score alone as evidence-type-resolved data.\")\n    work=df.copy()\n    for c in [\"score\"]+channels: work[c]=pd.to_numeric(work[c],errors=\"coerce\").fillna(0.0)\n    work=work[work.score*1000.0 >= float(min_combined_score)].copy()\n    if len(work)==0: raise ValueError(\"no edges remain after min_combined_score filtering; lower the threshold or inspect score units (STRING API scores are 0..1)\")\n    channel_names={\"nscore\":\"gene_neighborhood\",\"fscore\":\"gene_fusion\",\"pscore\":\"cooccurrence_phylogenetic_profile\",\"ascore\":\"coexpression\",\"escore\":\"experimental\",\"dscore\":\"database\",\"tscore\":\"textmining\"}\n    long=[]\n    for _,r in work.iterrows():\n        for c in channels:\n            long.append({\"protein_a\":str(r.preferredName_A),\"protein_b\":str(r.preferredName_B),\"stringId_A\":str(r.stringId_A),\"stringId_B\":str(r.stringId_B),\"channel\":c,\"channel_name\":channel_names[c],\"score\":float(r[c]),\"combined_score\":float(r.score)})\n    ldf=pd.DataFrame(long)\n    summary=[]\n    for c in channels:\n        vals=ldf.loc[ldf.channel==c,\"score\"].astype(float)\n        summary.append({\"channel\":c,\"channel_name\":channel_names[c],\"mean_score\":float(vals.mean()),\"max_score\":float(vals.max()),\"edges_with_evidence\":int((vals>0).sum()),\"fraction_edges_with_evidence\":float((vals>0).mean())})\n    sdf=pd.DataFrame(summary)\n    edges=work.copy(); edges[\"evidence_channels_present\"]=edges[channels].apply(lambda r:\"|\".join(c for c in channels if r[c]>0) or \"none\",axis=1); edges[\"combined_score_0_to_1000\"]=edges.score*1000.0\n    edges[\"score_band\"]=pd.cut(edges.combined_score_0_to_1000,bins=[-1,150,400,700,900,1000],labels=[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]).astype(str)\n    report={\"n_edges\":int(len(edges)),\"n_nodes\":int(len(set(edges.preferredName_A.astype(str))|set(edges.preferredName_B.astype(str)))),\"network_type\":network_type or \"unspecified\",\"min_combined_score\":float(min_combined_score),\"channel_summary\":summary,\"physical_functional_caveat\":\"The network_type argument describes which STRING combined network was requested. Individual channels are evidence types, not a standalone physical-versus-functional classification.\",\"score_scale\":\"API combined/channel scores are 0..1; the table also exposes combined_score_0_to_1000 for the conventional 150/400/700/900 bands.\"}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pe=os.path.join(wd,out_edges); pl=os.path.join(wd,out_channel_table); ps=os.path.join(wd,out_summary); pr=os.path.join(wd,out_report)\n    edges.to_csv(pe,index=False); ldf.to_csv(pl,index=False); sdf.to_csv(ps,index=False); json.dump(report,open(pr,\"w\"),indent=2)\n    display(report); progress(90,\"STRING tables written\")\n    return {\"edge_table\":pe,\"channel_table\":pl,\"summary_table\":ps,\"report\":pr,\"n_edges\":len(edges),\"n_nodes\":report[\"n_nodes\"],\"status\":\"ok\"}",
+        "function_name": "string_channel_score_table",
+        "network_type": "functional",
+        "min_combined_score": 700,
+        "out_edges": "data/network-results/str-s839-channel-edges.csv",
+        "out_channel_table": "data/network-results/str-s839-channel-scores.csv",
+        "out_summary": "data/network-results/str-s839-channel-summary.csv",
+        "out_report": "data/network-results/str-s839-channel-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "string_enrich",
+      "ref": "custom:node_st0002",
+      "title": "STRING: PPI Enrichment",
+      "desc": "Is the hit list more interconnected than chance? STRING ppi_enrichment on the same genes",
+      "kind": "script",
+      "label": "STRING: PPI Enrichment",
+      "origin": "custom:node_st0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "identifiers",
+          "name": "identifiers",
+          "dtype": "string",
+          "description": "comma/newline-separated identifiers",
+          "role": "param"
+        },
+        {
+          "id": "species",
+          "name": "species",
+          "dtype": "int",
+          "description": "taxonomy id",
+          "role": "param"
+        },
+        {
+          "id": "required_score",
+          "name": "required_score",
+          "dtype": "int",
+          "description": "STRING threshold 0..1000",
+          "role": "param"
+        },
+        {
+          "id": "response_tsv",
+          "name": "response_tsv",
+          "dtype": "file",
+          "description": "optional local enrichment TSV",
+          "role": "data"
+        },
+        {
+          "id": "api_base",
+          "name": "api_base",
+          "dtype": "string",
+          "description": "STRING API base URL",
+          "role": "param"
+        },
+        {
+          "id": "out_statistic",
+          "name": "out_statistic",
+          "dtype": "file",
+          "description": "statistic CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "statistic_table",
+          "name": "statistic_table",
+          "dtype": "table",
+          "description": "enrichment statistics"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "interpretation report"
+        },
+        {
+          "id": "p_value",
+          "name": "p_value",
+          "dtype": "float",
+          "description": "enrichment p value"
+        },
+        {
+          "id": "edge_enrichment_ratio",
+          "name": "edge_enrichment_ratio",
+          "dtype": "float",
+          "description": "observed/expected edges"
+        },
+        {
+          "id": "significant",
+          "name": "significant",
+          "dtype": "bool",
+          "description": "significant at p<0.05"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "params": {
+        "code": "def string_ppi_enrichment(identifiers=\"\", species=9606, required_score=400, response_tsv=\"\", api_base=\"https://string-db.org\", out_statistic=\"ppi_enrichment.csv\", out_report=\"ppi_enrichment_report.json\"):\n    \"\"\"Fetch or parse STRING PPI-enrichment statistics and interpret whether observed edges exceed expectation with p < 0.05.\"\"\"\n    import os, json\n    import urllib.parse, urllib.request\n    import pandas as pd\n    if not (0 <= int(required_score) <= 1000): raise ValueError(\"required_score must use STRING's 0..1000 scale\")\n    if response_tsv:\n        if not os.path.isfile(response_tsv): raise ValueError(f\"response_tsv is not a file: {response_tsv!r}\")\n        text=open(response_tsv).read(); source=os.path.abspath(response_tsv); fetched=False\n    else:\n        ids=[x.strip() for x in identifiers.replace(\"\\n\",\",\").split(\",\") if x.strip()]\n        if not ids: raise ValueError(\"identifiers is empty; provide comma- or newline-separated gene/protein identifiers\")\n        q=urllib.parse.urlencode({\"identifiers\":\"\\r\".join(ids),\"species\":int(species),\"required_score\":int(required_score)})\n        url=api_base.rstrip(\"/\")+\"/api/tsv/enrichment?\"+q\n        progress(20,\"querying STRING enrichment API\")\n        try:\n            with urllib.request.urlopen(url,timeout=30) as r: text=r.read().decode(\"utf-8\")\n        except Exception as e:\n            raise RuntimeError(f\"STRING enrichment API request failed for {url.split('?')[0]}: {type(e).__name__}: {e}\") from e\n        source=url; fetched=True\n    from io import StringIO\n    df=pd.read_csv(StringIO(text),sep=\"\\t\")\n    required=[\"number_of_nodes\",\"number_of_edges\",\"average_node_degree\",\"local_clustering_coefficient\",\"expected_number_of_edges\",\"p_value\"]\n    missing=[c for c in required if c not in df.columns]\n    if missing: raise ValueError(f\"enrichment response missing columns {missing}; got {list(df.columns)}\")\n    if len(df)==0: raise RuntimeError(\"STRING enrichment returned zero rows\")\n    row=df.iloc[0].copy()\n    for c in required: row[c]=float(row[c])\n    ratio=float(row[\"number_of_edges\"]/row[\"expected_number_of_edges\"]) if row[\"expected_number_of_edges\"] else float(\"inf\")\n    significant=bool(row[\"p_value\"] < 0.05 and row[\"number_of_edges\"] > row[\"expected_number_of_edges\"])\n    interpretation=\"significant PPI-enriched module\" if significant else \"not a statistically enriched module at p<0.05\"\n    report={\"source\":source,\"fetched_live\":fetched,\"species\":int(species),\"required_score\":int(required_score),\"p_value\":float(row.p_value),\"significant_at_0_05\":significant,\"edge_enrichment_ratio\":ratio,\"interpretation\":interpretation,\"caveat\":\"This is enrichment against an expected random edge count for the selected STRING network; it is not pathway or GO enrichment.\"}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); ps=os.path.join(wd,out_statistic); pr=os.path.join(wd,out_report)\n    out=pd.DataFrame([{c:row[c] for c in required}]); out[\"edge_enrichment_ratio\"]=ratio; out[\"significant_at_0_05\"]=significant; out.to_csv(ps,index=False)\n    json.dump(report,open(pr,\"w\"),indent=2); display(report); progress(90,\"enrichment statistic written\")\n    return {\"statistic_table\":ps,\"report\":pr,\"p_value\":float(row.p_value),\"edge_enrichment_ratio\":ratio,\"significant\":significant,\"status\":\"ok\"}",
+        "function_name": "string_ppi_enrichment",
+        "species": 9606,
+        "required_score": 700,
+        "out_statistic": "data/network-results/str-s839-ppi-enrichment.csv",
+        "out_report": "data/network-results/str-s839-ppi-enrichment-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 320
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_genes_text.value",
+      "to": "string_fetch.identifiers"
+    },
+    {
+      "from": "string_fetch.edge_table",
+      "to": "channel_table.network_tsv"
+    },
+    {
+      "from": "input_genes_text.value",
+      "to": "string_enrich.identifiers"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

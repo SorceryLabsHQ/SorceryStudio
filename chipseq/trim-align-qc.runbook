@@ -1,0 +1,442 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2488abfd03bcc4c",
+  "name": "trim-align-qc",
+  "meta": {
+    "created": "2026-12-05T23:29:42.352Z",
+    "modified": "2026-12-05T23:29:42.352Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_r1",
+      "ref": "sys:data:string",
+      "title": "chip_treat_R1.fastq",
+      "desc": "Input: synthetic ChIP-seq treatment R1 (5000 reads, 50bp, adapter tails, 8 planted hotspots)",
+      "kind": "tool",
+      "label": "chip_treat_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_treat_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_r2",
+      "ref": "sys:data:string",
+      "title": "chip_treat_R2.fastq",
+      "desc": "Input: synthetic ChIP-seq treatment R2 (mates of R1)",
+      "kind": "tool",
+      "label": "chip_treat_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_treat_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "id": "in_idx",
+      "ref": "sys:data:string",
+      "title": "bowtie2_index/demo_ref",
+      "desc": "Input: bowtie2 index prefix for the 2-contig demo reference",
+      "kind": "tool",
+      "label": "bowtie2_index/demo_ref",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bowtie2_index/demo_ref"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "id": "env",
+      "ref": "sys:data:string",
+      "title": "chip-biostudio",
+      "desc": "Conda env id shared by all ChIP-seq bash nodes (intentional shared control)",
+      "kind": "tool",
+      "label": "chip-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "chip-biostudio"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "id": "fastp",
+      "ref": "custom:chip_seq_fastp_trimming",
+      "title": "ChIP-seq: fastp Trimming",
+      "desc": "Adapter/quality trim the treatment pairs (planted AGATCGGAAGAGC tails)",
+      "kind": "script",
+      "label": "ChIP-seq: fastp Trimming",
+      "origin": "custom:chip_seq_fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/chipseq/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_fastp_trimming",
+        "SAMPLE_ID": "chip_treat",
+        "OUTPUT_DIR": "~/workspace/data/chipseq-dataset/results/short/cs-s01/trim",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "fastqc",
+      "ref": "custom:chip_seq_fastqc_quality_control",
+      "title": "ChIP-seq: FastQC Quality Control",
+      "desc": "Pre-alignment QC reports on trimmed reads",
+      "kind": "script",
+      "label": "ChIP-seq: FastQC Quality Control",
+      "origin": "custom:chip_seq_fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/chipseq/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/chipseq-dataset/results/short/cs-s01/fastqc",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "bt2",
+      "ref": "custom:chip_seq_bowtie2_alignment",
+      "title": "ChIP-seq: Bowtie2 Alignment",
+      "desc": "Align trimmed pairs (--very-sensitive) to the demo index; sorted+indexed BAM",
+      "kind": "script",
+      "label": "ChIP-seq: Bowtie2 Alignment",
+      "origin": "custom:chip_seq_bowtie2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz (empty for single-end)",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/aligned",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/chipseq/aligned/sample.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/chipseq/aligned/sample_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/aligned"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/chipseq/aligned\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}.bam\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_flagstat.txt\"\n\necho \"Running Bowtie2 alignment for $SAMPLE_ID...\"\nif [ -n \"${TRIMMED_FASTQ_R2:-}\" ]; then\n    bowtie2 -x \"$GENOME_INDEX\" -1 \"$TRIMMED_FASTQ_R1\" -2 \"$TRIMMED_FASTQ_R2\" \\\n        -p \"$THREADS\" --very-sensitive 2> \"$OUTPUT_DIR/${SAMPLE_ID}_bowtie2.log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nelse\n    bowtie2 -x \"$GENOME_INDEX\" -U \"$TRIMMED_FASTQ_R1\" \\\n        -p \"$THREADS\" --very-sensitive 2> \"$OUTPUT_DIR/${SAMPLE_ID}_bowtie2.log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nfi\n\nif [ ! -s \"$output_bam\" ]; then\n    echo \"ERROR: BAM file is empty! Bowtie2 may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$output_bam\"\nsamtools flagstat \"$output_bam\" > \"$flagstat_file\"\n\necho \"Bowtie2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_bowtie2_alignment",
+        "GENOME_INDEX": "~/workspace/data/chipseq-dataset/inputs/bowtie2_index/demo_ref",
+        "SAMPLE_ID": "chip_treat",
+        "OUTPUT_DIR": "~/workspace/data/chipseq-dataset/results/short/cs-s01/align",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 242
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_r1.value",
+      "to": "fastp.FASTQ_R1"
+    },
+    {
+      "from": "in_r2.value",
+      "to": "fastp.FASTQ_R2"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp.CONDA_ENV"
+    },
+    {
+      "from": "fastp.trimmed_r1",
+      "to": "fastqc.FASTQ_R1"
+    },
+    {
+      "from": "fastp.trimmed_r2",
+      "to": "fastqc.FASTQ_R2"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc.CONDA_ENV"
+    },
+    {
+      "from": "fastp.trimmed_r1",
+      "to": "bt2.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp.trimmed_r2",
+      "to": "bt2.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "env.value",
+      "to": "bt2.CONDA_ENV"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

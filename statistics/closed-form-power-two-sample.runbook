@@ -1,0 +1,222 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf38e686456ff",
+  "name": "closed-form-power-two-sample",
+  "meta": {
+    "created": "2026-12-06T15:23:02.632Z",
+    "modified": "2026-12-06T15:23:02.632Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_design_spec",
+      "params": {
+        "value": "two_sample_t"
+      },
+      "ref": "sys:data:string",
+      "title": "input_design_spec",
+      "desc": "Test design for the two-sample power calculation",
+      "kind": "tool",
+      "label": "input_design_spec",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "power",
+      "ref": "custom:node_pw0001",
+      "title": "Power: Closed-Form",
+      "desc": "Closed-form two-sample power calculation solving required n per group at 80% power",
+      "kind": "script",
+      "label": "Power: Closed-Form",
+      "origin": "custom:node_pw0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "two_sample_t, one_sample_t, paired_t, anova, proportions, or correlation",
+          "role": "param"
+        },
+        {
+          "id": "solve_for",
+          "name": "solve_for",
+          "dtype": "string",
+          "description": "power, n, or effect_size",
+          "role": "param"
+        },
+        {
+          "id": "effect_size",
+          "name": "effect_size",
+          "dtype": "float",
+          "description": "effect magnitude: Cohen d/f/h or correlation r depending on method",
+          "role": "param"
+        },
+        {
+          "id": "n",
+          "name": "n",
+          "dtype": "float",
+          "description": "n per group for two-sample methods, subjects/pairs for one-sample methods, total n for ANOVA/correlation",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "significance level after any intended multiplicity correction",
+          "role": "param"
+        },
+        {
+          "id": "power",
+          "name": "power",
+          "dtype": "float",
+          "description": "target power when solving n or effect_size",
+          "role": "param"
+        },
+        {
+          "id": "ratio",
+          "name": "ratio",
+          "dtype": "float",
+          "description": "n2/n1 allocation ratio for two-sample methods",
+          "role": "param"
+        },
+        {
+          "id": "k_groups",
+          "name": "k_groups",
+          "dtype": "int",
+          "description": "number of ANOVA groups",
+          "role": "param"
+        },
+        {
+          "id": "alternative",
+          "name": "alternative",
+          "dtype": "string",
+          "description": "two-sided, larger, or smaller",
+          "role": "param"
+        },
+        {
+          "id": "prop1",
+          "name": "prop1",
+          "dtype": "float",
+          "description": "optional first proportion used to derive Cohen h",
+          "role": "param"
+        },
+        {
+          "id": "prop2",
+          "name": "prop2",
+          "dtype": "float",
+          "description": "optional second proportion used to derive Cohen h",
+          "role": "param"
+        },
+        {
+          "id": "dropout_rate",
+          "name": "dropout_rate",
+          "dtype": "float",
+          "description": "anticipated dropout fraction for enrollment target",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "one-row result csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "design report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "one-row power result csv"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "design report JSON"
+        },
+        {
+          "id": "power",
+          "name": "power",
+          "dtype": "float",
+          "description": "computed or target power"
+        },
+        {
+          "id": "n_required",
+          "name": "n_required",
+          "dtype": "int",
+          "description": "required analyzable n when solving n, otherwise supplied n"
+        },
+        {
+          "id": "effect_size",
+          "name": "effect_size",
+          "dtype": "int",
+          "description": "supplied or solved effect magnitude"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok when the solver completes"
+        }
+      ],
+      "params": {
+        "code": "def power_closed_form(method=\"two_sample_t\", solve_for=\"power\", effect_size=0.5, n=30.0, alpha=0.05, power=0.8, ratio=1.0, k_groups=2, alternative=\"two-sided\", prop1=0.0, prop2=0.0, dropout_rate=0.0, out_file=\"power_result.csv\", out_report=\"power_report.json\"):\n    \"\"\"Closed-form design calculation for two-sample/one-sample/paired t, one-way ANOVA, two proportions, or correlation; solve for power, sample size, or effect size.\"\"\"\n    import os\n    import json\n    import math\n    import numpy as np\n    import pandas as pd\n    from statsmodels.stats.power import TTestIndPower, TTestPower, FTestAnovaPower, NormalIndPower\n    from statsmodels.stats.proportion import proportion_effectsize\n\n    method = str(method or \"\").strip().lower()\n    aliases = {\"ttest\": \"two_sample_t\", \"t\": \"two_sample_t\", \"two-sample-t\": \"two_sample_t\", \"paired\": \"paired_t\", \"one_sample\": \"one_sample_t\", \"proportion\": \"proportions\", \"two_proportions\": \"proportions\", \"corr\": \"correlation\", \"anova_oneway\": \"anova\"}\n    method = aliases.get(method, method)\n    valid_methods = {\"two_sample_t\", \"one_sample_t\", \"paired_t\", \"anova\", \"proportions\", \"correlation\"}\n    if method not in valid_methods:\n        raise ValueError(f\"method must be one of {sorted(valid_methods)}, got {method!r}\")\n    solve_for = str(solve_for or \"power\").strip().lower()\n    if solve_for not in (\"power\", \"n\", \"effect_size\"):\n        raise ValueError(\"solve_for must be power, n, or effect_size\")\n    alpha = float(alpha)\n    power = float(power)\n    if not (0 < alpha < 1):\n        raise ValueError(\"alpha must be in (0,1) and should already reflect multiplicity correction\")\n    if not (0 < power < 1):\n        raise ValueError(\"target power must be in (0,1)\")\n    alternative = str(alternative or \"two-sided\").strip().lower()\n    if alternative not in (\"two-sided\", \"larger\", \"smaller\"):\n        raise ValueError(\"alternative must be two-sided, larger, or smaller\")\n    ratio = float(ratio)\n    if ratio <= 0:\n        raise ValueError(\"ratio must be positive (n2/n1) for two-sample methods\")\n    k_groups = int(k_groups)\n    if k_groups < 2:\n        raise ValueError(\"k_groups must be at least 2\")\n    dropout_rate = float(dropout_rate)\n    if not (0 <= dropout_rate < 0.9):\n        raise ValueError(\"dropout_rate must be in [0,0.9); n outputs are analyzable n plus an enrollment target\")\n    n = float(n)\n    effect_size = float(effect_size)\n\n    effect_input = abs(effect_size)\n    effect_units = \"standardized effect magnitude\"\n    if method == \"proportions\":\n        prop1 = float(prop1)\n        prop2 = float(prop2)\n        supplied = (prop1 > 0) + (prop2 > 0)\n        if supplied == 1:\n            raise ValueError(\"prop1 and prop2 must either both be supplied or both be zero\")\n        if supplied == 2:\n            if not (0 < prop1 < 1 and 0 < prop2 < 1):\n                raise ValueError(\"prop1 and prop2 must be strictly inside (0,1)\")\n            if prop1 == prop2:\n                raise ValueError(\"prop1 and prop2 are identical; the alternative effect is zero\")\n            effect_input = abs(float(proportion_effectsize(prop1, prop2)))\n            effect_units = \"Cohen h from prop1/prop2\"\n    elif method == \"correlation\":\n        if solve_for != \"effect_size\":\n            if not (0 < abs(effect_size) < 0.999):\n                raise ValueError(\"correlation effect_size must be nonzero and inside (-0.999,0.999) when supplied\")\n            effect_input = abs(float(np.arctanh(effect_size)))\n            effect_units = \"Fisher z-transformed correlation magnitude\"\n    if solve_for in (\"power\", \"n\") and effect_input <= 0:\n        raise ValueError(\"effect_size must be a nonzero magnitude; never invent it \u2014 use SESOI/pilot/domain input\")\n\n    if solve_for in (\"power\", \"effect_size\"):\n        if n <= 0:\n            raise ValueError(\"n must be positive when solving for power or effect_size\")\n        if method in (\"two_sample_t\", \"proportions\") and n <= 2:\n            raise ValueError(\"n must exceed 2 per group for this two-sample calculation\")\n        if method in (\"one_sample_t\", \"paired_t\") and n <= 2:\n            raise ValueError(\"n must exceed 2 for a t-test calculation\")\n        if method == \"anova\" and n <= k_groups:\n            raise ValueError(\"total n must exceed k_groups for ANOVA\")\n        if method == \"correlation\" and n <= 3:\n            raise ValueError(\"correlation calculations require n > 3\")\n\n    progress(30, \"solving closed-form power equation\")\n    raw_value = None\n    try:\n        if method == \"two_sample_t\":\n            calc = TTestIndPower()\n            if solve_for == \"power\":\n                raw_value = calc.power(effect_size=effect_input, nobs1=n, alpha=alpha, ratio=ratio, alternative=alternative)\n            elif solve_for == \"n\":\n                raw_value = calc.solve_power(effect_size=effect_input, nobs1=None, alpha=alpha, power=power, ratio=ratio, alternative=alternative)\n            else:\n                raw_value = calc.solve_power(effect_size=None, nobs1=n, alpha=alpha, power=power, ratio=ratio, alternative=alternative)\n        elif method in (\"one_sample_t\", \"paired_t\"):\n            calc = TTestPower()\n            if solve_for == \"power\":\n                raw_value = calc.power(effect_size=effect_input, nobs=n, alpha=alpha, alternative=alternative)\n            elif solve_for == \"n\":\n                raw_value = calc.solve_power(effect_size=effect_input, nobs=None, alpha=alpha, power=power, alternative=alternative)\n            else:\n                raw_value = calc.solve_power(effect_size=None, nobs=n, alpha=alpha, power=power, alternative=alternative)\n        elif method == \"anova\":\n            calc = FTestAnovaPower()\n            if solve_for == \"power\":\n                raw_value = calc.power(effect_size=effect_input, nobs=n, alpha=alpha, k_groups=k_groups)\n            elif solve_for == \"n\":\n                raw_value = calc.solve_power(effect_size=effect_input, nobs=None, alpha=alpha, power=power, k_groups=k_groups)\n            else:\n                raw_value = calc.solve_power(effect_size=None, nobs=n, alpha=alpha, power=power, k_groups=k_groups)\n        elif method == \"proportions\":\n            calc = NormalIndPower()\n            if solve_for == \"power\":\n                raw_value = calc.power(effect_size=effect_input, nobs1=n, alpha=alpha, ratio=ratio, alternative=alternative)\n            elif solve_for == \"n\":\n                raw_value = calc.solve_power(effect_size=effect_input, nobs1=None, alpha=alpha, power=power, ratio=ratio, alternative=alternative)\n            else:\n                raw_value = calc.solve_power(effect_size=None, nobs1=n, alpha=alpha, power=power, ratio=ratio, alternative=alternative)\n        else:\n            calc = NormalIndPower()\n            effective_n = n - 3.0\n            if solve_for == \"power\":\n                raw_value = calc.power(effect_size=effect_input, nobs1=effective_n, alpha=alpha, ratio=0, alternative=alternative)\n            elif solve_for == \"n\":\n                raw_value = float(calc.solve_power(effect_size=effect_input, nobs1=None, alpha=alpha, power=power, ratio=0, alternative=alternative)) + 3.0\n            else:\n                z_effect = calc.solve_power(effect_size=None, nobs1=effective_n, alpha=alpha, power=power, ratio=0, alternative=alternative)\n                raw_value = float(np.tanh(float(z_effect)))\n    except Exception as exc:\n        raise ValueError(f\"closed-form power solver failed for method={method}, solve_for={solve_for}: {exc}\") from exc\n\n    arr = np.asarray(raw_value, dtype=float).reshape(-1)\n    if arr.size != 1 or not np.isfinite(arr[0]):\n        raise ValueError(f\"closed-form solver returned a non-finite result: {raw_value!r}\")\n    value = float(arr[0])\n    if solve_for == \"power\":\n        power_out = float(min(max(value, 0.0), 1.0))\n        effect_out = float(effect_size if method == \"correlation\" else effect_input)\n        continuous_n = n\n        n_required = n\n    elif solve_for == \"n\":\n        power_out = power\n        effect_out = float(effect_size if method == \"correlation\" else effect_input)\n        continuous_n = value\n        n_required = float(math.ceil(value))\n    else:\n        power_out = power\n        effect_out = value\n        continuous_n = n\n        n_required = n\n    enrollment_target = float(math.ceil(n_required / (1.0 - dropout_rate))) if dropout_rate > 0 else n_required\n\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_file)\n    report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_path, report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n    row = {\n        \"method\": method,\n        \"solve_for\": solve_for,\n        \"status\": \"ok\",\n        \"power\": power_out,\n        \"effect_size\": effect_out,\n        \"effect_units\": effect_units,\n        \"n_required\": n_required,\n        \"continuous_n\": continuous_n,\n        \"enrollment_target_after_dropout\": enrollment_target,\n        \"alpha\": alpha,\n        \"ratio\": ratio,\n        \"k_groups\": k_groups if method == \"anova\" else \"\",\n        \"alternative\": alternative,\n        \"dropout_rate\": dropout_rate,\n    }\n    pd.DataFrame([row]).to_csv(out_path, index=False)\n    report = dict(row)\n    report.update({\n        \"n_interpretation\": \"two_sample_t/proportions: n per group; one_sample_t/paired_t: subjects/pairs; anova: total n; correlation: total pairs\",\n        \"effect_size_warning\": \"effect size is a design input, never something this node invents; prefer SESOI or a shrunk pilot estimate over conventions\",\n        \"multiplicity_warning\": \"alpha is used exactly as supplied; correct it for the intended testing family before designing\",\n    })\n    with open(report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"table\": out_path, \"report\": report_path, \"power\": power_out, \"n_required\": float(n_required), \"effect_size\": float(effect_out), \"status\": \"ok\"}\n",
+        "function_name": "power_closed_form",
+        "solve_for": "n",
+        "effect_size": 1.0,
+        "alpha": 0.05,
+        "power": 0.8,
+        "ratio": 1.0,
+        "alternative": "two-sided",
+        "out_file": "data/statistics-results/pow-s820-n-required.csv",
+        "out_report": "data/statistics-results/pow-s820-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_design_spec.value",
+      "to": "power.method"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

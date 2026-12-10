@@ -1,0 +1,596 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_6adf56e72c8d4d84",
+  "name": "scaffold-analysis-and-medchem-triage-of-hit-",
+  "meta": {
+    "created": "2026-12-06T02:16:01.000Z",
+    "modified": "2026-12-06T02:16:01.000Z",
+    "author": "",
+    "tags": [
+      "cheminformatics",
+      "medchem",
+      "sar",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "csv_read",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table (SMILES, name, activity) for molecule import",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "read",
+      "kind": "script",
+      "ref": "custom:node_0fbab288",
+      "label": "Read Molecule File",
+      "params": {
+        "code": "def read_molecule_file(file_path=\"\", smiles_column=\"smiles\", name_column=\"\", delimiter=\"\"):\n    import os\n    import csv\n    from rdkit import Chem\n\n    ext = os.path.splitext(file_path)[1].lower()\n    records = []\n\n    if ext in (\".sdf\", \".sd\"):\n        for mol in Chem.SDMolSupplier(file_path):\n            if mol is None:\n                continue\n            rec = mol.GetPropsAsDict()\n            rec[\"smiles\"] = Chem.MolToSmiles(mol)\n            rec[\"molblock\"] = Chem.MolToMolBlock(mol)\n            records.append(rec)\n    else:\n        with open(file_path, newline=\"\") as f:\n            lines = [ln for ln in f.read().splitlines() if ln.strip()]\n        if lines:\n            delim = delimiter\n            if not delim:\n                delim = \"\\t\" if ext == \".tsv\" else (\",\" if ext == \".csv\" else \" \")\n            if delim == \"\\\\t\":\n                delim = \"\\t\"\n            rows = list(csv.reader(lines, delimiter=delim))\n            header = None\n            if rows and smiles_column in [c.strip() for c in rows[0]]:\n                header = [c.strip() for c in rows[0]]\n                rows = rows[1:]\n            for row in rows:\n                if not row:\n                    continue\n                rec = {}\n                if header:\n                    rec = {header[i]: row[i] for i in range(min(len(header), len(row)))}\n                    smi = rec.get(smiles_column, row[0])\n                else:\n                    smi = row[0].strip()\n                    if len(row) > 1:\n                        rec[\"name\"] = row[1].strip()\n                mol = Chem.MolFromSmiles(smi)\n                if mol is None:\n                    continue\n                rec[\"smiles\"] = Chem.MolToSmiles(mol)\n                records.append(rec)\n\n    result = {\n        \"records\": records,\n        \"smiles_list\": [r[\"smiles\"] for r in records],\n        \"num_records\": len(records),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "read_molecule_file",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "delimiter": ","
+      },
+      "in": [
+        {
+          "id": "file_path",
+          "name": "file_path",
+          "dtype": "file",
+          "description": "Path to an .sdf/.sd, .smi, .csv or .tsv molecule file",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "Header name of the SMILES column (CSV/TSV inputs)",
+          "role": "param",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "Header name of the name column (optional)",
+          "role": "param",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "delimiter",
+          "name": "delimiter",
+          "dtype": "string",
+          "description": "Column delimiter override (e.g. ',' or tab); auto-detected from extension when empty",
+          "role": "param",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "out": [
+        {
+          "id": "records",
+          "name": "records",
+          "dtype": "list",
+          "description": "List of record dicts: smiles + all properties from the file",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "smiles_list",
+          "name": "smiles_list",
+          "dtype": "list",
+          "description": "Canonical SMILES for every record",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "num_records",
+          "name": "num_records",
+          "dtype": "int",
+          "description": "Number of molecules read",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Read the 24-compound SMILES library",
+      "title": "Read Molecule File",
+      "origin": "custom:node_0fbab288",
+      "language": "python",
+      "type": "script",
+      "env": {
+        "python": "~/envs/rdkit-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "csv_mmp",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table for matched molecular pair analysis",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "mmp",
+      "ref": "custom:node_mc0004",
+      "kind": "script",
+      "title": "Medchem: Matched Molecular Pairs",
+      "label": "Medchem: Matched Molecular Pairs",
+      "origin": "custom:node_mc0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "SAR molecule table",
+          "role": "data"
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "SMILES column",
+          "role": "param"
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "compound name column",
+          "role": "param"
+        },
+        {
+          "id": "activity_column",
+          "name": "activity_column",
+          "dtype": "string",
+          "description": "numeric activity column",
+          "role": "param"
+        },
+        {
+          "id": "min_pairs",
+          "name": "min_pairs",
+          "dtype": "int",
+          "description": "minimum pair count for recurrent transform summary",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "MMP pair CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "matched-pair CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "n_pairs",
+          "name": "n_pairs",
+          "dtype": "int",
+          "description": "pair rows"
+        },
+        {
+          "id": "n_transforms",
+          "name": "n_transforms",
+          "dtype": "int",
+          "description": "distinct transforms"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def medchem_matched_molecular_pairs(table='', smiles_column='smiles', name_column='name', activity_column='activity', min_pairs=1, out_file='mmp_table.csv', out_summary='mmp_summary.json'):\n    import os, json, itertools\n    import pandas as pd\n    from rdkit import Chem\n    from rdkit.Chem import rdMMPA\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is required and must be an existing SAR table')\n    if int(min_pairs) < 1:\n        raise ValueError('min_pairs must be at least 1')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    df = pd.read_csv(table, sep=None, engine='python')\n    for col in (smiles_column, activity_column):\n        if col not in df.columns:\n            raise ValueError('required column missing: ' + col)\n    entries = {}\n    n_valid = 0\n    for idx, row in df.iterrows():\n        smi = str(row[smiles_column]).strip().split()[0]\n        mol = Chem.MolFromSmiles(smi)\n        act = pd.to_numeric(pd.Series([row[activity_column]]), errors='coerce').iloc[0]\n        if mol is None or pd.isna(act):\n            continue\n        n_valid += 1\n        name = str(row.get(name_column, 'mol_' + str(idx + 1)))\n        try:\n            frags = rdMMPA.FragmentMol(mol, maxCuts=1, resultsAsMols=False)\n        except Exception:\n            continue\n        for _core0, chains in frags:\n            pieces = str(chains).split('.') if chains else []\n            if len(pieces) != 2:\n                continue\n            pmols = [Chem.MolFromSmiles(p) for p in pieces]\n            if any(p is None for p in pmols):\n                continue\n            canon = [Chem.MolToSmiles(p, True) for p in pmols]\n            heavy = [p.GetNumHeavyAtoms() for p in pmols]\n            core_pos = 0 if heavy[0] >= heavy[1] else 1\n            var_pos = 1 - core_pos\n            entries.setdefault(canon[core_pos], []).append({'idx': int(idx), 'name': name, 'smiles': smi, 'variable': canon[var_pos], 'activity': float(act)})\n    progress(45, 'pairing matched series')\n    rows = []\n    for core, vals in entries.items():\n        uniq = {}\n        for v in vals:\n            key = (v['name'], v['variable'])\n            uniq[key] = v\n        vals = list(uniq.values())\n        if len(vals) < 2:\n            continue\n        for a, b in itertools.combinations(vals, 2):\n            if a['variable'] == b['variable']:\n                continue\n            rows.append({'core': core, 'mol_a': a['name'], 'smiles_a': a['smiles'], 'variable_a': a['variable'], 'activity_a': a['activity'], 'mol_b': b['name'], 'smiles_b': b['smiles'], 'variable_b': b['variable'], 'activity_b': b['activity'], 'delta_activity_b_minus_a': b['activity'] - a['activity'], 'transform': a['variable'] + '>>' + b['variable']})\n    out = pd.DataFrame(rows)\n    table_path = _out(out_file); os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True); out.to_csv(table_path, index=False)\n    transform_counts = out['transform'].value_counts().to_dict() if len(out) else {}\n    kept = {k: int(v) for k, v in transform_counts.items() if v >= int(min_pairs)}\n    summary = {'n_input_rows': int(len(df)), 'n_valid_with_activity': int(n_valid), 'n_cores_with_pairs': int(len([c for c, v in entries.items() if len(v) > 1])), 'n_pairs': int(len(out)), 'n_transforms_min_pairs': int(len(kept)), 'transform_counts': transform_counts}\n    summ_path = _out(out_summary); os.makedirs(os.path.dirname(summ_path) or '.', exist_ok=True); json.dump(summary, open(summ_path, 'w'), indent=2)\n    progress(100, 'done')\n    return {'table': table_path, 'summary': summ_path, 'n_pairs': int(len(out)), 'n_transforms': int(len(transform_counts))}\n",
+        "function_name": "medchem_matched_molecular_pairs",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "activity_column": "activity",
+        "min_pairs": 2,
+        "out_file": "~/workspace/data/rdkit-dataset/results/short/T0064/mmp_table.csv",
+        "out_summary": "~/workspace/data/rdkit-dataset/results/short/T0064/mmp_summary.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Medchem: Matched Molecular Pairs",
+      "env": {
+        "python": "~/envs/medchem-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "csv_lilly",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table for Lilly demerit scoring",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "lilly",
+      "ref": "custom:node_mc0002",
+      "kind": "script",
+      "title": "Medchem: Lilly Demerits",
+      "label": "Medchem: Lilly Demerits",
+      "origin": "custom:node_mc0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "molecule CSV/TSV/SMI table",
+          "role": "data"
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "SMILES column",
+          "role": "param"
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "compound name column",
+          "role": "param"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "exact or approx",
+          "role": "param"
+        },
+        {
+          "id": "demerit_cutoff",
+          "name": "demerit_cutoff",
+          "dtype": "int",
+          "description": "demerit exclusion cutoff",
+          "role": "param"
+        },
+        {
+          "id": "min_atoms",
+          "name": "min_atoms",
+          "dtype": "int",
+          "description": "minimum heavy atoms",
+          "role": "param"
+        },
+        {
+          "id": "soft_max_atoms",
+          "name": "soft_max_atoms",
+          "dtype": "int",
+          "description": "soft heavy-atom ceiling",
+          "role": "param"
+        },
+        {
+          "id": "hard_max_atoms",
+          "name": "hard_max_atoms",
+          "dtype": "int",
+          "description": "hard heavy-atom ceiling",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "demerit result CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "demerit result CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "scored rows"
+        },
+        {
+          "id": "n_pass",
+          "name": "n_pass",
+          "dtype": "int",
+          "description": "passing rows"
+        },
+        {
+          "id": "n_exclude",
+          "name": "n_exclude",
+          "dtype": "int",
+          "description": "excluded rows"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def medchem_lilly_demerits(table='', smiles_column='smiles', name_column='name', mode='approx', demerit_cutoff=100, min_atoms=7, soft_max_atoms=25, hard_max_atoms=40, out_file='lilly_demerits.csv', out_summary='lilly_summary.json'):\n    import os, json\n    import pandas as pd\n    from rdkit import Chem\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is required and must be an existing molecule CSV/SMI file')\n    mode = str(mode or '').lower()\n    if mode not in ('exact', 'approx'):\n        raise ValueError(\"mode must be 'exact' or 'approx'; exact uses the optional Lilly reference binaries\")\n    if int(min_atoms) < 1 or int(soft_max_atoms) < int(min_atoms) or int(hard_max_atoms) < int(soft_max_atoms):\n        raise ValueError('atom thresholds must satisfy 1 <= min_atoms <= soft_max_atoms <= hard_max_atoms')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    df = pd.read_csv(table, sep=None, engine='python')\n    if smiles_column not in df.columns:\n        raise ValueError('smiles_column not found: ' + smiles_column)\n    smiles = [str(x).strip().split()[0] if pd.notna(x) else '' for x in df[smiles_column]]\n    names = [str(x) for x in df[name_column]] if name_column in df.columns else ['mol_' + str(i + 1) for i in range(len(df))]\n    progress(20, 'scoring molecules')\n    rows = []\n    if mode == 'exact':\n        try:\n            from medchem.structural.lilly_demerits import LillyDemeritsFilters\n        except ImportError as exc:\n            raise ImportError('exact Lilly demerits require the medchem Python package') from exc\n        scorer = LillyDemeritsFilters(dthresh=int(demerit_cutoff), min_atoms=int(min_atoms), soft_max_atoms=int(soft_max_atoms), hard_max_atoms=int(hard_max_atoms))\n        res = scorer(smiles, n_jobs=1, progress=False, scheduler='threads')\n        for i in range(len(df)):\n            rr = res.iloc[i]\n            rows.append({'input_index': i, 'name': names[i], 'smiles': smiles[i], 'demerit_score': rr.get('demerit_score'), 'status': rr.get('status'), 'pass_filter': bool(rr.get('pass_filter', False)), 'reasons': rr.get('reasons', ''), 'engine': 'lilly-reference'})\n    else:\n        patterns = [\n            ('acid_halide', '[CX3](=O)[Cl,Br,I]', 60), ('sulfonyl_halide', '[SX4](=O)(=O)[Cl,Br,I]', 60),\n            ('isocyanate', 'N=C=O', 60), ('isothiocyanate', 'N=C=S', 60), ('peroxide', 'OO', 50),\n            ('epoxide', 'C1OC1', 30), ('aziridine', 'C1NC1', 30), ('nitro', '[N+](=O)[O-]', 20),\n            ('hydrazine', '[NX3][NX3]', 30), ('michael_acceptor', 'C=CC=O', 40), ('aldehyde', '[CH1]=O', 30),\n            ('aniline', '[NH2][c]', 10), ('catechol', 'c1ccc(O)c(O)c1', 20)]\n        compiled = []\n        for label, smarts, score in patterns:\n            q = Chem.MolFromSmarts(smarts)\n            if q is not None:\n                compiled.append((label, q, score))\n        for i, smi in enumerate(smiles):\n            mol = Chem.MolFromSmiles(smi) if smi else None\n            hits, score = [], 0\n            if mol is not None:\n                for label, q, pts in compiled:\n                    if mol.HasSubstructMatch(q):\n                        hits.append(label); score += pts\n            status = 'invalid' if mol is None else ('exclude' if score >= int(demerit_cutoff) else ('flag' if score else 'ok'))\n            rows.append({'input_index': i, 'name': names[i], 'smiles': smi, 'demerit_score': score if mol is not None else '', 'status': status, 'pass_filter': status in ('ok', 'flag'), 'reasons': ';'.join(hits), 'engine': 'rdkit-approximate-not-reference'})\n    out = pd.DataFrame(rows)\n    table_path = _out(out_file); os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True); out.to_csv(table_path, index=False)\n    summary = {'mode': mode, 'reference_exactness': 'exact Lilly-Medchem-Rules 2.1 binaries' if mode == 'exact' else 'degraded RDKit/SMARTS approximation; not the 275-rule Lilly reference', 'n_input_rows': int(len(df)), 'n_pass': int(out['pass_filter'].sum()), 'n_exclude': int((out['status'] == 'exclude').sum()), 'n_flag': int((out['status'] == 'flag').sum())}\n    summ_path = _out(out_summary); os.makedirs(os.path.dirname(summ_path) or '.', exist_ok=True); json.dump(summary, open(summ_path, 'w'), indent=2)\n    progress(100, 'done')\n    return {'table': table_path, 'summary': summ_path, 'n_rows': int(len(out)), 'n_pass': int(summary['n_pass']), 'n_exclude': int(summary['n_exclude'])}\n",
+        "function_name": "medchem_lilly_demerits",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "demerit_cutoff": 6,
+        "out_file": "~/workspace/data/rdkit-dataset/results/short/T0064/demerit_table.csv",
+        "out_summary": "~/workspace/data/rdkit-dataset/results/short/T0064/demerit_summary.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "Medchem: Lilly Demerits",
+      "env": {
+        "python": "~/envs/medchem-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "csv_nibr",
+      "ref": "sys:data:string",
+      "title": "hit_series.csv",
+      "desc": "Input: hit-series table for NIBR/industry filter screening",
+      "kind": "tool",
+      "label": "hit_series.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/hit_series.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "nibr",
+      "ref": "custom:node_mc0001",
+      "kind": "script",
+      "title": "Medchem: NIBR/Industry Filters",
+      "label": "Medchem: NIBR/Industry Filters",
+      "origin": "custom:node_mc0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "molecule CSV/TSV/SMI table",
+          "role": "data"
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "SMILES column",
+          "role": "param"
+        },
+        {
+          "id": "name_column",
+          "name": "name_column",
+          "dtype": "string",
+          "description": "compound name column",
+          "role": "param"
+        },
+        {
+          "id": "keep_details",
+          "name": "keep_details",
+          "dtype": "bool",
+          "description": "keep per-alert detail JSON",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "NIBR result CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "NIBR result CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "scored rows"
+        },
+        {
+          "id": "n_pass",
+          "name": "n_pass",
+          "dtype": "int",
+          "description": "passing rows"
+        },
+        {
+          "id": "n_exclude",
+          "name": "n_exclude",
+          "dtype": "int",
+          "description": "excluded rows"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def medchem_nibr_filters(table='', smiles_column='smiles', name_column='name', keep_details=True, out_file='nibr_filters.csv', out_summary='nibr_summary.json'):\n    import os, json\n    import pandas as pd\n    from rdkit import Chem\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is required and must be an existing molecule CSV/SMI file')\n    if not out_file:\n        raise ValueError('out_file is required')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    try:\n        df = pd.read_csv(table, sep=None, engine='python')\n    except Exception as exc:\n        raise ValueError('could not parse molecule table; provide CSV/TSV or headered SMI') from exc\n    if smiles_column not in df.columns:\n        raise ValueError('smiles_column not found: ' + smiles_column + '; columns are ' + ', '.join(map(str, df.columns)))\n    try:\n        from medchem.structural import NIBRFilters\n    except ImportError as exc:\n        raise ImportError('NIBR filtering requires the Python package medchem; install the medchem pack environment') from exc\n    progress(15, 'reading molecules')\n    smiles = [str(x).strip().split()[0] if pd.notna(x) else '' for x in df[smiles_column]]\n    names = [str(x) if name_column in df.columns and pd.notna(x) else 'mol_' + str(i + 1) for i, x in enumerate(df.get(name_column, [''] * len(df)))] if name_column in df.columns else ['mol_' + str(i + 1) for i in range(len(df))]\n    valid = [(i, s) for i, s in enumerate(smiles) if s and Chem.MolFromSmiles(s) is not None]\n    if not valid:\n        raise ValueError('no valid RDKit-parseable molecules found in ' + smiles_column)\n    progress(35, 'running NIBR alert catalog')\n    filt = NIBRFilters()\n    res = filt([s for _, s in valid], n_jobs=1, progress=False, scheduler='threads', keep_details=bool(keep_details))\n    rows = []\n    for pos, ((input_idx, smi), (_, rr)) in enumerate(zip(valid, res.iterrows())):\n        details = rr.get('details', [])\n        if not isinstance(details, (list, tuple)):\n            details = []\n        rows.append({'input_index': int(input_idx), 'name': names[input_idx], 'smiles': smi,\n                     'canonical_smiles': Chem.MolToSmiles(Chem.MolFromSmiles(smi)),\n                     'pass_filter': bool(rr.get('pass_filter', False)), 'status': str(rr.get('status', 'exclude')),\n                     'severity': int(rr.get('severity', 0)), 'reasons': '' if rr.get('reasons') is None or pd.isna(rr.get('reasons')) else str(rr.get('reasons')),\n                     'n_covalent_motif': int(rr.get('n_covalent_motif', 0)), 'special_mol': int(rr.get('special_mol', 0)),\n                     'details_json': json.dumps(details, default=str)})\n    out = pd.DataFrame(rows)\n    table_path = _out(out_file); os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True); out.to_csv(table_path, index=False)\n    summary = {'filter': 'NIBR screening-deck alerts', 'implementation': 'medchem.structural.NIBRFilters', 'n_input_rows': int(len(df)), 'n_valid_molecules': int(len(valid)), 'n_invalid_or_blank': int(len(df) - len(valid)), 'n_pass': int(out['pass_filter'].sum()), 'n_exclude': int((out['status'] == 'exclude').sum()), 'n_flag': int((out['status'] == 'flag').sum()), 'n_annotations': int((out['status'] == 'annotations').sum())}\n    summ_path = _out(out_summary); os.makedirs(os.path.dirname(summ_path) or '.', exist_ok=True); json.dump(summary, open(summ_path, 'w'), indent=2)\n    progress(100, 'done')\n    return {'table': table_path, 'summary': summ_path, 'n_rows': int(len(out)), 'n_pass': int(summary['n_pass']), 'n_exclude': int(summary['n_exclude'])}\n",
+        "function_name": "medchem_nibr_filters",
+        "smiles_column": "smiles",
+        "name_column": "name",
+        "keep_details": true,
+        "out_file": "~/workspace/data/rdkit-dataset/results/short/T0064/nibr_table.csv",
+        "out_summary": "~/workspace/data/rdkit-dataset/results/short/T0064/nibr_summary.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "Medchem: NIBR/Industry Filters",
+      "env": {
+        "python": "~/envs/medchem-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "csv_read.value",
+      "to": "read.file_path"
+    },
+    {
+      "from": "csv_mmp.value",
+      "to": "mmp.table"
+    },
+    {
+      "from": "csv_lilly.value",
+      "to": "lilly.table"
+    },
+    {
+      "from": "csv_nibr.value",
+      "to": "nibr.table"
+    }
+  ]
+}

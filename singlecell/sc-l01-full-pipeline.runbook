@@ -1,0 +1,1058 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24886a2311eca3e",
+  "name": "sc-l01-full-pipeline",
+  "meta": {
+    "created": "2026-12-05T23:25:12.625Z",
+    "modified": "2026-12-05T23:25:12.625Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_h5ad",
+      "ref": "sys:data:string",
+      "title": "demo_pbmc_tiny.h5ad",
+      "desc": "Input: 600-cell x 800-gene dummy PBMC counts h5ad with 3 planted cell types + MT- genes",
+      "kind": "tool",
+      "label": "demo_pbmc_tiny.h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/singlecell-dataset/inputs/demo_pbmc_tiny.h5ad"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "read",
+      "ref": "custom:node_0e615d3a",
+      "title": "Scanpy: Read Data",
+      "desc": "Ingest the dummy h5ad into AnnData",
+      "kind": "script",
+      "label": "Scanpy: Read Data",
+      "origin": "custom:node_0e615d3a",
+      "language": "python",
+      "in": [
+        {
+          "id": "path",
+          "name": "path",
+          "dtype": "file",
+          "description": "input file or 10x mtx directory",
+          "role": "data"
+        },
+        {
+          "id": "fmt",
+          "name": "fmt",
+          "dtype": "string",
+          "description": "auto|h5ad|10x_mtx|10x_h5|csv",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        },
+        {
+          "id": "make_unique",
+          "name": "make_unique",
+          "dtype": "bool",
+          "description": "deduplicate var names",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells loaded"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes loaded"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "format + column report"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "p",
+          "name": "p",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_read(path=\"\", fmt=\"auto\", out_file=\"input.h5ad\", make_unique=True):\n    \"\"\"Read counts into AnnData and write a canonical .h5ad \u2014 h5ad,\n    10x mtx dir, 10x h5, csv/tsv (cells x genes, first column = cell id).\n    10x dirs may be gzipped OR plain, with 2- OR 3-column features.tsv.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not path:\n        raise ValueError(\"path is required \u2014 .h5ad file, 10x mtx dir, \"\n                         \"10x .h5, or a csv/tsv counts table\")\n    progress(5, \"reading input\")\n\n    def _read_10x_manual():\n        \"\"\"scanpy-independent 10x reader: plain or .gz files, features\n        with 2 or 3 columns (scanpy \u22651.12 hard-requires the third).\"\"\"\n        import gzip\n        import pandas as pd\n        import anndata as ad\n        from scipy.io import mmread\n\n        def find(*names):\n            for n in names:\n                for cand in (n, n + \".gz\"):\n                    p = os.path.join(path, cand)\n                    if os.path.isfile(p):\n                        return p\n            return None\n\n        mtx, feats, bcs = (find(\"matrix.mtx\"),\n                           find(\"features.tsv\", \"genes.tsv\"),\n                           find(\"barcodes.tsv\"))\n        missing = [x for x, v in ((\"matrix.mtx\", mtx),\n                                  (\"features/genes.tsv\", feats),\n                                  (\"barcodes.tsv\", bcs)) if v is None]\n        if missing:\n            raise FileNotFoundError(\n                f\"10x dir '{path}' is missing {', '.join(missing)}\")\n\n        def lines(fp):\n            op = gzip.open if str(fp).endswith(\".gz\") else open\n            with op(fp, \"rt\") as fh:\n                return fh.read().splitlines()\n\n        M = mmread(mtx)\n        feat_rows = [ln.split(\"\\t\") for ln in lines(feats) if ln.strip()]\n        barcodes = [ln.split(\"\\t\")[0].strip()\n                    for ln in lines(bcs) if ln.strip()]\n        var = pd.DataFrame({\n            \"gene_ids\": [r[0] for r in feat_rows],\n            \"feature_types\": [r[2] if len(r) > 2 else \"\"\n                              for r in feat_rows],\n        }, index=pd.Index(\n            [r[1] if len(r) > 1 else r[0] for r in feat_rows],\n            dtype=str))\n        return ad.AnnData(\n            X=M.T.tocsr().astype(\"float32\"),    # 10x mtx is genes \u00d7 cells\n            obs=pd.DataFrame(index=pd.Index(barcodes, dtype=str)),\n            var=var)\n\n    f = str(fmt).lower()\n    reader = \"scanpy\"\n    if f == \"auto\":\n        if os.path.isdir(path):\n            f = \"10x_mtx\"\n        elif str(path).lower().endswith((\".h5ad\", \".h5\")):\n            f = \"h5ad\" if str(path).lower().endswith(\".h5ad\") else \"10x_h5\"\n        elif str(path).lower().endswith((\".csv\", \".txt\", \".tsv\")):\n            f = \"csv\"\n        else:\n            raise ValueError(f\"cannot infer format from '{path}' \u2014 set fmt\")\n    if f == \"h5ad\":\n        adata = sc.read_h5ad(path)\n    elif f == \"10x_mtx\":\n        adata = None\n        errs = []\n        for kw in ({}, {\"compressed\": False}):\n            try:\n                adata = sc.read_10x_mtx(path, **kw)\n                break\n            except Exception as e:\n                errs.append(str(e))\n        if adata is None:\n            try:\n                adata = _read_10x_manual()\n                reader = \"manual\"\n            except Exception as e:\n                raise ValueError(\n                    f\"could not read 10x dir '{path}' \u2014 scanpy failed \"\n                    f\"({errs[-1] if errs else '?'}); manual read failed \"\n                    f\"({type(e).__name__}: {e})\")\n    elif f == \"10x_h5\":\n        adata = sc.read_10x_h5(path)\n    elif f == \"csv\":\n        import pandas as pd\n        import anndata as ad\n        sep = \"\\t\" if str(path).lower().endswith((\".tsv\", \".txt\")) else \",\"\n        df = pd.read_csv(path, sep=sep, index_col=0)\n        adata = ad.AnnData(\n            X=df.values.astype(\"float32\"),\n            obs=pd.DataFrame(index=df.index.astype(str)),\n            var=pd.DataFrame(index=df.columns.astype(str)))\n    else:\n        raise ValueError(f\"unknown fmt '{fmt}' \u2014 h5ad|10x_mtx|10x_h5|csv\")\n    if make_unique:\n        adata.var_names_make_unique()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"fmt\": f, \"reader\": reader,\n                          \"obs_columns\": list(map(str, adata.obs.columns)),\n                          \"var_columns\": list(map(str, adata.var.columns))}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_read",
+        "fmt": "h5ad",
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/raw.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "filt",
+      "ref": "custom:node_ffb1cd51",
+      "title": "Scanpy: Filter Cells & Genes",
+      "desc": "Drop low-complexity cells, rare genes and high-mito cells (MT- prefix)",
+      "kind": "script",
+      "label": "Scanpy: Filter Cells & Genes",
+      "origin": "custom:node_ffb1cd51",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "raw/QC'd .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "min_genes",
+          "name": "min_genes",
+          "dtype": "int",
+          "description": "min genes detected per cell",
+          "role": "param"
+        },
+        {
+          "id": "min_cells",
+          "name": "min_cells",
+          "dtype": "int",
+          "description": "min cells expressing a gene",
+          "role": "param"
+        },
+        {
+          "id": "max_pct_mito",
+          "name": "max_pct_mito",
+          "dtype": "float",
+          "description": "max mito fraction (%)",
+          "role": "param"
+        },
+        {
+          "id": "mito_prefix",
+          "name": "mito_prefix",
+          "dtype": "string",
+          "description": "mitochondrial gene prefix",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells kept"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes kept"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "before/after counts"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_filter(h5ad=\"\", min_genes=200, min_cells=3, max_pct_mito=20.0,\n                  mito_prefix=\"MT-\", out_file=\"filtered.h5ad\"):\n    \"\"\"Filter low-quality cells and rarely-detected genes. Uses the\n    pct_counts_mt QC column when present; computes it from mito_prefix\n    when not.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    n_c0, n_g0 = int(adata.n_obs), int(adata.n_vars)\n    progress(30, \"filtering\")\n    sc.pp.filter_cells(adata, min_genes=int(min_genes))\n    sc.pp.filter_genes(adata, min_cells=int(min_cells))\n    if float(max_pct_mito) < 100:\n        if \"pct_counts_mt\" not in adata.obs.columns:\n            adata.var[\"mt\"] = adata.var_names.str.startswith(mito_prefix)\n            sc.pp.calculate_qc_metrics(adata, qc_vars=[\"mt\"], inplace=True)\n        adata = adata[adata.obs[\"pct_counts_mt\"] <= float(max_pct_mito)].copy()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\n        \"h5ad\": os.path.abspath(out_file),\n        \"n_cells\": int(adata.n_obs),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": {\"cells_before\": n_c0, \"cells_after\": int(adata.n_obs),\n                    \"genes_before\": n_g0, \"genes_after\": int(adata.n_vars),\n                    \"min_genes\": int(min_genes), \"min_cells\": int(min_cells),\n                    \"max_pct_mito\": float(max_pct_mito)},\n    }\n    if adata.n_obs == 0 or adata.n_vars == 0:\n        raise ValueError(\"filters removed every cell or gene \u2014 loosen \"\n                         \"min_genes/min_cells/max_pct_mito\")\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_filter",
+        "min_genes": 50,
+        "min_cells": 10,
+        "max_pct_mito": 20,
+        "mito_prefix": "MT-",
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/filtered.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "norm",
+      "ref": "custom:node_3c4e931a",
+      "title": "Scanpy: Normalize Counts",
+      "desc": "CPM-style normalize to 10k + log1p; raw counts kept in layers['counts']",
+      "kind": "script",
+      "label": "Scanpy: Normalize Counts",
+      "origin": "custom:node_3c4e931a",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "filtered .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "target_sum",
+          "name": "target_sum",
+          "dtype": "float",
+          "description": "counts per cell after norm",
+          "role": "param"
+        },
+        {
+          "id": "do_log1p",
+          "name": "do_log1p",
+          "dtype": "bool",
+          "description": "apply log1p transform",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "params used"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_normalize(h5ad=\"\", target_sum=10000.0, do_log1p=True,\n                     out_file=\"norm.h5ad\"):\n    \"\"\"Library-size normalize + log1p. Raw counts are kept in\n    layers['counts'] so downstream marker calls can reach them.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    # pre-normalized input check: library-size normalization on an\n    # already-normalized matrix is a second normalization layer \u2014 flag\n    # it so the summary/report can caveat everything downstream\n    import numpy as np\n    x = adata.X[: min(int(adata.n_obs), 2000)]\n    vals = x.data if hasattr(x, \"data\") else np.asarray(x).ravel()\n    vals = vals[np.isfinite(vals) & (vals > 0)]\n    nonint = (float(np.mean(np.abs(vals - np.round(vals)) > 1e-6))\n              if vals.size else 0.0)\n    med_tot = float(np.median(np.asarray(x.sum(axis=1)).ravel()))\n    already = nonint > 0.05 or 9000 <= med_tot <= 11000 \\\n        or 900000 <= med_tot <= 1100000\n    if already:\n        print(\"WARNING: input appears PRE-NORMALIZED (non-integer \"\n              f\"fraction {nonint:.2f}, median total/cell {med_tot:.0f})\"\n              \" \u2014 applying normalize_total a second time\")\n    adata.layers[\"counts\"] = adata.X.copy()\n    progress(40, \"normalize_total\")\n    sc.pp.normalize_total(adata, target_sum=float(target_sum))\n    if do_log1p:\n        sc.pp.log1p(adata)\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"target_sum\": float(target_sum),\n                          \"log1p\": bool(do_log1p),\n                          \"input_looked_normalized\": already}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_normalize",
+        "target_sum": 10000,
+        "do_log1p": true,
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/norm.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "hvg",
+      "ref": "custom:node_71706aee",
+      "title": "Scanpy: Highly Variable Genes",
+      "desc": "Flag top 400 variable genes (cell_ranger flavor on log data)",
+      "kind": "script",
+      "label": "Scanpy: Highly Variable Genes",
+      "origin": "custom:node_71706aee",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "normalized .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "n_top",
+          "name": "n_top",
+          "dtype": "int",
+          "description": "number of top HVGs",
+          "role": "param"
+        },
+        {
+          "id": "flavor",
+          "name": "flavor",
+          "dtype": "string",
+          "description": "seurat|cell_ranger|seurat_v3",
+          "role": "param"
+        },
+        {
+          "id": "subset",
+          "name": "subset",
+          "dtype": "bool",
+          "description": "keep only HVGs",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes after subset"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "n_hvg + flavor"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_hvg(h5ad=\"\", n_top=2000, flavor=\"seurat\", subset=True,\n               out_file=\"hvg.h5ad\"):\n    \"\"\"Flag (and optionally keep only) highly variable genes. seurat_v3\n    wants raw counts \u2014 pass it data on layers['counts'] when present.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    layer = None\n    if str(flavor) == \"seurat_v3\":\n        try:\n            import skmisc  # noqa: F401\n        except ImportError:\n            raise ImportError(\n                \"flavor='seurat_v3' needs scikit-misc \u2014 \"\n                \"pip install scikit-misc in the pack env\")\n        if \"counts\" in adata.layers:\n            layer = \"counts\"\n    progress(40, f\"highly_variable_genes ({flavor})\")\n    sc.pp.highly_variable_genes(\n        adata, n_top_genes=int(n_top), flavor=str(flavor),\n        layer=layer, subset=bool(subset))\n    n_hvg = int(adata.var[\"highly_variable\"].sum()) if not subset \\\n        else int(adata.n_vars)\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"n_hvg\": n_hvg, \"flavor\": str(flavor),\n                          \"subset\": bool(subset)}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_hvg",
+        "n_top": 400,
+        "flavor": "cell_ranger",
+        "subset": false,
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/hvg.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "pca",
+      "ref": "custom:node_f895e3d3",
+      "title": "Scanpy: PCA",
+      "desc": "30 PCs restricted to the HVG flag set",
+      "kind": "script",
+      "label": "Scanpy: PCA",
+      "origin": "custom:node_f895e3d3",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "scaled .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "n_comps",
+          "name": "n_comps",
+          "dtype": "int",
+          "description": "components",
+          "role": "param"
+        },
+        {
+          "id": "use_hvg",
+          "name": "use_hvg",
+          "dtype": "bool",
+          "description": "restrict to HVGs if flagged",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "n_comps + cumulative variance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_pca(h5ad=\"\", n_comps=50, use_hvg=True, out_file=\"pca.h5ad\"):\n    \"\"\"PCA into adata.obsm['X_pca']. use_hvg restricts to genes flagged\n    by a prior Highly Variable Genes node when the flag column exists.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    hv = bool(use_hvg) and \"highly_variable\" in adata.var.columns\n    progress(40, \"pca\")\n    sc.tl.pca(adata, n_comps=int(n_comps), svd_solver=\"arpack\",\n              use_highly_variable=hv)\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    vr = adata.uns[\"pca\"][\"variance_ratio\"]\n    result = {\n        \"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": {\"n_comps\": int(n_comps), \"used_hvg\": hv,\n                    \"cum_var_ratio\": float(vr[:int(n_comps)].sum())},\n    }\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_pca",
+        "n_comps": 30,
+        "use_hvg": true,
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/pca.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "nb",
+      "ref": "custom:node_82dc62f8",
+      "title": "Scanpy: Neighbor Graph",
+      "desc": "KNN graph on the first 20 PCs",
+      "kind": "script",
+      "label": "Scanpy: Neighbor Graph",
+      "origin": "custom:node_82dc62f8",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "PCA'd .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "n_neighbors",
+          "name": "n_neighbors",
+          "dtype": "int",
+          "description": "nearest neighbors",
+          "role": "param"
+        },
+        {
+          "id": "n_pcs",
+          "name": "n_pcs",
+          "dtype": "int",
+          "description": "PCs to use",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "params used"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_neighbors(h5ad=\"\", n_neighbors=15, n_pcs=40,\n                     out_file=\"neighbors.h5ad\"):\n    \"\"\"KNN graph on X_pca \u2014 required by UMAP, Leiden, PAGA, diffmap.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    if \"X_pca\" not in adata.obsm:\n        raise ValueError(\"no X_pca in obsm \u2014 run Scanpy: PCA first\")\n    progress(40, \"neighbors\")\n    sc.pp.neighbors(adata, n_neighbors=int(n_neighbors), n_pcs=int(n_pcs))\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"n_neighbors\": int(n_neighbors),\n                          \"n_pcs\": int(n_pcs)}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_neighbors",
+        "n_neighbors": 15,
+        "n_pcs": 20,
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/neighbors.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      }
+    },
+    {
+      "id": "umap",
+      "ref": "custom:node_f234f402",
+      "title": "Scanpy: UMAP Embedding",
+      "desc": "UMAP layout into obsm['X_umap'] for all downstream plots",
+      "kind": "script",
+      "label": "Scanpy: UMAP Embedding",
+      "origin": "custom:node_f234f402",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "neighbors .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "min_dist",
+          "name": "min_dist",
+          "dtype": "float",
+          "description": "UMAP min_dist",
+          "role": "param"
+        },
+        {
+          "id": "spread",
+          "name": "spread",
+          "dtype": "float",
+          "description": "UMAP spread",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "params used"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_umap(h5ad=\"\", min_dist=0.5, spread=1.0, out_file=\"umap.h5ad\"):\n    \"\"\"UMAP embedding into adata.obsm['X_umap'] \u2014 needs the neighbor\n    graph (Scanpy: Neighbor Graph).\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    if \"neighbors\" not in adata.uns:\n        raise ValueError(\"no neighbor graph \u2014 run Scanpy: Neighbor Graph first\")\n    progress(40, \"umap\")\n    sc.tl.umap(adata, min_dist=float(min_dist), spread=float(spread))\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"min_dist\": float(min_dist),\n                          \"spread\": float(spread)}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_umap",
+        "min_dist": 0.3,
+        "spread": 1,
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/umap.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 0
+      }
+    },
+    {
+      "id": "leiden",
+      "ref": "custom:node_b11cfd41",
+      "title": "Scanpy: Cluster Cells (Leiden)",
+      "desc": "Leiden clustering at resolution 0.4 into obs['leiden']",
+      "kind": "script",
+      "label": "Scanpy: Cluster Cells (Leiden)",
+      "origin": "custom:node_b11cfd41",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "neighbors .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "resolution",
+          "name": "resolution",
+          "dtype": "float",
+          "description": "Leiden resolution",
+          "role": "param"
+        },
+        {
+          "id": "key_added",
+          "name": "key_added",
+          "dtype": "string",
+          "description": "obs column to write",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "n_clusters + sizes"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_cluster(h5ad=\"\", resolution=1.0, key_added=\"leiden\",\n                   out_file=\"clustered.h5ad\"):\n    \"\"\"Leiden clustering on the neighbor graph \u2014 writes a categorical\n    obs column named by key_added. resolution is the campaign-tunable.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    if \"neighbors\" not in adata.uns:\n        raise ValueError(\"no neighbor graph \u2014 run Scanpy: Neighbor Graph first\")\n    try:\n        import igraph  # noqa: F401\n        import leidenalg  # noqa: F401\n    except ImportError:\n        raise ImportError(\"igraph + leidenalg are required \u2014 \"\n                          \"pip install 'scanpy[leiden]'\")\n    progress(40, f\"leiden res={resolution}\")\n    sc.tl.leiden(adata, resolution=float(resolution), key_added=key_added,\n                 flavor=\"igraph\")\n    sizes = adata.obs[key_added].value_counts().sort_index()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\n        \"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": {\"key\": key_added, \"n_clusters\": int(sizes.size),\n                    \"resolution\": float(resolution),\n                    \"sizes\": {str(k): int(v) for k, v in sizes.items()}},\n    }\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_cluster",
+        "resolution": 0.4,
+        "key_added": "leiden",
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/leiden.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2400,
+        "y": 0
+      }
+    },
+    {
+      "id": "markers",
+      "ref": "custom:node_d34f6f9a",
+      "title": "Scanpy: Rank Marker Genes",
+      "desc": "Wilcoxon DE per Leiden cluster; full table to CSV",
+      "kind": "script",
+      "label": "Scanpy: Rank Marker Genes",
+      "origin": "custom:node_d34f6f9a",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "clustered .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "groupby",
+          "name": "groupby",
+          "dtype": "string",
+          "description": "obs column of groups",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "wilcoxon|t-test|logreg",
+          "role": "param"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes ranked per group",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        },
+        {
+          "id": "csv_path",
+          "name": "csv_path",
+          "dtype": "file",
+          "description": "destination markers CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "csv_path",
+          "name": "csv_path",
+          "dtype": "file",
+          "description": "written marker table CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "row count + top genes"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_markers(h5ad=\"\", groupby=\"leiden\", method=\"wilcoxon\", n_genes=25,\n                   out_file=\"markers.h5ad\", csv_path=\"markers.csv\"):\n    \"\"\"Differential expression per group \u2014 rank_genes_groups flattened\n    to a CSV table (group, gene, score, log2fc, pval_adj).\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    if groupby not in adata.obs.columns:\n        raise ValueError(f\"obs column '{groupby}' missing \u2014 cluster first \"\n                         f\"(have {list(adata.obs.columns)})\")\n    progress(40, f\"rank_genes_groups {method}\")\n    sc.tl.rank_genes_groups(adata, groupby, method=method,\n                            n_genes=int(n_genes))\n    import pandas as pd\n    obs_col = adata.obs[groupby]\n    cats = (list(obs_col.cat.categories) if hasattr(obs_col, \"cat\")\n            else sorted(obs_col.unique()))\n    dfs = []\n    for g in cats:\n        d = sc.get.rank_genes_groups_df(adata, group=str(g))\n        d.insert(0, \"group\", str(g))\n        dfs.append(d)\n    df = pd.concat(dfs, ignore_index=True) if dfs else pd.DataFrame(\n        columns=[\"group\", \"names\", \"scores\", \"logfoldchanges\",\n                 \"pvals\", \"pvals_adj\"])\n    progress(70, \"writing outputs\")\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)) or \".\", exist_ok=True)\n    df.to_csv(csv_path, index=False)\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    top = {str(g): df[df[\"group\"].astype(str) == str(g)]\n           .nsmallest(5, \"pvals_adj\")[\"names\"].astype(str).tolist()\n           for g in df[\"group\"].unique()}\n    result = {\"h5ad\": os.path.abspath(out_file),\n              \"csv_path\": os.path.abspath(csv_path),\n              \"summary\": {\"groupby\": groupby, \"method\": method,\n                          \"n_rows\": int(len(df)),\n                          \"top_genes\": top}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_markers",
+        "groupby": "leiden",
+        "method": "wilcoxon",
+        "n_genes": 20,
+        "out_file": "~/workspace/data/singlecell-dataset/results/long/sc-l01/markers.h5ad",
+        "csv_path": "~/workspace/data/singlecell-dataset/results/long/sc-l01/markers.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2700,
+        "y": 0
+      }
+    },
+    {
+      "id": "plot_umap",
+      "ref": "custom:node_c68b2985",
+      "title": "Scanpy: Plot Embedding",
+      "desc": "UMAP scatter colored by Leiden cluster",
+      "kind": "script",
+      "label": "Scanpy: Plot Embedding",
+      "origin": "custom:node_c68b2985",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "embedded .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "basis",
+          "name": "basis",
+          "dtype": "string",
+          "description": "umap|pca|diffmap",
+          "role": "param"
+        },
+        {
+          "id": "color",
+          "name": "color",
+          "dtype": "string",
+          "description": "obs column or gene name",
+          "role": "param"
+        },
+        {
+          "id": "png_path",
+          "name": "png_path",
+          "dtype": "file",
+          "description": "destination PNG path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "png_path",
+          "name": "png_path",
+          "dtype": "file",
+          "description": "written PNG path"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "basis + color"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_plot(h5ad=\"\", basis=\"umap\", color=\"leiden\",\n                png_path=\"embedding.png\"):\n    \"\"\"Scatter an embedding (umap|pca|diffmap) colored by an obs column\n    or gene name \u2014 saves a PNG and returns its absolute path.\"\"\"\n    import os\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(10, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    key = f\"X_{basis}\"\n    if key not in adata.obsm:\n        raise ValueError(f\"no {key} embedding \u2014 run the matching \"\n                         f\"embedding node first (have {list(adata.obsm.keys())})\")\n    if color and color not in adata.obs.columns \\\n            and color not in adata.var_names:\n        raise ValueError(f\"color '{color}' is not an obs column or gene \"\n                         f\"(have obs: {list(adata.obs.columns)})\")\n    progress(50, \"plotting\")\n    # scanpy's default point size ignores n_obs \u2014 9 cells become dinner\n    # plates, 100k cells a smear; scale inversely with cell count\n    point_size = max(2.0, min(40.0, 30000.0 / max(int(adata.n_obs), 1)))\n    sc.pl.embedding(adata, basis=basis, color=color or None,\n                    size=point_size, show=False)\n    os.makedirs(os.path.dirname(os.path.abspath(png_path)) or \".\", exist_ok=True)\n    plt.savefig(png_path, dpi=150, bbox_inches=\"tight\")\n    plt.close(\"all\")\n    result = {\"png_path\": os.path.abspath(png_path),\n              \"summary\": {\"basis\": basis, \"color\": color,\n                          \"n_cells\": int(adata.n_obs)}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_plot",
+        "basis": "umap",
+        "color": "leiden",
+        "png_path": "~/workspace/data/singlecell-dataset/results/long/sc-l01/umap_leiden.png"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3000,
+        "y": 0
+      }
+    },
+    {
+      "id": "plot_mk",
+      "ref": "custom:node_15de0e31",
+      "title": "Scanpy: Plot Markers",
+      "desc": "Dotplot + heatmap of top 5 markers per cluster",
+      "kind": "script",
+      "label": "Scanpy: Plot Markers",
+      "origin": "custom:node_15de0e31",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "markers .h5ad (has rank_genes_groups)",
+          "role": "data"
+        },
+        {
+          "id": "groupby",
+          "name": "groupby",
+          "dtype": "string",
+          "description": "obs column of groups",
+          "role": "param"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "top genes per group",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory for PNGs",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "file",
+          "description": "written figure directory"
+        },
+        {
+          "id": "paths",
+          "name": "paths",
+          "dtype": "dict",
+          "description": "figure name -> png path"
+        },
+        {
+          "id": "n_genes_plotted",
+          "name": "n_genes_plotted",
+          "dtype": "int",
+          "description": "genes on the figures"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "groupby + groups"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_plot_markers(h5ad=\"\", groupby=\"leiden\", n_genes=5,\n                        out_dir=\"marker_figs\"):\n    \"\"\"Marker figure set \u2014 dotplot and heatmap of the top N marker genes\n    per group, reading rank_genes_groups results stored in the h5ad.\"\"\"\n    import os\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    adata = sc.read_h5ad(h5ad)\n    if \"rank_genes_groups\" not in adata.uns:\n        raise ValueError(\n            \"no rank_genes_groups results in this h5ad \u2014 wire the \"\n            \"h5ad from the 'Scanpy: Marker Genes' node's output\")\n    names = adata.uns[\"rank_genes_groups\"][\"names\"]\n    groups = list(names.dtype.names)\n    top = [names[g][i] for i in range(int(n_genes)) for g in groups]\n    top = list(dict.fromkeys(g for g in top\n                             if g is not None and str(g) != \"nan\"))\n    if not top:\n        raise ValueError(\"rank_genes_groups names are empty\")\n    out_dir_abs = os.path.abspath(out_dir)\n    os.makedirs(out_dir_abs, exist_ok=True)\n    paths = {}\n\n    progress(40, \"dotplot\")\n    sc.pl.dotplot(adata, top, groupby=groupby, show=False)\n    paths[\"dotplot\"] = os.path.join(out_dir_abs, \"marker_dotplot.png\")\n    plt.savefig(paths[\"dotplot\"], dpi=160, bbox_inches=\"tight\")\n    plt.close(\"all\")\n\n    progress(70, \"heatmap\")\n    sc.pl.heatmap(adata, top, groupby=groupby, show=False)\n    paths[\"heatmap\"] = os.path.join(out_dir_abs, \"marker_heatmap.png\")\n    plt.savefig(paths[\"heatmap\"], dpi=160, bbox_inches=\"tight\")\n    plt.close(\"all\")\n\n    result = {\"out_dir\": out_dir_abs, \"paths\": paths,\n              \"n_genes_plotted\": len(top),\n              \"summary\": {\"groupby\": groupby, \"groups\": groups,\n                          \"top_genes_per_group\": int(n_genes)}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_plot_markers",
+        "groupby": "leiden",
+        "n_genes": 5,
+        "out_dir": "~/workspace/data/singlecell-dataset/results/long/sc-l01/marker_plots"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3000,
+        "y": 216
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_h5ad.value",
+      "to": "read.path"
+    },
+    {
+      "from": "read.h5ad",
+      "to": "filt.h5ad"
+    },
+    {
+      "from": "filt.h5ad",
+      "to": "norm.h5ad"
+    },
+    {
+      "from": "norm.h5ad",
+      "to": "hvg.h5ad"
+    },
+    {
+      "from": "hvg.h5ad",
+      "to": "pca.h5ad"
+    },
+    {
+      "from": "pca.h5ad",
+      "to": "nb.h5ad"
+    },
+    {
+      "from": "nb.h5ad",
+      "to": "umap.h5ad"
+    },
+    {
+      "from": "umap.h5ad",
+      "to": "leiden.h5ad"
+    },
+    {
+      "from": "leiden.h5ad",
+      "to": "markers.h5ad"
+    },
+    {
+      "from": "markers.h5ad",
+      "to": "plot_umap.h5ad"
+    },
+    {
+      "from": "markers.h5ad",
+      "to": "plot_mk.h5ad"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

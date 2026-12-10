@@ -1,0 +1,290 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf7c8ea095b01",
+  "name": "primekg-drug-repurposing",
+  "meta": {
+    "created": "2026-12-06T15:27:39.754Z",
+    "modified": "2026-12-06T15:27:39.754Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_kg",
+      "params": {
+        "value": "data/primekg/sample_kg.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "input_primekg_kg",
+      "desc": "PrimeKG kg.csv edge list (sample slice: indications, targets, binds, contraindications)",
+      "kind": "tool",
+      "label": "input_primekg_kg",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "kg_query",
+      "ref": "custom:node_pk0001",
+      "title": "PrimeKG: Load/Query",
+      "desc": "Query PrimeKG for drug-disease indication edges around type 2 diabetes",
+      "kind": "script",
+      "label": "PrimeKG: Load/Query",
+      "origin": "custom:node_pk0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "kg_csv",
+          "name": "kg_csv",
+          "dtype": "file",
+          "description": "PrimeKG kg.csv edge list",
+          "role": "data"
+        },
+        {
+          "id": "relation",
+          "name": "relation",
+          "dtype": "string",
+          "description": "Exact relation such as indication",
+          "role": "param"
+        },
+        {
+          "id": "display_relation",
+          "name": "display_relation",
+          "dtype": "string",
+          "description": "Human-readable relation",
+          "role": "param"
+        },
+        {
+          "id": "x_name",
+          "name": "x_name",
+          "dtype": "string",
+          "description": "Source node name filter",
+          "role": "param"
+        },
+        {
+          "id": "y_name",
+          "name": "y_name",
+          "dtype": "string",
+          "description": "Target node name filter",
+          "role": "param"
+        },
+        {
+          "id": "x_type",
+          "name": "x_type",
+          "dtype": "string",
+          "description": "Source node type filter",
+          "role": "param"
+        },
+        {
+          "id": "y_type",
+          "name": "y_type",
+          "dtype": "string",
+          "description": "Target node type filter",
+          "role": "param"
+        },
+        {
+          "id": "limit",
+          "name": "limit",
+          "dtype": "int",
+          "description": "Maximum rows returned",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "Output CSV filename",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "edges",
+          "name": "edges",
+          "dtype": "file",
+          "description": "Filtered edge CSV"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "Rows written"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "Input edge rows"
+        },
+        {
+          "id": "relations",
+          "name": "relations",
+          "dtype": "dict",
+          "description": "Top relation counts"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def primekg_query(kg_csv='', relation='', display_relation='', x_name='', y_name='', x_type='', y_type='', limit=1000, out_file='primekg_edges.csv'):\n    \"\"\"Load a PrimeKG kg.csv edge list and filter rows by typed relation and endpoint attributes.\"\"\"\n    import os\n    import json\n    import pandas as pd\n\n    if not kg_csv or not os.path.isfile(kg_csv):\n        raise ValueError('kg_csv is required and must be an existing PrimeKG kg.csv file: ' + str(kg_csv))\n    try:\n        limit = int(limit)\n    except Exception:\n        raise ValueError('limit must be an integer')\n    if limit < 1 or limit > 100000:\n        raise ValueError('limit must be between 1 and 100000')\n    required = ['relation','display_relation','x_index','x_id','x_type','x_name','x_source','y_index','y_id','y_type','y_name','y_source']\n    if 'progress' in globals():\n        progress(10, 'reading PrimeKG edge list')\n    df = pd.read_csv(kg_csv, low_memory=False, dtype=str)\n    missing = [c for c in required if c not in df.columns]\n    if missing:\n        raise ValueError('kg_csv is not a PrimeKG kg.csv-shaped edge table; missing columns: ' + ', '.join(missing))\n    n_rows = int(len(df))\n    mask = pd.Series(True, index=df.index)\n    filters = [('relation', relation), ('display_relation', display_relation), ('x_name', x_name), ('y_name', y_name), ('x_type', x_type), ('y_type', y_type)]\n    for col, val in filters:\n        val = str(val or '').strip()\n        if val:\n            mask &= df[col].fillna('').str.strip().str.casefold().eq(val.casefold())\n    hits = df.loc[mask].head(limit).copy()\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    hits.to_csv(out_path, index=False)\n    counts = df.loc[mask, 'relation'].fillna('').value_counts().head(30).to_dict()\n    relations = {str(k): int(v) for k, v in counts.items()}\n    if 'display' in globals():\n        display({'matched_edges': int(mask.sum()), 'returned_edges': int(len(hits)), 'relations': relations})\n    if 'progress' in globals():\n        progress(100, 'PrimeKG query complete')\n    result = {'edges': out_path, 'n_edges': int(len(hits)), 'n_rows': n_rows, 'relations': relations}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "primekg_query",
+        "relation": "indication",
+        "y_type": "disease",
+        "limit": 50,
+        "out_file": "data/network-results/pkg-s840-indications.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "kg_paths",
+      "ref": "custom:node_pk0002",
+      "title": "PrimeKG: Neighborhood Paths",
+      "desc": "Enumerate bounded drug-to-disease walks with gene/protein intermediates for repurposing hypotheses",
+      "kind": "script",
+      "label": "PrimeKG: Neighborhood Paths",
+      "origin": "custom:node_pk0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "kg_csv",
+          "name": "kg_csv",
+          "dtype": "file",
+          "description": "PrimeKG kg.csv edge list",
+          "role": "data"
+        },
+        {
+          "id": "drug_name",
+          "name": "drug_name",
+          "dtype": "string",
+          "description": "PrimeKG drug node name",
+          "role": "param"
+        },
+        {
+          "id": "disease_name",
+          "name": "disease_name",
+          "dtype": "string",
+          "description": "PrimeKG disease node name",
+          "role": "param"
+        },
+        {
+          "id": "max_hops",
+          "name": "max_hops",
+          "dtype": "int",
+          "description": "Maximum path edges",
+          "role": "param"
+        },
+        {
+          "id": "max_paths",
+          "name": "max_paths",
+          "dtype": "int",
+          "description": "Maximum paths returned",
+          "role": "param"
+        },
+        {
+          "id": "require_gene_intermediate",
+          "name": "require_gene_intermediate",
+          "dtype": "bool",
+          "description": "Require a gene/protein intermediate",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "Output paths CSV filename",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "paths",
+          "name": "paths",
+          "dtype": "file",
+          "description": "Path table CSV"
+        },
+        {
+          "id": "n_paths",
+          "name": "n_paths",
+          "dtype": "int",
+          "description": "Paths found"
+        },
+        {
+          "id": "n_direct_associations",
+          "name": "n_direct_associations",
+          "dtype": "int",
+          "description": "Direct assertion edge count"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "Input edge rows"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def primekg_neighborhood_paths(kg_csv='', drug_name='', disease_name='', max_hops=2, max_paths=200, require_gene_intermediate=True, out_file='primekg_paths.csv'):\n    \"\"\"Enumerate short drug-to-disease neighborhood paths in a PrimeKG edge list, emphasizing drug-target-disease walks.\"\"\"\n    import os\n    import json\n    import pandas as pd\n\n    if not kg_csv or not os.path.isfile(kg_csv):\n        raise ValueError('kg_csv is required and must be an existing PrimeKG kg.csv file: ' + str(kg_csv))\n    drug_name = str(drug_name or '').strip()\n    disease_name = str(disease_name or '').strip()\n    if not drug_name:\n        raise ValueError('drug_name must not be empty; use the PrimeKG drug node name exactly, case-insensitive')\n    if not disease_name:\n        raise ValueError('disease_name must not be empty; use the PrimeKG disease node name exactly, case-insensitive')\n    try:\n        max_hops = int(max_hops)\n        max_paths = int(max_paths)\n    except Exception:\n        raise ValueError('max_hops and max_paths must be integers')\n    if max_hops < 2 or max_hops > 4:\n        raise ValueError('max_hops must be between 2 and 4; longer KG walks explode combinatorially')\n    if max_paths < 1 or max_paths > 5000:\n        raise ValueError('max_paths must be between 1 and 5000')\n    required = ['relation','display_relation','x_index','x_id','x_type','x_name','x_source','y_index','y_id','y_type','y_name','y_source']\n    if 'progress' in globals():\n        progress(10, 'loading PrimeKG edges')\n    df = pd.read_csv(kg_csv, low_memory=False, dtype=str)\n    missing = [c for c in required if c not in df.columns]\n    if missing:\n        raise ValueError('kg_csv is missing PrimeKG columns: ' + ', '.join(missing))\n\n    def node_key(prefix, row):\n        idx = str(row.get(prefix + '_index', '') or '')\n        if idx and idx != 'nan':\n            return 'idx:' + idx\n        return 'id:' + '|'.join([str(row.get(prefix + '_id', '')), str(row.get(prefix + '_type', '')), str(row.get(prefix + '_name', ''))])\n\n    adjacency = {}\n    node_info = {}\n    direct_count = 0\n    drug_keys = set()\n    disease_keys = set()\n    seen_edges = set()\n    for _, row in df.iterrows():\n        xk = node_key('x', row)\n        yk = node_key('y', row)\n        xinfo = {'name': str(row['x_name']), 'type': str(row['x_type']), 'id': str(row['x_id'])}\n        yinfo = {'name': str(row['y_name']), 'type': str(row['y_type']), 'id': str(row['y_id'])}\n        node_info[xk] = xinfo\n        node_info[yk] = yinfo\n        rel = str(row['relation'])\n        edge_id = tuple(sorted([xk, yk]) + [rel])\n        if edge_id in seen_edges:\n            continue\n        seen_edges.add(edge_id)\n        adjacency.setdefault(xk, []).append((yk, rel, str(row['display_relation'])))\n        adjacency.setdefault(yk, []).append((xk, rel, str(row['display_relation'])))\n        types = sorted([xinfo['type'], yinfo['type']])\n        if types == ['disease', 'drug'] and rel in ('indication', 'off-label use', 'contraindication'):\n            direct_count += 1\n        if xinfo['type'] == 'drug' and xinfo['name'].casefold() == drug_name.casefold():\n            drug_keys.add(xk)\n        if yinfo['type'] == 'drug' and yinfo['name'].casefold() == drug_name.casefold():\n            drug_keys.add(yk)\n        if xinfo['type'] == 'disease' and xinfo['name'].casefold() == disease_name.casefold():\n            disease_keys.add(xk)\n        if yinfo['type'] == 'disease' and yinfo['name'].casefold() == disease_name.casefold():\n            disease_keys.add(yk)\n    if not drug_keys:\n        raise ValueError('drug_name was not found as a PrimeKG drug node: ' + drug_name)\n    if not disease_keys:\n        raise ValueError('disease_name was not found as a PrimeKG disease node: ' + disease_name)\n\n    paths = []\n    for start in sorted(drug_keys):\n        stack = [(start, [start], [])]\n        while stack and len(paths) < max_paths:\n            cur, nodes, rels = stack.pop()\n            depth = len(nodes) - 1\n            if depth > 0 and cur in disease_keys:\n                types = [node_info[n]['type'] for n in nodes[1:-1]]\n                if (not require_gene_intermediate) or ('gene/protein' in types):\n                    paths.append((nodes, rels))\n                    if len(paths) >= max_paths:\n                        break\n            if depth >= max_hops:\n                continue\n            for nxt, rel, disp in adjacency.get(cur, []):\n                if nxt in nodes:\n                    continue\n                # Do not traverse through other drug-disease assertion endpoints when looking for mechanistic walks.\n                stack.append((nxt, nodes + [nxt], rels + [rel]))\n\n    rows = []\n    for i, (nodes, rels) in enumerate(paths, start=1):\n        rows.append({\n            'path_id': i,\n            'path_length': len(nodes) - 1,\n            'drug_name': drug_name,\n            'disease_name': disease_name,\n            'path': ' -> '.join(node_info[n]['name'] for n in nodes),\n            'node_types': ' -> '.join(node_info[n]['type'] for n in nodes),\n            'relations': ' -> '.join(rels),\n            'evidence_caveat': 'association_path_not_causal_evidence',\n        })\n    outdf = pd.DataFrame(rows, columns=['path_id','path_length','drug_name','disease_name','path','node_types','relations','evidence_caveat'])\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    outdf.to_csv(out_path, index=False)\n    if 'display' in globals():\n        display({'n_paths': len(rows), 'direct_assertion_edges': direct_count})\n    if 'progress' in globals():\n        progress(100, 'PrimeKG neighborhood traversal complete')\n    result = {'paths': out_path, 'n_paths': int(len(rows)), 'n_direct_associations': int(direct_count), 'n_rows': int(len(df))}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "primekg_neighborhood_paths",
+        "drug_name": "metformin",
+        "disease_name": "type 2 diabetes",
+        "max_hops": 3,
+        "max_paths": 50,
+        "require_gene_intermediate": true,
+        "out_file": "data/network-results/pkg-s840-repurposing-paths.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 346
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_kg.value",
+      "to": "kg_query.kg_csv"
+    },
+    {
+      "from": "input_kg.value",
+      "to": "kg_paths.kg_csv"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

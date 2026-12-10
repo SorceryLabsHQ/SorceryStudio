@@ -1,0 +1,257 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499b835d3eaccd",
+  "name": "faidx-getfasta",
+  "meta": {
+    "created": "2026-12-06T04:27:38.205Z",
+    "modified": "2026-12-06T04:27:38.205Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Conda env id shared by all genomics-utils bash nodes (intentional shared control)",
+      "id": "env",
+      "params": {
+        "value": "genomics-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "genomics-biostudio",
+      "kind": "tool",
+      "label": "genomics-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Reference FASTA to index and extract from",
+      "id": "fasta_in",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "BED intervals to extract sequences for",
+      "id": "bed_in",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/promoters.bed"
+      },
+      "ref": "sys:data:string",
+      "title": "promoters.bed",
+      "kind": "tool",
+      "label": "promoters.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Index the reference FASTA for getfasta",
+      "id": "faidx",
+      "ref": "custom:samtools_fasta_index_faidx",
+      "title": "samtools: FASTA Index (faidx)",
+      "kind": "script",
+      "label": "samtools: FASTA Index (faidx)",
+      "origin": "custom:samtools_fasta_index_faidx",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "FASTA",
+          "name": "FASTA",
+          "dtype": "file",
+          "description": "Reference FASTA",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "fai",
+          "name": "fai",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nFASTA=\"ref.fa\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nsamtools faidx \"$FASTA\"\nn=$(wc -l < \"${FASTA}.fai\")\necho \"Indexed $n sequences -> ${FASTA}.fai\"\n\necho \"__BASH_OUTPUT__ fai=${FASTA}.fai\"\necho \"__BASH_OUTPUT__ n_seqs=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "samtools_fasta_index_faidx"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Extract promoter-interval sequences from the indexed reference",
+      "id": "getfasta",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nFASTA=\"ref.fa\"\nBED=\"regions.bed\"\nOUTPUT=\"regions.fa\"\nUSE_STRAND=\"false\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nargs=()\n[ \"$USE_STRAND\" = \"true\" ] && args+=(-s)\n\nbedtools getfasta -fi \"$FASTA\" -bed \"$BED\" \"${args[@]}\" -fo \"$OUTPUT\"\nn=$(grep -c \">\" \"$OUTPUT\" || true)\necho \"Extracted $n sequences -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ output_fasta=$OUTPUT\"\necho \"__BASH_OUTPUT__ n_seqs=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bedtools_getfasta",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1064/promoter_sequences.fa",
+        "USE_STRAND": true
+      },
+      "ref": "custom:bedtools_getfasta",
+      "title": "bedtools: getfasta",
+      "kind": "script",
+      "label": "bedtools: getfasta",
+      "origin": "custom:bedtools_getfasta",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "FASTA",
+          "name": "FASTA",
+          "dtype": "file",
+          "description": "Reference FASTA (indexed)",
+          "role": "data"
+        },
+        {
+          "id": "BED",
+          "name": "BED",
+          "dtype": "file",
+          "description": "Intervals to extract",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output FASTA",
+          "role": "sink"
+        },
+        {
+          "id": "USE_STRAND",
+          "name": "USE_STRAND",
+          "dtype": "bool",
+          "description": "true = strand-aware extraction (-s)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_fasta",
+          "name": "output_fasta",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 190
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "env.value",
+      "to": "faidx.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "getfasta.CONDA_ENV"
+    },
+    {
+      "from": "fasta_in.value",
+      "to": "faidx.FASTA"
+    },
+    {
+      "from": "fasta_in.value",
+      "to": "getfasta.FASTA"
+    },
+    {
+      "from": "bed_in.value",
+      "to": "getfasta.BED"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

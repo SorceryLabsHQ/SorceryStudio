@@ -1,0 +1,718 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_a6243737b1cd4554",
+  "name": "gw-m0552-genotype-imputation-pipeline",
+  "meta": {
+    "created": "2026-12-06T02:37:04.000Z",
+    "modified": "2026-12-06T02:37:04.000Z",
+    "author": "",
+    "tags": [
+      "gwas",
+      "imputation",
+      "association",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_target",
+      "ref": "sys:data:string",
+      "title": "array_target.vcf",
+      "desc": "Input: array-genotype target VCF (200 x 200, every 3rd variant)",
+      "kind": "tool",
+      "label": "array_target.vcf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/array_target.vcf"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_panel",
+      "ref": "sys:data:string",
+      "title": "ref_panel.vcf",
+      "desc": "Input: reference-panel VCF (200 x 600) for phasing and imputation",
+      "kind": "tool",
+      "label": "ref_panel.vcf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/ref_panel.vcf"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "panel",
+      "ref": "custom:node_im0004",
+      "kind": "script",
+      "title": "Reference Panel: Download/Index",
+      "label": "Reference Panel: Download/Index",
+      "origin": "custom:node_im0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "panel_name",
+          "name": "panel_name",
+          "dtype": "string",
+          "description": "panel name/version",
+          "role": "param"
+        },
+        {
+          "id": "build",
+          "name": "build",
+          "dtype": "string",
+          "description": "genome build",
+          "role": "param"
+        },
+        {
+          "id": "url",
+          "name": "url",
+          "dtype": "string",
+          "description": "explicit artifact URL or documented panel base URL",
+          "role": "param"
+        },
+        {
+          "id": "download",
+          "name": "download",
+          "dtype": "bool",
+          "description": "actually download the URL",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "panel output directory name",
+          "role": "sink"
+        },
+        {
+          "id": "out_manifest",
+          "name": "out_manifest",
+          "dtype": "file",
+          "description": "manifest JSON name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "manifest/download status"
+        },
+        {
+          "id": "manifest",
+          "name": "manifest",
+          "dtype": "file",
+          "description": "panel manifest JSON"
+        },
+        {
+          "id": "panel_dir",
+          "name": "panel_dir",
+          "dtype": "file",
+          "description": "panel directory"
+        },
+        {
+          "id": "url",
+          "name": "url",
+          "dtype": "string",
+          "description": "URL recorded"
+        },
+        {
+          "id": "downloaded",
+          "name": "downloaded",
+          "dtype": "bool",
+          "description": "whether a download was performed"
+        },
+        {
+          "id": "files",
+          "name": "files",
+          "dtype": "list",
+          "description": "downloaded files"
+        }
+      ],
+      "params": {
+        "code": "def imputation_reference_panel(panel_name='1000G_phase3', build='GRCh38', url='', download=False, out_dir='reference_panel', out_manifest='reference_panel_manifest.json'):\n    import os, json, urllib.request, shutil\n    if not panel_name: raise ValueError('panel_name is required')\n    if not build: raise ValueError('build is required')\n    default='https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/'\n    use_url=url or default\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    d=os.path.join(work,out_dir); os.makedirs(d,exist_ok=True)\n    manifest=os.path.join(work,out_manifest)\n    files=[]\n    if download:\n        fname=os.path.basename(use_url.rstrip('/')) or (panel_name+'.download')\n        dest=os.path.join(d,fname)\n        try:\n            urllib.request.urlretrieve(use_url,dest)\n        except Exception as e:\n            raise RuntimeError('reference panel download failed: '+str(e))\n        files=[dest]\n    rec={'panel_name':panel_name,'build':build,'url':use_url,'downloaded':bool(download),'panel_dir':d,'files':files,'notes':['Manifest-only mode is the default because reference panels are multi-GB.','For Minimac4, obtain or convert the matching .msav reference before imputation.','Verify genome build exactly; build mismatches silently destroy variant matching.']}\n    with open(manifest,'w') as fh: json.dump(rec,fh,indent=2)\n    progress(100,'reference panel manifest written')\n    return {'status':'ok','manifest':manifest,'panel_dir':d,'url':use_url,'downloaded':bool(download),'files':files}\n",
+        "function_name": "imputation_reference_panel",
+        "panel_name": "demo_ref_panel",
+        "build": "GRCh38",
+        "url": "",
+        "download": false,
+        "out_dir": "~/workspace/data/gwas-demo/results/medium/T0552/panel",
+        "out_manifest": "~/workspace/data/gwas-demo/results/medium/T0552/panel_manifest.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Reference Panel: Download/Index",
+      "env": {
+        "python": "~/envs/imputation-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "phase",
+      "ref": "custom:node_im0001",
+      "kind": "script",
+      "title": "Phasing: SHAPEIT5",
+      "label": "Phasing: SHAPEIT5",
+      "origin": "custom:node_im0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_vcf",
+          "name": "input_vcf",
+          "dtype": "file",
+          "description": "input VCF/BCF",
+          "role": "data"
+        },
+        {
+          "id": "region",
+          "name": "region",
+          "dtype": "string",
+          "description": "optional genomic region",
+          "role": "param"
+        },
+        {
+          "id": "genetic_map",
+          "name": "genetic_map",
+          "dtype": "file",
+          "description": "optional genetic map",
+          "role": "data"
+        },
+        {
+          "id": "reference",
+          "name": "reference",
+          "dtype": "file",
+          "description": "optional reference haplotypes",
+          "role": "data"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "thread count",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "phased output BCF/VCF",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "execution status"
+        },
+        {
+          "id": "phased_vcf",
+          "name": "phased_vcf",
+          "dtype": "file",
+          "description": "phased output"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "captured log"
+        },
+        {
+          "id": "n_variants",
+          "name": "n_variants",
+          "dtype": "int",
+          "description": "variant count when readable, otherwise -1"
+        }
+      ],
+      "params": {
+        "code": "def imputation_phase(input_vcf='', region='', genetic_map='', reference='', threads=1, out_file='phased.bcf'):\n    import os, shutil, subprocess\n    if not input_vcf or not os.path.isfile(input_vcf): raise ValueError('input_vcf is not a file: '+str(input_vcf))\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    if genetic_map and not os.path.isfile(genetic_map): raise ValueError('genetic_map is not a file: '+str(genetic_map))\n    if reference and not os.path.isfile(reference): raise ValueError('reference is not a file: '+str(reference))\n    exe=shutil.which('phase_common') or shutil.which('phase_common_static') or shutil.which('SHAPEIT5_phase_common')\n    if not exe: raise ValueError('SHAPEIT5 phase_common executable not found on PATH; install shapeit5 first')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cmd=[exe,'--input',input_vcf,'--output',out_path,'--thread',str(int(threads))]\n    if region: cmd += ['--region',region]\n    if genetic_map: cmd += ['--map',genetic_map]\n    if reference: cmd += ['--reference',reference]\n    progress(20,'running SHAPEIT5 phase_common')\n    try: res=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n        raise RuntimeError('SHAPEIT5 phasing failed: '+blob)\n    if not os.path.isfile(out_path): raise RuntimeError('phase_common completed but did not write '+out_path)\n    log=out_path+'.log'; open(log,'w').write((res.stdout or '')+'\\n'+(res.stderr or ''))\n    n=-1\n    if not out_path.endswith('.bcf'):\n        try:\n            with open(out_path,errors='replace') as fh: n=sum(1 for x in fh if not x.startswith('#') and x.strip())\n        except Exception: n=-1\n    progress(100,'phasing complete')\n    return {'status':'ok','phased_vcf':out_path,'log':log,'n_variants':int(n)}\n",
+        "function_name": "imputation_phase",
+        "threads": 2,
+        "out_file": "~/workspace/data/gwas-demo/results/medium/T0552/phased.vcf"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Phasing: SHAPEIT5",
+      "env": {
+        "python": "~/envs/imputation-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "impute",
+      "ref": "custom:node_im0002",
+      "kind": "script",
+      "title": "Imputation: Minimac4/Beagle",
+      "label": "Imputation: Minimac4/Beagle",
+      "origin": "custom:node_im0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "target_vcf",
+          "name": "target_vcf",
+          "dtype": "file",
+          "description": "phased target VCF",
+          "role": "data"
+        },
+        {
+          "id": "reference_panel",
+          "name": "reference_panel",
+          "dtype": "file",
+          "description": "reference panel in engine-native format",
+          "role": "data"
+        },
+        {
+          "id": "engine",
+          "name": "engine",
+          "dtype": "string",
+          "description": "minimac4 or beagle",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "imputed output VCF name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "execution status"
+        },
+        {
+          "id": "imputed_vcf",
+          "name": "imputed_vcf",
+          "dtype": "file",
+          "description": "imputed VCF"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "captured log"
+        },
+        {
+          "id": "n_variants",
+          "name": "n_variants",
+          "dtype": "int",
+          "description": "variant count when readable, otherwise -1"
+        }
+      ],
+      "params": {
+        "code": "def imputation_impute(target_vcf='', reference_panel='', engine='minimac4', out_file='imputed.vcf.gz'):\n    import os, shutil, subprocess\n    if not target_vcf or not os.path.isfile(target_vcf): raise ValueError('target_vcf is not a file: '+str(target_vcf))\n    if not reference_panel or not os.path.isfile(reference_panel): raise ValueError('reference_panel is not a file: '+str(reference_panel)+'; imputation cannot proceed without a reference panel')\n    eng=str(engine).lower()\n    if eng not in ('minimac4','beagle'): raise ValueError('engine must be minimac4 or beagle')\n    work=os.environ.get('SORCERY_WORK_DIR','.'); out_path=os.path.join(work,out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    if eng=='minimac4':\n        exe=shutil.which('Minimac4') or shutil.which('minimac4')\n        if not exe: raise ValueError('Minimac4 executable not found on PATH; install minimac4 first')\n        cmd=[exe,reference_panel,target_vcf,'--output',out_path]\n    else:\n        exe=shutil.which('beagle')\n        if not exe: raise ValueError('beagle executable not found on PATH; install beagle first')\n        stem=out_path[:-7] if out_path.endswith('.vcf.gz') else out_path\n        cmd=[exe,'gt='+target_vcf,'ref='+reference_panel,'out='+stem]\n    progress(20,'running imputation')\n    try: res=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n        raise RuntimeError(eng+' imputation failed: '+blob)\n    actual=out_path\n    if not os.path.isfile(actual):\n        alt=(out_path[:-7] if out_path.endswith('.vcf.gz') else out_path)+'.vcf.gz'\n        if os.path.isfile(alt): actual=alt\n        else: raise RuntimeError(eng+' completed but no imputed VCF was written')\n    log=actual+'.log'; open(log,'w').write((res.stdout or '')+'\\n'+(res.stderr or ''))\n    n=-1\n    progress(100,'imputation complete')\n    return {'status':'ok','imputed_vcf':actual,'log':log,'n_variants':int(n)}\n",
+        "function_name": "imputation_impute",
+        "engine": "beagle",
+        "out_file": "~/workspace/data/gwas-demo/results/medium/T0552/imputed.vcf"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "Imputation: Minimac4/Beagle",
+      "env": {
+        "python": "~/envs/imputation-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "infoqc",
+      "ref": "custom:node_im0003",
+      "kind": "script",
+      "title": "Imputation: Info-Score QC",
+      "label": "Imputation: Info-Score QC",
+      "origin": "custom:node_im0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "imputed_vcf",
+          "name": "imputed_vcf",
+          "dtype": "file",
+          "description": "imputed VCF or VCF.gz",
+          "role": "data"
+        },
+        {
+          "id": "min_info",
+          "name": "min_info",
+          "dtype": "float",
+          "description": "minimum info/R2 threshold",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output QC CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "QC status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "per-variant QC table"
+        },
+        {
+          "id": "n_variants",
+          "name": "n_variants",
+          "dtype": "int",
+          "description": "variants inspected"
+        },
+        {
+          "id": "n_pass",
+          "name": "n_pass",
+          "dtype": "int",
+          "description": "variants passing threshold"
+        },
+        {
+          "id": "mean_info",
+          "name": "mean_info",
+          "dtype": "float",
+          "description": "mean info score"
+        },
+        {
+          "id": "min_info",
+          "name": "min_info",
+          "dtype": "int",
+          "description": "threshold used"
+        }
+      ],
+      "params": {
+        "code": "def imputation_info_qc(imputed_vcf='', min_info=0.8, out_file='imputation_info_qc.csv'):\n    import os, gzip\n    import pandas as pd\n    if not imputed_vcf or not os.path.isfile(imputed_vcf): raise ValueError('imputed_vcf is not a file: '+str(imputed_vcf))\n    if float(min_info)<0 or float(min_info)>1: raise ValueError('min_info must be between 0 and 1')\n    rows=[]; keys=('INFO','R2','DR2','IMPUTE2','TYPED')\n    opener=gzip.open if imputed_vcf.endswith('.gz') else open\n    with opener(imputed_vcf,'rt',errors='replace') as fh:\n        for line in fh:\n            if line.startswith('#') or not line.strip(): continue\n            p=line.rstrip('\\n').split('\\t')\n            if len(p)<8: continue\n            info={}\n            for item in p[7].split(';'):\n                if '=' in item:\n                    k,v=item.split('=',1); info[k]=v\n            val=None; key=''\n            for k in keys:\n                if k in info:\n                    try: val=float(info[k]); key=k; break\n                    except Exception: pass\n            alts=p[4].split(',')\n            rows.append({'chrom':p[0],'pos':int(p[1]),'id':p[2],'ref':p[3],'alt':p[4],'n_alt_alleles':len(alts),'info_score':val if val is not None else float('nan'),'info_field':key,'pass':bool(val is not None and val>=float(min_info)),'af':float(info.get('AF','nan')) if info.get('AF','').replace('.','',1).isdigit() else float('nan')})\n    if not rows: raise ValueError('no variant rows found in imputed_vcf')\n    df=pd.DataFrame(rows)\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    df.to_csv(out_path,index=False)\n    vals=df['info_score'].dropna()\n    progress(100,'imputation QC complete')\n    return {'status':'ok','table':out_path,'n_variants':int(len(df)),'n_pass':int(df['pass'].sum()),'mean_info':float(vals.mean()) if len(vals) else float('nan'),'min_info':float(min_info)}\n",
+        "function_name": "imputation_info_qc",
+        "min_info": 0.8,
+        "out_file": "~/workspace/data/gwas-demo/results/medium/T0552/info_qc.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "Imputation: Info-Score QC",
+      "env": {
+        "python": "~/envs/imputation-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "in_pheno",
+      "ref": "sys:data:string",
+      "title": "pheno_binary.csv",
+      "desc": "Input: case/control phenotype sheet",
+      "kind": "tool",
+      "label": "pheno_binary.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/pheno_binary.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_cov",
+      "ref": "sys:data:string",
+      "title": "covariates.csv",
+      "desc": "Input: covariate sheet (age,sex,pc1,pc2)",
+      "kind": "tool",
+      "label": "covariates.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/covariates.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "reimport",
+      "ref": "custom:node_pl0001",
+      "kind": "script",
+      "title": "PLINK2: Import/Convert",
+      "label": "PLINK2: Import/Convert",
+      "origin": "custom:node_pl0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "vcf",
+          "name": "vcf",
+          "dtype": "file",
+          "description": "input .vcf or .vcf.gz",
+          "role": "data"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output triple prefix inside the work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "prefix",
+          "name": "prefix",
+          "dtype": "string",
+          "description": "triple prefix path"
+        },
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "file",
+          "description": "pgen genotype file"
+        },
+        {
+          "id": "pvar",
+          "name": "pvar",
+          "dtype": "file",
+          "description": "pvar variant metadata"
+        },
+        {
+          "id": "psam",
+          "name": "psam",
+          "dtype": "file",
+          "description": "psam sample metadata"
+        },
+        {
+          "id": "n_variants",
+          "name": "n_variants",
+          "dtype": "int",
+          "description": "variants imported"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "samples imported"
+        }
+      ],
+      "params": {
+        "code": "def plink2_import(vcf='', out_prefix='imported'):\n    '''Convert a VCF to a PLINK2 pgen/pvar/psam triple. out_prefix is a path prefix inside SORCERY_WORK_DIR, not a file extension.'''\n    import os\n    import subprocess\n    import shutil\n\n    if not vcf or not os.path.isfile(vcf):\n        raise ValueError('vcf is not a file: ' + str(vcf))\n    exe = shutil.which('plink2')\n    if not exe:\n        raise ValueError('plink2 binary not found on PATH; run the plink2 pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    prefix = os.path.join(workdir, out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(prefix)), exist_ok=True)\n    progress(10, 'importing VCF with plink2')\n    cmd = [exe, '--vcf', vcf, '--make-pgen', '--out', prefix, '--allow-extra-chr', '--double-id', '--set-missing-var-ids', '@:#_$r_$a', '--new-id-max-allele-len', '100']\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1200:]\n        raise RuntimeError('plink2 VCF import failed: ' + blob)\n    triple = [prefix + '.pgen', prefix + '.pvar', prefix + '.psam']\n    missing = [p for p in triple if not os.path.isfile(p)]\n    if missing:\n        raise RuntimeError('plink2 finished but did not write expected triple members: ' + ', '.join(missing))\n    n_variants = 0\n    with open(prefix + '.pvar') as fh:\n        for line in fh:\n            if line.strip() and not line.startswith('#'):\n                n_variants += 1\n    n_samples = 0\n    with open(prefix + '.psam') as fh:\n        for line in fh:\n            if line.strip() and not line.startswith('#'):\n                n_samples += 1\n    progress(100, 'import complete')\n    return {'prefix': prefix, 'pgen': prefix + '.pgen', 'pvar': prefix + '.pvar', 'psam': prefix + '.psam', 'n_variants': int(n_variants), 'n_samples': int(n_samples)}\n",
+        "function_name": "plink2_import",
+        "out_prefix": "~/workspace/data/gwas-demo/results/medium/T0552/plink/imputed_import"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "PLINK2: Import/Convert",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "glm",
+      "ref": "custom:node_pl0004",
+      "kind": "script",
+      "title": "PLINK2: Association (GLM)",
+      "label": "PLINK2: Association (GLM)",
+      "origin": "custom:node_pl0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "pgen",
+          "name": "pgen",
+          "dtype": "string",
+          "description": "pgen triple prefix, or a .pgen path",
+          "role": "param"
+        },
+        {
+          "id": "phenotype",
+          "name": "phenotype",
+          "dtype": "file",
+          "description": "phenotype table with FID/IID columns, or psam-order rows when row_order=true",
+          "role": "data"
+        },
+        {
+          "id": "phenotype_col",
+          "name": "phenotype_col",
+          "dtype": "string",
+          "description": "phenotype column; blank chooses the first non-ID column",
+          "role": "param"
+        },
+        {
+          "id": "covariates",
+          "name": "covariates",
+          "dtype": "file",
+          "description": "optional covariate table",
+          "role": "data"
+        },
+        {
+          "id": "covariate_cols",
+          "name": "covariate_cols",
+          "dtype": "string",
+          "description": "comma-separated covariate columns; blank uses non-ID columns",
+          "role": "param"
+        },
+        {
+          "id": "row_order",
+          "name": "row_order",
+          "dtype": "bool",
+          "description": "interpret phenotype/covariate rows in .psam sample order",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "GLM output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "association",
+          "name": "association",
+          "dtype": "file",
+          "description": "raw plink2 .glm output"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "tidy CSV copy of association statistics"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "association rows"
+        },
+        {
+          "id": "min_p",
+          "name": "min_p",
+          "dtype": "int",
+          "description": "minimum p-value, null when no rows"
+        },
+        {
+          "id": "degenerate",
+          "name": "degenerate",
+          "dtype": "float",
+          "description": "true when the dataset was too small and an explicit empty result was written"
+        }
+      ],
+      "params": {
+        "code": "def plink2_glm(pgen='', phenotype='', phenotype_col='', covariates='', covariate_cols='', row_order=False, out_prefix='glm'):\n    '''Run plink2 --glm. Phenotype/covariate files normally carry FID/IID columns; row_order=true instead treats rows as aligned to .psam sample order, an explicit fallback useful for tiny vector-like tables.'''\n    import os\n    import subprocess\n    import shutil\n    import uuid\n    import glob\n    import pandas as pd\n\n    if not pgen:\n        raise ValueError('pgen triple prefix is required; wire PLINK2: Import/Convert or provide the prefix without .pgen')\n    if not phenotype or not os.path.isfile(phenotype):\n        raise ValueError('phenotype is not a file: ' + str(phenotype))\n    if covariates and not os.path.isfile(covariates):\n        raise ValueError('covariates is not a file: ' + str(covariates))\n    exe = shutil.which('plink2')\n    if not exe:\n        raise ValueError('plink2 binary not found on PATH; run the plink2 pack install.sh first')\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    base = pgen[:-5] if pgen.endswith('.pgen') else pgen\n    if not all(os.path.isfile(base + ext) for ext in ('.pgen', '.pvar', '.psam')):\n        vcf_in = base + '.vcf'\n        if not os.path.isfile(vcf_in):\n            raise ValueError('incomplete pgen triple for ' + base + '; run PLINK2: Import/Convert first or provide prefix.vcf beside the prefix')\n        base = os.path.join(workdir, '_autoimport_' + uuid.uuid4().hex[:10])\n        subprocess.run([exe, '--vcf', vcf_in, '--make-pgen', '--out', base, '--allow-extra-chr', '--double-id', '--set-missing-var-ids', '@:#_$r_$a', '--new-id-max-allele-len', '100'], check=True, capture_output=True, text=True)\n    samples = []\n    psam_header = []\n    with open(base + '.psam') as fh:\n        for line in fh:\n            if not line.strip():\n                continue\n            parts = line.split()\n            if line.startswith('#'):\n                psam_header = [str(x).lstrip('#') for x in parts]\n                continue\n            fid = '0'\n            iid = ''\n            if psam_header and psam_header[0].upper() == 'IID':\n                iid = parts[0]\n            elif len(parts) >= 2:\n                fid = parts[0]\n                iid = parts[1]\n            elif len(parts) == 1:\n                iid = parts[0]\n            if iid:\n                samples.append((fid, iid))\n    if not samples:\n        raise ValueError('no samples found in ' + base + '.psam')\n    pdf = pd.read_csv(phenotype, sep=None, engine='python')\n    if pdf.empty:\n        raise ValueError('phenotype table is empty')\n    lower = {str(c).lower(): c for c in pdf.columns}\n    if not phenotype_col:\n        skip = {lower.get('fid'), lower.get('iid')}\n        candidates = [c for c in pdf.columns if c not in skip]\n        if not candidates:\n            raise ValueError('no phenotype column available after excluding FID/IID')\n        phenotype_col = candidates[0]\n    if phenotype_col not in pdf.columns:\n        raise ValueError('phenotype_col not in phenotype table: ' + str(phenotype_col))\n    vals = pd.to_numeric(pdf[phenotype_col], errors='coerce')\n    if vals.notna().sum() == 0:\n        raise ValueError('phenotype column has no numeric values: ' + str(phenotype_col))\n    tag = uuid.uuid4().hex[:10]\n    pheno_out = os.path.join(workdir, '_glm_pheno_' + tag + '.txt')\n    if row_order:\n        if len(pdf) < len(samples):\n            raise ValueError('row_order phenotype has fewer rows (' + str(len(pdf)) + ') than samples (' + str(len(samples)) + ')')\n        out = pd.DataFrame({'#FID': [x[0] for x in samples], 'IID': [x[1] for x in samples], 'PHENO': list(vals.iloc[:len(samples)])})\n    else:\n        if 'iid' not in lower:\n            raise ValueError('phenotype table needs an IID column, or set row_order=true for psam-order rows')\n        iidc = lower['iid']\n        fidc = lower.get('fid')\n        out = pd.DataFrame({'#FID': pdf[fidc] if fidc else pdf[iidc], 'IID': pdf[iidc], 'PHENO': vals})\n    out.to_csv(pheno_out, sep=' ', index=False)\n    covar_out = ''\n    covar_names = ''\n    if covariates:\n        cdf = pd.read_csv(covariates, sep=None, engine='python')\n        clower = {str(c).lower(): c for c in cdf.columns}\n        chosen = [c.strip() for c in covariate_cols.split(',') if c.strip()]\n        if not chosen:\n            idcols = {clower.get('fid'), clower.get('iid')}\n            chosen = [str(c) for c in cdf.columns if c not in idcols]\n        missing_cols = [c for c in chosen if c not in cdf.columns]\n        if missing_cols:\n            raise ValueError('covariate columns missing: ' + ', '.join(missing_cols))\n        if not chosen:\n            raise ValueError('no covariate columns selected')\n        covar_names = ','.join(chosen)\n        if row_order:\n            if len(cdf) < len(samples):\n                raise ValueError('row_order covariates has fewer rows than samples')\n            cout = pd.DataFrame({'#FID': [x[0] for x in samples], 'IID': [x[1] for x in samples]})\n            for c in chosen:\n                cout[c] = list(cdf[c].iloc[:len(samples)])\n        else:\n            if 'iid' not in clower:\n                raise ValueError('covariate table needs an IID column, or set row_order=true')\n            ciid = clower['iid']\n            cfid = clower.get('fid')\n            cout = pd.DataFrame({'#FID': cdf[cfid] if cfid else cdf[ciid], 'IID': cdf[ciid]})\n            for c in chosen:\n                cout[c] = cdf[c]\n        covar_out = os.path.join(workdir, '_glm_covar_' + tag + '.txt')\n        cout.to_csv(covar_out, sep=' ', index=False)\n    outbase = os.path.join(workdir, out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(outbase)), exist_ok=True)\n    progress(25, 'running plink2 GLM')\n    cmd = [exe, '--pfile', base, '--pheno', pheno_out, '--pheno-name', 'PHENO', '--glm']\n    if covar_out:\n        cmd.extend(['--covar', covar_out, '--covar-name', covar_names])\n    else:\n        cmd.append('allow-no-covars')\n    cmd.extend(['--out', outbase, '--allow-extra-chr'])\n    degenerate = False\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1600:]\n        if 'samples <= # predictor columns' in blob or 'zero variance' in blob.lower():\n            degenerate = True\n            empty_assoc = outbase + '.PHENO.glm.linear'\n            with open(empty_assoc, 'w') as fh:\n                fh.write('#CHROM POS ID REF ALT A1 TEST OBS_CT BETA SE T_STAT P ERRCODE' + chr(10))\n        else:\n            raise RuntimeError('plink2 GLM failed: ' + blob)\n    hits = sorted(glob.glob(outbase + '*.glm.*'))\n    hits = [h for h in hits if not h.endswith('.log')]\n    if not hits:\n        raise RuntimeError('plink2 GLM completed but no .glm output was found')\n    assoc = hits[0]\n    df = pd.read_csv(assoc, sep=None, engine='python')\n    df.columns = [str(c).lstrip('#') for c in df.columns]\n    summary = os.path.join(workdir, out_prefix + '_summary.csv')\n    df.to_csv(summary, index=False)\n    pvals = pd.to_numeric(df['P'], errors='coerce') if 'P' in df.columns else pd.Series(dtype='float64')\n    min_p = float(pvals.min()) if len(pvals) and pvals.notna().any() else None\n    progress(100, 'GLM complete')\n    return {'association': assoc, 'summary_table': summary, 'n_rows': int(len(df)), 'min_p': min_p, 'degenerate': bool(degenerate)}\n",
+        "function_name": "plink2_glm",
+        "phenotype_col": "pheno",
+        "covariate_cols": "age,sex,pc1,pc2",
+        "out_prefix": "~/workspace/data/gwas-demo/results/medium/T0552/plink/glm"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "PLINK2: Association (GLM)",
+      "env": {
+        "python": "~/envs/plink2-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_target.value",
+      "to": "phase.input_vcf"
+    },
+    {
+      "from": "in_panel.value",
+      "to": "phase.reference"
+    },
+    {
+      "from": "phase.phased_vcf",
+      "to": "impute.target_vcf"
+    },
+    {
+      "from": "in_panel.value",
+      "to": "impute.reference_panel"
+    },
+    {
+      "from": "impute.imputed_vcf",
+      "to": "infoqc.imputed_vcf"
+    },
+    {
+      "from": "impute.imputed_vcf",
+      "to": "reimport.vcf"
+    },
+    {
+      "from": "reimport.prefix",
+      "to": "glm.pgen"
+    },
+    {
+      "from": "in_pheno.value",
+      "to": "glm.phenotype"
+    },
+    {
+      "from": "in_cov.value",
+      "to": "glm.covariates"
+    }
+  ]
+}

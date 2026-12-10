@@ -1,0 +1,355 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_2b89d85dcd814c80",
+  "name": "guide-rna-off-target-assessment",
+  "meta": {
+    "created": "2026-12-06T02:37:04.000Z",
+    "modified": "2026-12-06T02:37:04.000Z",
+    "author": "",
+    "tags": [
+      "crispr",
+      "offtarget",
+      "cas-offinder",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_genome",
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "desc": "Input: reference genome FASTA for the off-target scan (demo 2-contig genome)",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_guides",
+      "ref": "sys:data:string",
+      "title": "guides.txt",
+      "desc": "Input: guide sequences, one 20nt spacer per line (6 guides)",
+      "kind": "tool",
+      "label": "guides.txt",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/guides.txt"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_bed",
+      "ref": "sys:data:string",
+      "title": "crispr_genes.bed",
+      "desc": "Input: gene/region annotation BED for off-target labeling",
+      "kind": "tool",
+      "label": "crispr_genes.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/crispr_genes.bed"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "enumerate",
+      "ref": "custom:node_ot0001",
+      "kind": "script",
+      "title": "Cas-OFFinder: Enumerate",
+      "label": "Cas-OFFinder: Enumerate",
+      "origin": "custom:node_ot0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "genome_fasta",
+          "name": "genome_fasta",
+          "dtype": "file",
+          "description": "genome FASTA file, or a directory of FASTA/2BIT files",
+          "role": "data"
+        },
+        {
+          "id": "guides",
+          "name": "guides",
+          "dtype": "file",
+          "description": "guide list, one sequence per line or library table with a sequence column",
+          "role": "data"
+        },
+        {
+          "id": "pam",
+          "name": "pam",
+          "dtype": "string",
+          "description": "IUPAC PAM pattern such as NGG or NNGRRT",
+          "role": "param"
+        },
+        {
+          "id": "max_mismatches",
+          "name": "max_mismatches",
+          "dtype": "int",
+          "description": "maximum tolerated guide mismatches",
+          "role": "param"
+        },
+        {
+          "id": "device",
+          "name": "device",
+          "dtype": "string",
+          "description": "Cas-OFFinder device selector: C, G, A, optionally with device ids",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "normalized off-target csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "sites",
+          "name": "sites",
+          "dtype": "file",
+          "description": "normalized off-target site table csv path"
+        },
+        {
+          "id": "n_sites",
+          "name": "n_sites",
+          "dtype": "int",
+          "description": "candidate sites enumerated"
+        },
+        {
+          "id": "n_guides",
+          "name": "n_guides",
+          "dtype": "int",
+          "description": "unique guides searched"
+        }
+      ],
+      "params": {
+        "code": "def casoffinder_enumerate(genome_fasta='', guides='', pam='NGG', max_mismatches=3, device='C', out_file='offtarget_sites.csv'):\n    '''Write a classic Cas-OFFinder config, run the binary, and normalize classic or v3 output into a csv site table.'''\n    import os\n    import shutil\n    import subprocess\n    import pandas as pd\n\n    if not genome_fasta or not (os.path.isfile(genome_fasta) or os.path.isdir(genome_fasta)):\n        raise ValueError(f'genome_fasta is required and must be an existing FASTA file or genome directory: {genome_fasta}')\n    if not guides or not os.path.isfile(guides):\n        raise ValueError(f'guides is required and must be an existing file: {guides}')\n    pam = str(pam).strip().upper()\n    allowed = set('ACGTRYSWKMBDHVN')\n    if len(pam) < 2 or len(pam) > 8 or any(ch not in allowed for ch in pam):\n        raise ValueError('pam must be a 2-8 character IUPAC DNA pattern such as NGG or NNGRRT')\n    try:\n        max_mismatches = int(max_mismatches)\n    except Exception:\n        raise ValueError('max_mismatches must be an integer')\n    if max_mismatches < 0 or max_mismatches > 10:\n        raise ValueError('max_mismatches must be between 0 and 10')\n    device = str(device).strip().upper()\n    if not device or device[0] not in ('C', 'G', 'A'):\n        raise ValueError('device must start with C, G, or A for Cas-OFFinder CPU/GPU/accelerator selection')\n    seqs = []\n    with open(guides) as handle:\n        for line in handle:\n            clean = line.strip()\n            if not clean or clean.startswith('#'):\n                continue\n            parts = clean.replace(',', ' ').split()\n            seq = ''\n            for part in parts[1:]:\n                token = part.strip().upper().replace('U', 'T')\n                if token and all(ch in 'ACGT' for ch in token) and 8 <= len(token) <= 30:\n                    seq = token\n                    break\n            if not seq and parts:\n                token = parts[0].strip().upper().replace('U', 'T')\n                if token and all(ch in 'ACGT' for ch in token) and 8 <= len(token) <= 30:\n                    seq = token\n            if seq and seq not in seqs:\n                seqs.append(seq)\n    if not seqs:\n        raise ValueError('no guide sequences found; expected one sequence per line or a library table with a 8-30 nt ACGT sequence column')\n    lengths = set(len(s) for s in seqs)\n    if len(lengths) != 1:\n        raise ValueError('all guides must have the same length for one Cas-OFFinder pattern; found lengths ' + ','.join(str(x) for x in sorted(lengths)))\n    guide_len = len(seqs[0])\n    exe = shutil.which('cas-offinder')\n    if not exe:\n        raise RuntimeError('cas-offinder was not found on PATH; run the offtarget install.sh environment installer first')\n    if 'progress' in globals():\n        progress(15, 'validated guides and wrote cas-offinder input')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)\n    out_dir = os.path.dirname(out_path) or '.'\n    base = os.path.splitext(os.path.basename(out_file))[0] or 'casoffinder'\n    config_path = os.path.join(out_dir, base + '.casoffinder.input.txt')\n    raw_path = os.path.join(out_dir, base + '.casoffinder.raw.tsv')\n    if os.path.isfile(genome_fasta):\n        genome_ref_dir = os.path.join(out_dir, 'casoffinder_genome')\n        os.makedirs(genome_ref_dir, exist_ok=True)\n        link_path = os.path.join(genome_ref_dir, os.path.basename(genome_fasta))\n        if not os.path.exists(link_path):\n            try:\n                os.link(os.path.abspath(genome_fasta), link_path)\n            except OSError:\n                try:\n                    os.symlink(os.path.abspath(genome_fasta), link_path)\n                except OSError:\n                    shutil.copy2(os.path.abspath(genome_fasta), link_path)\n        genome_ref = genome_ref_dir\n    else:\n        genome_ref = os.path.abspath(genome_fasta)\n    lines = [genome_ref, 'N' * guide_len + pam]\n    for seq in seqs:\n        lines.append(seq + 'N' * len(pam) + ' ' + str(max_mismatches))\n    with open(config_path, 'w') as handle:\n        handle.write(chr(10).join(lines) + chr(10))\n    if 'progress' in globals():\n        progress(30, 'running cas-offinder')\n    try:\n        subprocess.run([exe, config_path, device, raw_path], check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '')[-2000:]\n        raise RuntimeError('cas-offinder failed with exit ' + str(exc.returncode) + ': ' + tail)\n    rows = []\n    if os.path.isfile(raw_path):\n        with open(raw_path) as handle:\n            for line in handle:\n                clean = line.strip()\n                if not clean or clean.startswith('#'):\n                    continue\n                fields = clean.split(chr(9))\n                if len(fields) < 6:\n                    fields = clean.split()\n                if len(fields) < 6:\n                    continue\n                try:\n                    if len(fields) >= 8 and fields[1] in ('X', 'DNA', 'RNA'):\n                        query = fields[2]\n                        dna = fields[3]\n                        chrom = fields[4]\n                        pos = fields[5]\n                        strand = fields[6]\n                        mm = fields[7]\n                        bulge = fields[1]\n                    elif len(fields) >= 7 and fields[0] in ('X', 'DNA', 'RNA'):\n                        query = fields[1]\n                        dna = fields[2]\n                        chrom = fields[3]\n                        pos = fields[4]\n                        strand = fields[5]\n                        mm = fields[6]\n                        bulge = fields[0]\n                    else:\n                        query = fields[0]\n                        chrom = fields[1]\n                        pos = fields[2]\n                        dna = fields[3]\n                        strand = fields[4]\n                        mm = fields[5]\n                        bulge = 'X'\n                    rows.append({'guide': query[:guide_len], 'query': query, 'chromosome': chrom, 'position': int(float(pos)), 'sequence': dna.upper(), 'strand': strand, 'mismatches': int(float(mm)), 'bulge_type': bulge})\n                except Exception:\n                    continue\n    columns = ['guide', 'query', 'chromosome', 'position', 'sequence', 'strand', 'mismatches', 'bulge_type']\n    result = pd.DataFrame(rows, columns=columns)\n    result.to_csv(out_path, index=False)\n    if 'display' in globals():\n        display({'n_sites': len(result), 'n_guides': len(seqs)})\n    if 'progress' in globals():\n        progress(100, 'cas-offinder enumeration complete')\n    return {'sites': out_path, 'n_sites': int(len(result)), 'n_guides': int(len(seqs))}\n",
+        "function_name": "casoffinder_enumerate",
+        "pam": "NGG",
+        "max_mismatches": 3,
+        "device": "C",
+        "out_file": "~/workspace/data/crispr-demo/results/short/T0766/offtarget_sites.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Cas-OFFinder: Enumerate",
+      "env": {
+        "python": "~/envs/offtarget-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "cfd",
+      "ref": "custom:node_ot0002",
+      "kind": "script",
+      "title": "Off-target: CFD Scoring",
+      "label": "Off-target: CFD Scoring",
+      "origin": "custom:node_ot0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "alignment_table",
+          "name": "alignment_table",
+          "dtype": "file",
+          "description": "table with guide and off-target sequence columns; first two columns are a fallback",
+          "role": "data"
+        },
+        {
+          "id": "guide_col",
+          "name": "guide_col",
+          "dtype": "string",
+          "description": "guide sequence column; empty auto-detects guide/query/crrna/sgrna/spacer",
+          "role": "param"
+        },
+        {
+          "id": "offtarget_col",
+          "name": "offtarget_col",
+          "dtype": "string",
+          "description": "off-target sequence column including PAM; empty auto-detects sequence/dna/site/target",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "scored csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "scored",
+          "name": "scored",
+          "dtype": "float",
+          "description": "input table with cfd_score and score_error columns"
+        },
+        {
+          "id": "n_scored",
+          "name": "n_scored",
+          "dtype": "float",
+          "description": "rows receiving a valid CFD score"
+        },
+        {
+          "id": "max_cfd",
+          "name": "max_cfd",
+          "dtype": "int",
+          "description": "maximum CFD score, zero when none scored"
+        },
+        {
+          "id": "mean_cfd",
+          "name": "mean_cfd",
+          "dtype": "float",
+          "description": "mean CFD score, zero when none scored"
+        }
+      ],
+      "params": {
+        "code": "def cfd_score(alignment_table='', guide_col='', offtarget_col='', out_file='cfd_scored.csv'):\n    '''Score rows with guide and off-target sequences. Off-target sequence must include protospacer plus PAM; invalid rows are marked in score_error.'''\n    import os\n    import pandas as pd\n\n    if not alignment_table or not os.path.isfile(alignment_table):\n        raise ValueError(f'alignment_table is required and must be an existing file: {alignment_table}')\n    df = pd.read_csv(alignment_table, sep=None, engine='python')\n    if df.shape[1] < 2:\n        raise ValueError('alignment_table needs at least guide and off-target sequence columns')\n    lower_cols = {str(c).lower(): c for c in df.columns}\n    if guide_col:\n        if guide_col not in df.columns:\n            raise ValueError('guide_col is not a table column: ' + str(guide_col))\n        gcol = guide_col\n    else:\n        gcol = ''\n        for cand in ('guide', 'query', 'crrna', 'sgrna', 'spacer'):\n            if cand in lower_cols:\n                gcol = lower_cols[cand]\n                break\n        if not gcol:\n            gcol = df.columns[0]\n    if offtarget_col:\n        if offtarget_col not in df.columns:\n            raise ValueError('offtarget_col is not a table column: ' + str(offtarget_col))\n        ocol = offtarget_col\n    else:\n        ocol = ''\n        for cand in ('sequence', 'offtarget', 'offtarget_sequence', 'dna', 'site', 'target'):\n            if cand in lower_cols:\n                ocol = lower_cols[cand]\n                break\n        if not ocol:\n            ocol = df.columns[1] if len(df.columns) > 1 else ''\n    if not ocol or ocol == gcol:\n        raise ValueError('could not resolve distinct guide and off-target columns')\n    mm_scores = {\n        'rA:dA,1': 1.0, 'rA:dA,2': 0.727272727, 'rA:dA,3': 0.705882353, 'rA:dA,4': 0.636363636, 'rA:dA,5': 0.363636364, 'rA:dA,6': 0.714285714, 'rA:dA,7': 0.4375, 'rA:dA,8': 0.428571429, 'rA:dA,9': 0.6, 'rA:dA,10': 0.882352941, 'rA:dA,11': 0.307692308, 'rA:dA,12': 0.333333333, 'rA:dA,13': 0.3, 'rA:dA,14': 0.533333333, 'rA:dA,15': 0.2, 'rA:dA,16': 0.0, 'rA:dA,17': 0.133333333, 'rA:dA,18': 0.5, 'rA:dA,19': 0.538461538, 'rA:dA,20': 0.6,\n        'rA:dC,1': 1.0, 'rA:dC,2': 0.8, 'rA:dC,3': 0.611111111, 'rA:dC,4': 0.625, 'rA:dC,5': 0.72, 'rA:dC,6': 0.714285714, 'rA:dC,7': 0.705882353, 'rA:dC,8': 0.733333333, 'rA:dC,9': 0.666666667, 'rA:dC,10': 0.555555556, 'rA:dC,11': 0.65, 'rA:dC,12': 0.722222222, 'rA:dC,13': 0.652173913, 'rA:dC,14': 0.466666667, 'rA:dC,15': 0.65, 'rA:dC,16': 0.192307692, 'rA:dC,17': 0.176470588, 'rA:dC,18': 0.4, 'rA:dC,19': 0.375, 'rA:dC,20': 0.764705882,\n        'rA:dG,1': 0.857142857, 'rA:dG,2': 0.785714286, 'rA:dG,3': 0.428571429, 'rA:dG,4': 0.352941176, 'rA:dG,5': 0.5, 'rA:dG,6': 0.454545455, 'rA:dG,7': 0.4375, 'rA:dG,8': 0.428571429, 'rA:dG,9': 0.571428571, 'rA:dG,10': 0.333333333, 'rA:dG,11': 0.4, 'rA:dG,12': 0.263157895, 'rA:dG,13': 0.210526316, 'rA:dG,14': 0.214285714, 'rA:dG,15': 0.272727273, 'rA:dG,16': 0.0, 'rA:dG,17': 0.176470588, 'rA:dG,18': 0.19047619, 'rA:dG,19': 0.206896552, 'rA:dG,20': 0.227272727,\n        'rC:dA,1': 1.0, 'rC:dA,2': 0.909090909, 'rC:dA,3': 0.6875, 'rC:dA,4': 0.8, 'rC:dA,5': 0.636363636, 'rC:dA,6': 0.928571429, 'rC:dA,7': 0.8125, 'rC:dA,8': 0.875, 'rC:dA,9': 0.875, 'rC:dA,10': 0.941176471, 'rC:dA,11': 0.307692308, 'rC:dA,12': 0.538461538, 'rC:dA,13': 0.7, 'rC:dA,14': 0.733333333, 'rC:dA,15': 0.066666667, 'rC:dA,16': 0.307692308, 'rC:dA,17': 0.466666667, 'rC:dA,18': 0.642857143, 'rC:dA,19': 0.461538462, 'rC:dA,20': 0.3,\n        'rC:dC,1': 0.913043478, 'rC:dC,2': 0.695652174, 'rC:dC,3': 0.5, 'rC:dC,4': 0.5, 'rC:dC,5': 0.6, 'rC:dC,6': 0.5, 'rC:dC,7': 0.470588235, 'rC:dC,8': 0.642857143, 'rC:dC,9': 0.619047619, 'rC:dC,10': 0.388888889, 'rC:dC,11': 0.25, 'rC:dC,12': 0.444444444, 'rC:dC,13': 0.136363636, 'rC:dC,14': 0.0, 'rC:dC,15': 0.05, 'rC:dC,16': 0.153846154, 'rC:dC,17': 0.058823529, 'rC:dC,18': 0.133333333, 'rC:dC,19': 0.125, 'rC:dC,20': 0.058823529,\n        'rC:dT,1': 1.0, 'rC:dT,2': 0.727272727, 'rC:dT,3': 0.866666667, 'rC:dT,4': 0.842105263, 'rC:dT,5': 0.571428571, 'rC:dT,6': 0.928571429, 'rC:dT,7': 0.75, 'rC:dT,8': 0.65, 'rC:dT,9': 0.857142857, 'rC:dT,10': 0.866666667, 'rC:dT,11': 0.75, 'rC:dT,12': 0.714285714, 'rC:dT,13': 0.384615385, 'rC:dT,14': 0.35, 'rC:dT,15': 0.222222222, 'rC:dT,16': 1.0, 'rC:dT,17': 0.466666667, 'rC:dT,18': 0.538461538, 'rC:dT,19': 0.428571429, 'rC:dT,20': 0.5,\n        'rG:dA,1': 1.0, 'rG:dA,2': 0.636363636, 'rG:dA,3': 0.5, 'rG:dA,4': 0.363636364, 'rG:dA,5': 0.3, 'rG:dA,6': 0.666666667, 'rG:dA,7': 0.571428571, 'rG:dA,8': 0.625, 'rG:dA,9': 0.533333333, 'rG:dA,10': 0.8125, 'rG:dA,11': 0.384615385, 'rG:dA,12': 0.384615385, 'rG:dA,13': 0.3, 'rG:dA,14': 0.266666667, 'rG:dA,15': 0.142857143, 'rG:dA,16': 0.0, 'rG:dA,17': 0.25, 'rG:dA,18': 0.666666667, 'rG:dA,19': 0.666666667, 'rG:dA,20': 0.7,\n        'rG:dG,1': 0.714285714, 'rG:dG,2': 0.692307692, 'rG:dG,3': 0.384615385, 'rG:dG,4': 0.529411765, 'rG:dG,5': 0.785714286, 'rG:dG,6': 0.681818182, 'rG:dG,7': 0.6875, 'rG:dG,8': 0.615384615, 'rG:dG,9': 0.538461538, 'rG:dG,10': 0.4, 'rG:dG,11': 0.428571429, 'rG:dG,12': 0.529411765, 'rG:dG,13': 0.421052632, 'rG:dG,14': 0.428571429, 'rG:dG,15': 0.272727273, 'rG:dG,16': 0.0, 'rG:dG,17': 0.235294118, 'rG:dG,18': 0.476190476, 'rG:dG,19': 0.448275862, 'rG:dG,20': 0.428571429,\n        'rG:dT,1': 0.9, 'rG:dT,2': 0.846153846, 'rG:dT,3': 0.75, 'rG:dT,4': 0.9, 'rG:dT,5': 0.866666667, 'rG:dT,6': 1.0, 'rG:dT,7': 1.0, 'rG:dT,8': 1.0, 'rG:dT,9': 0.642857143, 'rG:dT,10': 0.933333333, 'rG:dT,11': 1.0, 'rG:dT,12': 0.933333333, 'rG:dT,13': 0.923076923, 'rG:dT,14': 0.75, 'rG:dT,15': 0.941176471, 'rG:dT,16': 1.0, 'rG:dT,17': 0.933333333, 'rG:dT,18': 0.692307692, 'rG:dT,19': 0.714285714, 'rG:dT,20': 0.9375,\n        'rU:dC,1': 0.956521739, 'rU:dC,2': 0.84, 'rU:dC,3': 0.5, 'rU:dC,4': 0.625, 'rU:dC,5': 0.64, 'rU:dC,6': 0.571428571, 'rU:dC,7': 0.588235294, 'rU:dC,8': 0.733333333, 'rU:dC,9': 0.619047619, 'rU:dC,10': 0.5, 'rU:dC,11': 0.4, 'rU:dC,12': 0.5, 'rU:dC,13': 0.260869565, 'rU:dC,14': 0.0, 'rU:dC,15': 0.05, 'rU:dC,16': 0.346153846, 'rU:dC,17': 0.117647059, 'rU:dC,18': 0.333333333, 'rU:dC,19': 0.25, 'rU:dC,20': 0.176470588,\n        'rU:dG,1': 0.857142857, 'rU:dG,2': 0.857142857, 'rU:dG,3': 0.428571429, 'rU:dG,4': 0.647058824, 'rU:dG,5': 1.0, 'rU:dG,6': 0.909090909, 'rU:dG,7': 0.6875, 'rU:dG,8': 1.0, 'rU:dG,9': 0.923076923, 'rU:dG,10': 0.533333333, 'rU:dG,11': 0.666666667, 'rU:dG,12': 0.947368421, 'rU:dG,13': 0.789473684, 'rU:dG,14': 0.285714286, 'rU:dG,15': 0.272727273, 'rU:dG,16': 0.666666667, 'rU:dG,17': 0.705882353, 'rU:dG,18': 0.428571429, 'rU:dG,19': 0.275862069, 'rU:dG,20': 0.090909091,\n        'rU:dT,1': 1.0, 'rU:dT,2': 0.846153846, 'rU:dT,3': 0.714285714, 'rU:dT,4': 0.476190476, 'rU:dT,5': 0.5, 'rU:dT,6': 0.866666667, 'rU:dT,7': 0.875, 'rU:dT,8': 0.8, 'rU:dT,9': 0.928571429, 'rU:dT,10': 0.857142857, 'rU:dT,11': 0.75, 'rU:dT,12': 0.8, 'rU:dT,13': 0.692307692, 'rU:dT,14': 0.619047619, 'rU:dT,15': 0.578947368, 'rU:dT,16': 0.909090909, 'rU:dT,17': 0.533333333, 'rU:dT,18': 0.666666667, 'rU:dT,19': 0.285714286, 'rU:dT,20': 0.5625\n    }\n    pam_scores = {'AA': 0.0, 'AC': 0.0, 'AG': 0.259259259, 'AT': 0.0, 'CA': 0.0, 'CC': 0.0, 'CG': 0.107142857, 'CT': 0.0, 'GA': 0.069444444, 'GC': 0.022222222, 'GG': 1.0, 'GT': 0.016129032, 'TA': 0.0, 'TC': 0.0, 'TG': 0.038961039, 'TT': 0.0}\n    comp = {'A': 'T', 'C': 'G', 'G': 'C', 'T': 'A', 'U': 'A'}\n    scores = []\n    errors = []\n    for _, row in df.iterrows():\n        guide = str(row[gcol]).strip().upper().replace('U', 'T')\n        site = str(row[ocol]).strip().upper().replace('U', 'T')\n        score = None\n        error = ''\n        if not guide or guide == 'NAN' or not site or site == 'NAN':\n            error = 'missing sequence'\n        elif len(guide) < 8 or len(guide) > 30:\n            error = 'guide length outside 8-30 nt'\n        elif len(guide) != 20:\n            error = 'Doench 2016 CFD matrix is defined for 20 nt guides'\n        elif len(site) < len(guide) + 2:\n            error = 'offtarget shorter than guide plus 2 nt PAM'\n        elif any(ch not in 'ACGT' for ch in guide) or any(ch not in 'ACGT' for ch in site[:len(guide)]):\n            error = 'non-ACGT base in guide or protospacer'\n        else:\n            grna = guide.replace('T', 'U')\n            srna = site[:len(guide)].replace('T', 'U')\n            value = 1.0\n            for i in range(len(guide)):\n                if grna[i] == srna[i]:\n                    continue\n                key = 'r' + grna[i] + ':d' + comp.get(srna[i], 'A') + ',' + str(i + 1)\n                value *= mm_scores.get(key, 1.0)\n            pam = site[-2:]\n            value *= pam_scores.get(pam, 0.0)\n            score = float(value)\n        scores.append(score)\n        errors.append(error)\n    out = df.copy()\n    out['cfd_score'] = scores\n    out['score_error'] = errors\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    out.to_csv(out_path, index=False)\n    score_series = pd.Series(scores, dtype='float64')\n    n_scored = int(score_series.notna().sum())\n    mean_cfd = float(score_series.mean()) if n_scored else 0.0\n    max_cfd = float(score_series.max()) if n_scored else 0.0\n    if 'display' in globals():\n        display({'n_scored': n_scored, 'max_cfd': max_cfd})\n    return {'scored': out_path, 'n_scored': n_scored, 'max_cfd': max_cfd, 'mean_cfd': mean_cfd}\n",
+        "function_name": "cfd_score",
+        "out_file": "~/workspace/data/crispr-demo/results/short/T0766/cfd_scores.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Off-target: CFD Scoring",
+      "env": {
+        "python": "~/envs/offtarget-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "annotate",
+      "ref": "custom:node_ot0003",
+      "kind": "script",
+      "title": "Off-target: Annotate",
+      "label": "Off-target: Annotate",
+      "origin": "custom:node_ot0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "sites",
+          "name": "sites",
+          "dtype": "file",
+          "description": "off-target site table or BED-like interval file",
+          "role": "data"
+        },
+        {
+          "id": "annotation",
+          "name": "annotation",
+          "dtype": "file",
+          "description": "BED, BED-like csv/tsv, or GTF/GFF gene annotation",
+          "role": "data"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "annotated csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "annotated",
+          "name": "annotated",
+          "dtype": "file",
+          "description": "site table with annotation_label, n_overlaps, and is_intergenic columns"
+        },
+        {
+          "id": "n_sites",
+          "name": "n_sites",
+          "dtype": "int",
+          "description": "input sites written"
+        },
+        {
+          "id": "n_annotated",
+          "name": "n_annotated",
+          "dtype": "int",
+          "description": "sites overlapping at least one annotation feature"
+        }
+      ],
+      "params": {
+        "code": "def offtarget_annotate(sites='', annotation='', out_file='offtargets_annotated.csv'):\n    '''Annotate sites by interval overlap. BED-like input is interpreted as zero-based half-open; output is one row per site with semicolon-joined labels.'''\n    import os\n    import pandas as pd\n\n    if not sites or not os.path.isfile(sites):\n        raise ValueError(f'sites is required and must be an existing file: {sites}')\n    if not annotation or not os.path.isfile(annotation):\n        raise ValueError(f'annotation is required and must be an existing file: {annotation}')\n    with open(sites) as handle:\n        first_site_line = handle.readline().strip()\n    site_tokens = first_site_line.replace(',', ' ').split()\n    site_header = any(tok.lower() in ('chrom', 'chromosome', 'start', 'end', 'position', 'location', 'guide', 'sequence') for tok in site_tokens)\n    sdf = pd.read_csv(sites, sep=None, engine='python', header=0 if site_header else None, comment='#')\n    if all(isinstance(c, int) for c in sdf.columns):\n        base_names = ['chrom', 'start', 'end', 'name', 'score', 'strand']\n        sdf.columns = base_names[:len(sdf.columns)] if len(sdf.columns) <= len(base_names) else base_names + ['extra_' + str(i) for i in range(len(sdf.columns) - len(base_names))]\n    sdf.columns = [str(c).lower() for c in sdf.columns]\n    if 'chrom' not in sdf.columns and 'chromosome' in sdf.columns:\n        sdf['chrom'] = sdf['chromosome']\n    if 'chrom' not in sdf.columns:\n        raise ValueError('sites table needs a chrom/chromosome column or BED-like first column')\n    if 'location' in sdf.columns:\n        sdf['start'] = pd.to_numeric(sdf['location'], errors='coerce')\n        if 'sequence' in sdf.columns:\n            sdf['end'] = sdf['start'] + sdf['sequence'].astype(str).str.len()\n        else:\n            sdf['end'] = sdf['start'] + 1\n    elif 'position' in sdf.columns and 'start' not in sdf.columns:\n        sdf['start'] = pd.to_numeric(sdf['position'], errors='coerce')\n        if 'sequence' in sdf.columns:\n            sdf['end'] = sdf['start'] + sdf['sequence'].astype(str).str.len()\n        else:\n            sdf['end'] = sdf['start'] + 1\n    if 'start' not in sdf.columns or 'end' not in sdf.columns:\n        raise ValueError('sites table needs start/end columns or chromosome+location/position')\n    sdf['start'] = pd.to_numeric(sdf['start'], errors='coerce')\n    sdf['end'] = pd.to_numeric(sdf['end'], errors='coerce')\n    sdf = sdf.dropna(subset=['start', 'end']).copy()\n    if len(sdf) == 0:\n        raise ValueError('sites table has no rows with numeric start/end')\n    bad_len = sdf['end'] <= sdf['start']\n    sdf.loc[bad_len, 'end'] = sdf.loc[bad_len, 'start'] + 1\n    ext = os.path.splitext(annotation)[1].lower()\n    if ext in ('.gtf', '.gff', '.gff3'):\n        raw = pd.read_csv(annotation, sep=chr(9), header=None, comment='#')\n        if raw.shape[1] < 9:\n            raise ValueError('GTF/GFF annotation must have at least 9 tab-separated columns')\n        names = []\n        for value in raw.iloc[:, 8].astype(str):\n            gene_name = ''\n            gene_id = ''\n            for piece in value.split(';'):\n                parts = piece.strip().replace(chr(34), ' ').split()\n                if len(parts) >= 2 and parts[0] == 'gene_name' and not gene_name:\n                    gene_name = parts[1]\n                if len(parts) >= 2 and parts[0] == 'gene_id' and not gene_id:\n                    gene_id = parts[1]\n            names.append(gene_name or gene_id or 'feature')\n        ann = pd.DataFrame({'chrom': raw.iloc[:, 0].astype(str), 'start': pd.to_numeric(raw.iloc[:, 3], errors='coerce') - 1, 'end': pd.to_numeric(raw.iloc[:, 4], errors='coerce'), 'name': names, 'feature': raw.iloc[:, 2].astype(str)})\n    else:\n        with open(annotation) as handle:\n            first_ann_line = handle.readline().strip()\n        ann_tokens = first_ann_line.replace(',', ' ').split()\n        ann_header = any(tok.lower() in ('chrom', 'chromosome', 'start', 'end', 'gene', 'name') for tok in ann_tokens)\n        ann = pd.read_csv(annotation, sep=None, engine='python', header=0 if ann_header else None, comment='#')\n        if all(isinstance(c, int) for c in ann.columns):\n            base_names = ['chrom', 'start', 'end', 'name', 'score', 'strand']\n            ann.columns = base_names[:len(ann.columns)] if len(ann.columns) <= len(base_names) else base_names + ['extra_' + str(i) for i in range(len(ann.columns) - len(base_names))]\n        ann.columns = [str(c).lower() for c in ann.columns]\n        if 'chrom' not in ann.columns and 'chromosome' in ann.columns:\n            ann['chrom'] = ann['chromosome']\n        if 'name' not in ann.columns:\n            for cand in ('gene', 'gene_name', 'gene_id', 'feature'):\n                if cand in ann.columns:\n                    ann['name'] = ann[cand]\n                    break\n        if 'name' not in ann.columns:\n            ann['name'] = 'feature'\n        needed = ['chrom', 'start', 'end', 'name']\n        missing = [c for c in needed[:3] if c not in ann.columns]\n        if missing:\n            raise ValueError('annotation table needs chrom/start/end columns or BED-like first columns')\n        ann = ann[[c for c in ann.columns if c in needed or c in ('feature', 'strand')]].copy()\n    ann['chrom'] = ann['chrom'].astype(str)\n    ann['start'] = pd.to_numeric(ann['start'], errors='coerce')\n    ann['end'] = pd.to_numeric(ann['end'], errors='coerce')\n    ann = ann.dropna(subset=['start', 'end']).copy()\n    labels = []\n    overlap_counts = []\n    for _, site in sdf.iterrows():\n        chrom = str(site['chrom'])\n        start = float(site['start'])\n        end = float(site['end'])\n        hits = ann[(ann['chrom'] == chrom) & (ann['start'] < end) & (ann['end'] > start)]\n        vals = []\n        for val in hits['name'].astype(str):\n            if val and val.lower() != 'nan' and val not in vals:\n                vals.append(val)\n        labels.append(';'.join(vals) if vals else 'intergenic')\n        overlap_counts.append(int(len(hits)))\n    out = sdf.copy()\n    out['annotation_label'] = labels\n    out['n_overlaps'] = overlap_counts\n    out['is_intergenic'] = out['annotation_label'] == 'intergenic'\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    out.to_csv(out_path, index=False)\n    n_annotated = int((out['annotation_label'] != 'intergenic').sum())\n    if 'display' in globals():\n        display({'n_sites': len(out), 'n_annotated': n_annotated})\n    return {'annotated': out_path, 'n_sites': int(len(out)), 'n_annotated': n_annotated}\n",
+        "function_name": "offtarget_annotate",
+        "out_file": "~/workspace/data/crispr-demo/results/short/T0766/annotated_offtargets.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "Off-target: Annotate",
+      "env": {
+        "python": "~/envs/offtarget-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_genome.value",
+      "to": "enumerate.genome_fasta"
+    },
+    {
+      "from": "in_guides.value",
+      "to": "enumerate.guides"
+    },
+    {
+      "from": "enumerate.sites",
+      "to": "cfd.alignment_table"
+    },
+    {
+      "from": "enumerate.sites",
+      "to": "annotate.sites"
+    },
+    {
+      "from": "in_bed.value",
+      "to": "annotate.annotation"
+    }
+  ]
+}

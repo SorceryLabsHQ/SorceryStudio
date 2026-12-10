@@ -19,9 +19,11 @@ export function initPostHog(): Promise<void> | null {
   initPromise = import("posthog-js").then(({ default: posthog }) => {
     posthog.init(posthogConfig.key, {
       api_host: posthogConfig.host,
+      ui_host: posthogConfig.uiHost,
       autocapture: true,
       capture_dead_clicks: true,
       rageclick: true,
+      enable_heatmaps: true,
       // pageviews + pageleaves are emitted by components/telemetry.tsx
       capture_pageview: false,
       capture_pageleave: false,
@@ -31,12 +33,16 @@ export function initPostHog(): Promise<void> | null {
       },
       person_profiles: "identified_only",
       persistence: "localStorage+cookie",
-      // GDPR/ePrivacy: capture is off until the visitor accepts in the
-      // consent banner (components/consent-banner.tsx). Nothing is
-      // captured or persisted before opt-in.
-      opt_out_capturing_by_default: true,
+      // Telemetry is ON by default — the consent banner
+      // (components/consent-banner.tsx) is an opt-out notice; the `loaded`
+      // hook opts out only when the visitor declined.
+      opt_out_capturing_by_default: false,
       loaded: (instance) => {
-        if (getAnalyticsConsent() === "accepted") instance.opt_in_capturing();
+        if (getAnalyticsConsent() === "declined") {
+          instance.opt_out_capturing();
+        } else {
+          instance.opt_in_capturing();
+        }
         // tags every event with the service name — one shared prod
         // project, still filterable per service
         instance.register({ app: posthogConfig.app });

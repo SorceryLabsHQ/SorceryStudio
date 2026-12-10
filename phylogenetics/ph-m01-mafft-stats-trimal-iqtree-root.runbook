@@ -1,0 +1,461 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2489db1e859b8b8",
+  "name": "ph-m01-mafft-stats-trimal-iqtree-root",
+  "meta": {
+    "created": "2026-12-05T23:50:23.976Z",
+    "modified": "2026-12-05T23:50:23.976Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_fasta",
+      "ref": "sys:data:string",
+      "title": "orthologs_fasta",
+      "desc": "12 simulated ortholog sequences, 240 aa each",
+      "params": {
+        "value": "~/workspace/data/phylogenetics-dataset/inputs/orthologs.fa"
+      },
+      "kind": "tool",
+      "label": "orthologs_fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "mafft",
+      "ref": "custom:node_ph0001",
+      "title": "MAFFT: Align",
+      "desc": "Align the 12 orthologs with MAFFT auto mode",
+      "params": {
+        "code": "def mafft_align(fasta=\"\", mode=\"auto\", out_file=\"aligned.fasta\"):\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, \"validating inputs\")\n    if not fasta:\n        raise ValueError(\"fasta is required \u2014 provide a FASTA file of unaligned sequences\")\n    if not os.path.isfile(fasta):\n        raise ValueError(f\"fasta file not found: {fasta} \u2014 pass a valid path to an existing FASTA file\")\n    if mode not in (\"auto\", \"linsi\", \"einsi\"):\n        raise ValueError(f\"mode must be one of 'auto', 'linsi', 'einsi' \u2014 got {mode!r}\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    mafft = shutil.which(\"mafft\")\n    if mafft is None:\n        raise ValueError(\"mafft not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    cmd = [mafft, \"--\" + mode, fasta]\n    progress(20, f\"running mafft --{mode}\")\n    try:\n        result = subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        stderr = (exc.stderr or \"\").strip()\n        raise ValueError(f\"mafft failed (exit {exc.returncode}): {stderr[-400:]}\")\n\n    if not result.stdout.strip():\n        raise ValueError(\"mafft produced empty output \u2014 verify the input FASTA has at least two valid sequences\")\n    with open(out_path, \"w\") as handle:\n        handle.write(result.stdout)\n\n    progress(80, \"summarizing alignment\")\n    lengths = []\n    current = 0\n    n_seqs = 0\n    for line in result.stdout.splitlines():\n        line = line.strip()\n        if not line:\n            continue\n        if line.startswith(\">\"):\n            if n_seqs > 0:\n                lengths.append(current)\n            current = 0\n            n_seqs += 1\n        else:\n            current += len(line)\n    if n_seqs > 0:\n        lengths.append(current)\n    aln_length = lengths[0] if lengths else 0\n    progress(100, f\"done \u2014 {n_seqs} sequences, {aln_length} columns\")\n    return {\"alignment\": out_path, \"n_seqs\": n_seqs, \"aln_length\": aln_length}",
+        "function_name": "mafft_align",
+        "mode": "auto",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/medium/ph-m01/alignment.fa"
+      },
+      "kind": "script",
+      "label": "MAFFT: Align",
+      "origin": "custom:node_ph0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fasta",
+          "name": "fasta",
+          "dtype": "file",
+          "description": "FASTA file of unaligned nucleotide or protein sequences (required)",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "MAFFT strategy: auto (default), linsi (most accurate, small sets), or einsi",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink for the aligned FASTA (written in the run work directory)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "aligned FASTA file path"
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": "number of sequences in the alignment"
+        },
+        {
+          "id": "aln_length",
+          "name": "aln_length",
+          "dtype": "int",
+          "description": "alignment length in columns"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "stats",
+      "ref": "custom:node_ph0009",
+      "title": "MSA: Stats",
+      "desc": "Per-sequence QC stats on the alignment",
+      "params": {
+        "code": "def msa_stats(alignment=\"\", seqtype=\"nt\", out_file=\"msa_stats.csv\"):\n    import csv\n    import os\n    from Bio import SeqIO\n\n    progress(5, \"validating inputs\")\n    if not alignment:\n        raise ValueError(\"alignment is required \u2014 provide a FASTA multiple sequence alignment\")\n    if not os.path.isfile(alignment):\n        raise ValueError(f\"alignment file not found: {alignment} \u2014 pass a valid path\")\n    if seqtype not in (\"nt\", \"aa\"):\n        raise ValueError(f\"seqtype must be 'nt' or 'aa' \u2014 got {seqtype!r}\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n\n    records = list(SeqIO.parse(alignment, \"fasta\"))\n    if not records:\n        raise ValueError(\"no sequences found \u2014 provide a FASTA alignment with at least one sequence\")\n    width = len(records[0].seq)\n    if width == 0:\n        raise ValueError(\"alignment sequences are empty \u2014 provide a populated alignment\")\n    ragged = [r.id for r in records if len(r.seq) != width]\n    if ragged:\n        raise ValueError(f\"alignment is ragged \u2014 sequences differ in length (e.g. {ragged[:3]}); align first with MAFFT: Align\")\n\n    progress(30, \"computing consensus and per-sequence stats\")\n    seqs = [str(r.seq).upper() for r in records]\n    consensus = []\n    for i in range(width):\n        counts = {}\n        for s in seqs:\n            ch = s[i]\n            if ch in (\"-\", \".\"):\n                continue\n            counts[ch] = counts.get(ch, 0) + 1\n        consensus.append(max(counts, key=counts.get) if counts else \"-\")\n\n    rows = []\n    for rec, s in zip(records, seqs):\n        length = len(s)\n        n_gaps = s.count(\"-\") + s.count(\".\")\n        gap_pct = round(100.0 * n_gaps / length, 2)\n        gc_pct = \"\"\n        if seqtype == \"nt\":\n            gc_count = s.count(\"G\") + s.count(\"C\")\n            atgc = s.count(\"A\") + s.count(\"C\") + s.count(\"G\") + s.count(\"T\") + s.count(\"U\")\n            gc_pct = round(100.0 * gc_count / atgc, 2) if atgc else \"\"\n        matches = 0\n        compared = 0\n        for i in range(length):\n            if s[i] in (\"-\", \".\"):\n                continue\n            compared += 1\n            if s[i] == consensus[i]:\n                matches += 1\n        identity = round(100.0 * matches / compared, 2) if compared else 0.0\n        rows.append({\"name\": rec.id, \"length\": length, \"gaps\": n_gaps, \"gap_pct\": gap_pct, \"gc_pct\": gc_pct, \"identity_to_consensus\": identity})\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    with open(out_path, \"w\", newline=\"\") as handle:\n        writer = csv.DictWriter(handle, fieldnames=[\"name\", \"length\", \"gaps\", \"gap_pct\", \"gc_pct\", \"identity_to_consensus\"])\n        writer.writeheader()\n        for row in rows:\n            writer.writerow(row)\n    display(rows)\n    progress(100, f\"done \u2014 {len(rows)} sequences, width {width}\")\n    return {\"stats\": rows, \"csv\": out_path, \"n_seqs\": len(rows)}",
+        "function_name": "msa_stats",
+        "seqtype": "protein",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/medium/ph-m01/msa_stats.csv"
+      },
+      "kind": "script",
+      "label": "MSA: Stats",
+      "origin": "custom:node_ph0009",
+      "language": "python",
+      "in": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "aligned FASTA file \u2014 all sequences must be the same length (required)",
+          "role": "data"
+        },
+        {
+          "id": "seqtype",
+          "name": "seqtype",
+          "dtype": "string",
+          "description": "nt (default \u2014 adds GC%) or aa (protein \u2014 gc_pct left empty)",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink for the stats CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "table",
+          "description": "list of per-sequence stat rows: name, length, gaps, gap_pct, gc_pct, identity_to_consensus"
+        },
+        {
+          "id": "csv",
+          "name": "csv",
+          "dtype": "file",
+          "description": "stats table written as CSV"
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": "number of sequences analyzed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "trimal",
+      "ref": "custom:node_ph0002",
+      "title": "trimAl: Trim",
+      "desc": "Trim gappy columns before inference",
+      "params": {
+        "code": "def trimal_trim(alignment=\"\", mode=\"automated1\", out_file=\"trimmed.fasta\"):\n    import os\n    import shutil\n    import subprocess\n    from Bio import SeqIO\n\n    progress(5, \"validating inputs\")\n    if not alignment:\n        raise ValueError(\"alignment is required \u2014 provide a FASTA multiple sequence alignment (run MAFFT: Align first)\")\n    if not os.path.isfile(alignment):\n        raise ValueError(f\"alignment file not found: {alignment} \u2014 pass a valid path\")\n    if mode not in (\"automated1\", \"gappyout\", \"strict\"):\n        raise ValueError(f\"mode must be one of 'automated1', 'gappyout', 'strict' \u2014 got {mode!r}\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    trimal = shutil.which(\"trimal\")\n    if trimal is None:\n        raise ValueError(\"trimal not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    before = list(SeqIO.parse(alignment, \"fasta\"))\n    if len(before) < 2:\n        raise ValueError(\"alignment must contain at least two sequences\")\n    n_cols_before = len(before[0].seq)\n    if n_cols_before == 0:\n        raise ValueError(\"alignment sequences are empty \u2014 provide a populated alignment\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    cmd = [trimal, \"-in\", alignment, \"-out\", out_path, \"-\" + mode]\n    progress(25, f\"running trimal -{mode}\")\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        stderr = (exc.stderr or \"\").strip()\n        raise ValueError(f\"trimal failed (exit {exc.returncode}): {stderr[-400:]}\")\n    if not os.path.isfile(out_path):\n        raise ValueError(\"trimal did not produce an output file \u2014 check the input is a valid aligned FASTA\")\n\n    after = list(SeqIO.parse(out_path, \"fasta\"))\n    n_cols_after = len(after[0].seq) if after else 0\n    progress(100, f\"done \u2014 trimmed {n_cols_before} -> {n_cols_after} columns\")\n    return {\"trimmed\": out_path, \"n_cols_before\": n_cols_before, \"n_cols_after\": n_cols_after}",
+        "function_name": "trimal_trim",
+        "mode": "automated1",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/medium/ph-m01/trimmed.fa"
+      },
+      "kind": "script",
+      "label": "trimAl: Trim",
+      "origin": "custom:node_ph0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "aligned FASTA file to trim (required)",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "trimming mode: automated1 (default, recommended), gappyout, or strict",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink for the trimmed alignment",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed",
+          "name": "trimmed",
+          "dtype": "file",
+          "description": "trimmed alignment FASTA path"
+        },
+        {
+          "id": "n_cols_before",
+          "name": "n_cols_before",
+          "dtype": "int",
+          "description": "alignment columns before trimming"
+        },
+        {
+          "id": "n_cols_after",
+          "name": "n_cols_after",
+          "dtype": "int",
+          "description": "alignment columns after trimming"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 190
+      }
+    },
+    {
+      "id": "iqtree",
+      "ref": "custom:node_ph0004",
+      "title": "IQ-TREE: Infer",
+      "desc": "ML tree with ModelFinder and 1000 ultrafast bootstraps",
+      "params": {
+        "code": "def iqtree_infer(alignment=\"\", model=\"auto\", bootstrap=1000, out_prefix=\"iqtree\"):\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, \"validating inputs\")\n    if not alignment:\n        raise ValueError(\"alignment is required \u2014 provide a trimmed FASTA alignment (trim before inference)\")\n    if not os.path.isfile(alignment):\n        raise ValueError(f\"alignment file not found: {alignment} \u2014 pass a valid path\")\n    try:\n        bootstrap = int(bootstrap)\n    except (TypeError, ValueError):\n        raise ValueError(f\"bootstrap must be an integer in [1000, 2000] \u2014 got {bootstrap!r}\")\n    if bootstrap < 1000 or bootstrap > 2000:\n        raise ValueError(f\"bootstrap must be between 1000 and 2000 ultrafast-bootstrap replicates (IQ-TREE hard-requires >= 1000) \u2014 got {bootstrap}\")\n    if not isinstance(model, str) or not model.strip():\n        model = \"auto\"\n    if not out_prefix:\n        raise ValueError(\"out_prefix must be a non-empty output prefix\")\n    iqtree = shutil.which(\"iqtree2\") or shutil.which(\"iqtree\")\n    if iqtree is None:\n        raise ValueError(\"iqtree2/iqtree not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    prefix_path = os.path.join(work_dir, out_prefix)\n    model_arg = \"MFP\" if model.strip().lower() == \"auto\" else model.strip()\n    upper_model = model_arg.upper()\n    if (upper_model.startswith(\"MF\") and not upper_model.startswith(\"MFP\")) or \"ONLY\" in upper_model:\n        raise ValueError(f\"model {model_arg!r} selects a ModelFinder-only mode, which IQ-TREE cannot combine with bootstrap \u2014 use 'auto' (MFP) or an explicit substitution model such as GTR+F+G\")\n    cmd = [iqtree, \"-s\", alignment, \"-m\", model_arg, \"-bb\", str(bootstrap), \"-pre\", prefix_path, \"-redo\"]\n    progress(15, f\"running iqtree (model {model_arg}, {bootstrap} replicates)\")\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        detail = ((exc.stderr or \"\") + \" \" + (exc.stdout or \"\")).strip()\n        raise ValueError(f\"iqtree failed (exit {exc.returncode}): {detail[-400:]}\")\n\n    treefile = prefix_path + \".treefile\"\n    logfile = prefix_path + \".log\"\n    if not os.path.isfile(treefile):\n        raise ValueError(\"iqtree finished but produced no .treefile \u2014 check the alignment has at least 3 sequences and enough variable sites\")\n\n    progress(85, \"parsing best-fit model\")\n    best_model = model_arg\n    found = False\n    for candidate in (logfile, prefix_path + \".iqtree\"):\n        if found or not os.path.isfile(candidate):\n            continue\n        with open(candidate) as handle:\n            for line in handle:\n                if \"Best-fit model:\" in line:\n                    best_model = line.split(\"Best-fit model:\")[1].strip().split()[0]\n                    found = True\n                    break\n                if \"Best-fit model according to\" in line and \":\" in line:\n                    best_model = line.rsplit(\":\", 1)[1].strip().split()[0]\n                    found = True\n                    break\n    progress(100, f\"done \u2014 best model {best_model}\")\n    return {\"treefile\": treefile, \"log\": logfile, \"best_model\": best_model}",
+        "function_name": "iqtree_infer",
+        "model": "auto",
+        "bootstrap": 1000,
+        "out_prefix": "~/workspace/data/phylogenetics-dataset/results/medium/ph-m01/iqtree"
+      },
+      "kind": "script",
+      "label": "IQ-TREE: Infer",
+      "origin": "custom:node_ph0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "trimmed aligned FASTA (required) \u2014 trim first with trimAl or ClipKIT",
+          "role": "data"
+        },
+        {
+          "id": "model",
+          "name": "model",
+          "dtype": "string",
+          "description": "substitution model: auto (default) runs ModelFinder Plus (MFP), or an explicit model string like GTR+F+G or HKY+F \u2014 note plain MF is ModelFinder-only and incompatible with bootstrap",
+          "role": "param"
+        },
+        {
+          "id": "bootstrap",
+          "name": "bootstrap",
+          "dtype": "int",
+          "description": "ultrafast bootstrap replicates, 1000-2000 (default 1000 \u2014 IQ-TREE hard-requires at least 1000)",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output filename-prefix sink \u2014 iqtree writes <prefix>.treefile/.log/.iqtree",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "treefile",
+          "name": "treefile",
+          "dtype": "file",
+          "description": "maximum-likelihood tree with bootstrap supports, Newick format"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "IQ-TREE run log"
+        },
+        {
+          "id": "best_model",
+          "name": "best_model",
+          "dtype": "string",
+          "description": "best-fit substitution model parsed from the log (echoes model input when ModelFinder is off)"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "root",
+      "ref": "custom:node_ph0006",
+      "title": "Tree: Root/Outgroup",
+      "desc": "Root the tree on the bacterial outgroup",
+      "params": {
+        "code": "def tree_root(tree=\"\", outgroup=\"\", out_file=\"rooted.nwk\"):\n    import os\n    import tempfile\n    from Bio import Phylo\n\n    progress(5, \"validating inputs\")\n    if not tree:\n        raise ValueError(\"tree is required \u2014 provide a Newick file path or an inline Newick string\")\n    if not outgroup or not outgroup.strip():\n        raise ValueError(\"outgroup is required \u2014 comma-separated taxon names present in the tree (choose taxa known to diverge before all ingroup taxa)\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n\n    tree_value = tree.strip()\n    if os.path.isfile(tree):\n        tree_path = tree\n    elif tree_value.startswith(\"(\") and tree_value.endswith(\";\"):\n        tmp = tempfile.NamedTemporaryFile(\"w\", suffix=\".nwk\", delete=False)\n        tmp.write(tree_value)\n        tmp.close()\n        tree_path = tmp.name\n    else:\n        raise ValueError(f\"tree is neither an existing file nor a Newick string: {tree_value[:80]!r}\")\n\n    try:\n        t = Phylo.read(tree_path, \"newick\")\n    except Exception as exc:\n        raise ValueError(f\"could not parse Newick input: {exc}\")\n\n    wanted = [n.strip() for n in outgroup.split(\",\") if n.strip()]\n    terminals = {}\n    for leaf in t.get_terminals():\n        if leaf.name:\n            terminals[leaf.name] = leaf\n    missing = [n for n in wanted if n not in terminals]\n    if missing:\n        raise ValueError(f\"outgroup taxa not found in tree: {missing} \u2014 available taxa: {sorted(terminals)}\")\n    targets = [terminals[n] for n in wanted]\n    if len(targets) >= len(terminals):\n        raise ValueError(\"outgroup cannot cover every taxon \u2014 leave at least one ingroup taxon\")\n\n    progress(40, f\"rooting on {len(targets)} outgroup taxa\")\n    t.root_with_outgroup(*targets)\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    Phylo.write(t, out_path, \"newick\")\n    progress(100, \"done\")\n    return {\"rooted\": out_path, \"n_outgroup\": len(targets)}",
+        "function_name": "tree_root",
+        "outgroup": "Escherichia_coli",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/medium/ph-m01/tree_rooted.nwk"
+      },
+      "kind": "script",
+      "label": "Tree: Root/Outgroup",
+      "origin": "custom:node_ph0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "tree",
+          "name": "tree",
+          "dtype": "file",
+          "description": "unrooted Newick tree \u2014 file path or inline Newick string (required)",
+          "role": "data"
+        },
+        {
+          "id": "outgroup",
+          "name": "outgroup",
+          "dtype": "string",
+          "description": "comma-separated taxon names to root on, e.g. 'OUTGROUP' or 'taxA,taxB' (required)",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "output filename sink for the rooted Newick tree",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "rooted",
+          "name": "rooted",
+          "dtype": "file",
+          "description": "rooted Newick tree path"
+        },
+        {
+          "id": "n_outgroup",
+          "name": "n_outgroup",
+          "dtype": "int",
+          "description": "number of outgroup taxa matched in the tree"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "render",
+      "ref": "custom:node_ph0007",
+      "title": "Tree: Render",
+      "desc": "Render the rooted cladogram to PNG",
+      "params": {
+        "code": "def tree_render(tree=\"\", highlight=\"\", out_file=\"tree.png\"):\n    import os\n    import tempfile\n\n    progress(5, \"validating inputs\")\n    if not tree:\n        raise ValueError(\"tree is required \u2014 provide a Newick file path or an inline Newick string\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    ext = os.path.splitext(out_file)[1].lower()\n    if ext not in (\".png\", \".pdf\"):\n        raise ValueError(f\"out_file must end in .png or .pdf \u2014 got {out_file!r}\")\n\n    tree_value = tree.strip()\n    if os.path.isfile(tree):\n        tree_path = tree\n    elif tree_value.startswith(\"(\") and tree_value.endswith(\";\"):\n        tmp = tempfile.NamedTemporaryFile(\"w\", suffix=\".nwk\", delete=False)\n        tmp.write(tree_value)\n        tmp.close()\n        tree_path = tmp.name\n    else:\n        raise ValueError(f\"tree is neither an existing file nor a Newick string: {tree_value[:80]!r}\")\n\n    from Bio import Phylo\n    try:\n        t = Phylo.read(tree_path, \"newick\")\n    except Exception as exc:\n        raise ValueError(f\"could not parse Newick input: {exc}\")\n\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n\n    terminals = t.get_terminals()\n    n = len(terminals)\n    if n < 2:\n        raise ValueError(\"tree must contain at least two taxa to render\")\n    highlight_set = set()\n    if highlight:\n        highlight_set = set(x.strip() for x in highlight.split(\",\") if x.strip())\n    leaf_names = set(leaf.name for leaf in terminals)\n    missing = sorted(x for x in highlight_set if x not in leaf_names)\n    if missing:\n        progress(10, f\"warning \u2014 highlight taxa not in tree: {missing}\")\n\n    ypos = {}\n    for i, leaf in enumerate(terminals):\n        ypos[id(leaf)] = float(n - i)\n    for clade in t.find_clades(order=\"postorder\"):\n        if clade.clades:\n            ys = [ypos[id(c)] for c in clade.clades]\n            ypos[id(clade)] = sum(ys) / len(ys)\n\n    xpos = {id(t.root): 0.0}\n    stack = [t.root]\n    while stack:\n        clade = stack.pop()\n        for c in clade.clades:\n            xpos[id(c)] = xpos[id(clade)] + (c.branch_length or 0.0)\n            stack.append(c)\n    if max(xpos.values()) == 0:\n        xpos = {id(t.root): 0.0}\n        stack = [t.root]\n        while stack:\n            clade = stack.pop()\n            for c in clade.clades:\n                xpos[id(c)] = xpos[id(clade)] + 1.0\n                stack.append(c)\n    max_x = max(xpos.values())\n\n    progress(40, \"drawing cladogram\")\n    height = max(2.5, 0.4 * n + 1.0)\n    fig, ax = plt.subplots(figsize=(8, height))\n    for clade in t.find_clades():\n        x = xpos[id(clade)]\n        if clade.clades:\n            ys = [ypos[id(c)] for c in clade.clades]\n            ax.plot([x, x], [min(ys), max(ys)], color=\"black\", linewidth=1.2)\n            for c in clade.clades:\n                ax.plot([x, xpos[id(c)]], [ypos[id(c)], ypos[id(c)]], color=\"black\", linewidth=1.2)\n            conf = clade.confidence\n            if conf is not None:\n                if float(conf) == int(conf):\n                    support = str(int(conf))\n                else:\n                    support = f\"{conf:.2f}\"\n                ax.text(x, ypos[id(clade)] + 0.12, support, fontsize=7, ha=\"right\", va=\"bottom\", color=\"dimgray\")\n        else:\n            name = clade.name or \"\"\n            color = \"crimson\" if name in highlight_set else \"black\"\n            ax.text(x + max_x * 0.015, ypos[id(clade)], name, fontsize=9, va=\"center\", color=color)\n\n    ax.set_xlim(0, max_x * 1.45)\n    ax.set_ylim(0.3, n + 0.7)\n    ax.axis(\"off\")\n    fig.tight_layout()\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    fig.savefig(out_path, dpi=200)\n    plt.close(fig)\n    progress(100, \"done\")\n    return {\"figure\": out_path, \"n_taxa\": n}",
+        "function_name": "tree_render",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/medium/ph-m01/tree.png"
+      },
+      "kind": "script",
+      "label": "Tree: Render",
+      "origin": "custom:node_ph0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "tree",
+          "name": "tree",
+          "dtype": "file",
+          "description": "Newick tree to render \u2014 file path or inline Newick string (required)",
+          "role": "data"
+        },
+        {
+          "id": "highlight",
+          "name": "highlight",
+          "dtype": "string",
+          "description": "optional comma-separated taxon names to draw in red (e.g. the outgroup)",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink ending in .png or .pdf",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "figure",
+          "name": "figure",
+          "dtype": "file",
+          "description": "rendered tree figure (png or pdf)"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "number of taxa in the rendered tree"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_fasta.value",
+      "to": "mafft.fasta"
+    },
+    {
+      "from": "mafft.alignment",
+      "to": "stats.alignment"
+    },
+    {
+      "from": "mafft.alignment",
+      "to": "trimal.alignment"
+    },
+    {
+      "from": "trimal.trimmed",
+      "to": "iqtree.alignment"
+    },
+    {
+      "from": "iqtree.treefile",
+      "to": "root.tree"
+    },
+    {
+      "from": "root.rooted",
+      "to": "render.tree"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,1773 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24c22fd00427b74",
+  "name": "epigen-l1005-multi-layer-epigenetic-regulatory-an",
+  "meta": {
+    "created": "2026-12-06T16:14:51.136Z",
+    "modified": "2026-12-06T16:14:51.136Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "bismark_bisulfite_align",
+      "ref": "custom:node_me0001",
+      "title": "Bismark: Bisulfite Align",
+      "params": {
+        "code": "def methylation_bismark_align(genome_dir=\"\", fastq_r1=\"\", fastq_r2=\"\", non_directional=False, parallel=1, extra_args=\"\", timeout=7200, out_bam=\"bismark_aligned.bam\", out_report=\"bismark_align_report.txt\", out_log=\"bismark_align.log\"):\n    \"\"\"Align bisulfite reads with the Bismark suite (bismark --genome ...). Single-end or paired-end; the produced BAM and alignment report are collected into stable output paths. Requires the bismark executable plus bowtie2/hisat2 indexes prepared with bismark prepare.\"\"\"\n    import os, glob, shutil, subprocess\n\n    if not genome_dir or not os.path.isdir(genome_dir):\n        raise ValueError(\"genome_dir is not a directory: %r; point it at a genome folder prepared with 'bismark prepare' (must contain the fasta plus bisulfite index subdirectories)\" % str(genome_dir))\n    if not fastq_r1 or not os.path.isfile(fastq_r1):\n        raise ValueError(\"fastq_r1 is not a file: %r; wire a bisulfite fastq(.gz)\" % str(fastq_r1))\n    if fastq_r2 and not os.path.isfile(fastq_r2):\n        raise ValueError(\"fastq_r2 is given but not a file: %r\" % str(fastq_r2))\n    parallel = int(parallel)\n    if not (1 <= parallel <= 64):\n        raise ValueError(\"parallel must be 1-64; beware each parallel lane multiplies memory use (Bismark's own warning)\")\n    timeout = float(timeout)\n    if timeout <= 0:\n        raise ValueError(\"timeout must be positive seconds\")\n\n    bismark = shutil.which(\"bismark\")\n    if not bismark:\n        raise RuntimeError(\"bismark executable not found on PATH; install the methylation pack environment (install.sh installs bismark + bowtie2 from bioconda) or load the module first\")\n\n    workdir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    def _out(p):\n        return p if os.path.isabs(p) else os.path.join(workdir, p)\n\n    run_dir = os.path.join(workdir, \"bismark_run\")\n    os.makedirs(run_dir, exist_ok=True)\n\n    cmd = [bismark, \"--genome\", os.path.abspath(genome_dir), \"-o\", run_dir]\n    if non_directional:\n        cmd.append(\"--non_directional\")\n    if parallel > 1:\n        cmd += [\"--parallel\", str(parallel)]\n    if extra_args.strip():\n        cmd += extra_args.split()\n    if fastq_r2:\n        cmd += [\"-1\", os.path.abspath(fastq_r1), \"-2\", os.path.abspath(fastq_r2)]\n    else:\n        cmd.append(os.path.abspath(fastq_r1))\n\n    progress(20, \"running bismark alignment\")\n    log_path = _out(out_log)\n    try:\n        proc = subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=run_dir, timeout=timeout)\n        log_text = proc.stdout + \"\\n--- stderr ---\\n\" + proc.stderr\n    except subprocess.CalledProcessError as exc:\n        log_text = (exc.stdout or \"\") + \"\\n--- stderr ---\\n\" + (exc.stderr or \"\")\n        with open(log_path, \"w\") as fh:\n            fh.write(\"command: \" + \" \".join(cmd) + \"\\n\\n\" + log_text)\n        tail = \"\\n\".join((exc.stderr or exc.stdout or \"\").splitlines()[-15:])\n        raise RuntimeError(\"bismark alignment failed (exit %s); last log lines:\\n%s\\n(full log: %s)\" % (exc.returncode, tail, log_path)) from exc\n    except subprocess.TimeoutExpired as exc:\n        raise RuntimeError(\"bismark alignment exceeded timeout of %s s; raise the timeout or reduce input size\" % timeout) from exc\n    with open(log_path, \"w\") as fh:\n        fh.write(\"command: \" + \" \".join(cmd) + \"\\n\\n\" + log_text)\n\n    progress(70, \"collecting outputs\")\n    bams = sorted(glob.glob(os.path.join(run_dir, \"*_bismark*.bam\")))\n    if not bams:\n        raise RuntimeError(\"bismark exited 0 but no *_bismark*.bam was produced in %s; inspect the log %s\" % (run_dir, log_path))\n    bam_path = _out(out_bam)\n    os.makedirs(os.path.dirname(os.path.abspath(bam_path)), exist_ok=True)\n    shutil.copyfile(bams[0], bam_path)\n    reports = sorted(glob.glob(os.path.join(run_dir, \"*_report.txt\")) + glob.glob(os.path.join(run_dir, \"*report*.txt\")))\n    report_path = \"\"\n    if reports:\n        report_path = _out(out_report)\n        shutil.copyfile(reports[0], report_path)\n    progress(100, \"done\")\n    return {\n        \"bam\": bam_path,\n        \"report\": report_path,\n        \"log\": log_path,\n        \"n_bam_files\": len(bams),\n        \"command\": \" \".join(cmd),\n        \"status\": \"ok\",\n    }\n",
+        "function_name": "methylation_bismark_align",
+        "genome_dir": "~/workspace/data/methylation-demo/bismark_genome",
+        "parallel": 2,
+        "extra_args": "--bowtie2 --path_to_bowtie2 ~/envs/chip-biostudio/bin",
+        "out_log": "~/workspace/results/T1005/bismark_bisulfite_align.txt",
+        "out_bam": "~/workspace/results/T1005/bismark_bisulfite_align.txt",
+        "out_report": "~/workspace/results/T1005/bismark_bisulfite_align.txt"
+      },
+      "desc": "Bismark: Bisulfite Align \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "Bismark: Bisulfite Align",
+      "origin": "custom:node_me0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "genome_dir",
+          "name": "genome_dir",
+          "dtype": "string",
+          "description": "genome folder prepared with bismark prepare",
+          "role": "param"
+        },
+        {
+          "id": "fastq_r1",
+          "name": "fastq_r1",
+          "dtype": "file",
+          "description": "read 1 fastq(.gz)",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "optional read 2 fastq(.gz) for paired-end",
+          "role": "data"
+        },
+        {
+          "id": "non_directional",
+          "name": "non_directional",
+          "dtype": "bool",
+          "description": "use all four strand alignments for non-directional libraries",
+          "role": "param"
+        },
+        {
+          "id": "parallel",
+          "name": "parallel",
+          "dtype": "int",
+          "description": "bismark --parallel lanes (memory multiplies per lane)",
+          "role": "param"
+        },
+        {
+          "id": "extra_args",
+          "name": "extra_args",
+          "dtype": "string",
+          "description": "extra bismark CLI flags",
+          "role": "param"
+        },
+        {
+          "id": "timeout",
+          "name": "timeout",
+          "dtype": "int",
+          "description": "wall-clock timeout seconds",
+          "role": "param"
+        },
+        {
+          "id": "out_bam",
+          "name": "out_bam",
+          "dtype": "file",
+          "description": "collected alignment BAM",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "collected alignment report txt",
+          "role": "sink"
+        },
+        {
+          "id": "out_log",
+          "name": "out_log",
+          "dtype": "string",
+          "description": "full stdout/stderr log",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "bam",
+          "name": "bam",
+          "dtype": "file",
+          "description": "alignment BAM"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "alignment report txt"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "run log"
+        },
+        {
+          "id": "n_bam_files",
+          "name": "n_bam_files",
+          "dtype": "int",
+          "description": "bam files produced"
+        },
+        {
+          "id": "command",
+          "name": "command",
+          "dtype": "string",
+          "description": "exact command line"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 424
+      }
+    },
+    {
+      "id": "bismark_methylation_extracto",
+      "ref": "custom:node_me0002",
+      "title": "Bismark: Methylation Extractor",
+      "params": {
+        "code": "def methylation_bismark_extract(bam=\"\", paired_end=False, bedgraph=True, comprehensive=True, gzip_output=True, merge_non_cpg=False, cytosine_report=False, extract_genome_dir=\"\", multicore=1, extra_args=\"\", timeout=7200, out_manifest=\"bismark_extract_manifest.csv\", out_log=\"bismark_extract.log\"):\n    \"\"\"Extract per-cytosine methylation calls from a Bismark alignment BAM with 'bismark extract' \u2014 context-split call files plus optional bedGraph/coverage (and genome-wide cytosine report). Writes a manifest CSV of every produced file with format/role columns.\"\"\"\n    import os, glob, shutil, subprocess\n\n    if not bam or not os.path.isfile(bam):\n        raise ValueError(\"bam is not a file: %r; wire a Bismark alignment BAM/SAM (e.g. from Bismark: Bisulfite Align)\" % str(bam))\n    multicore = int(multicore)\n    if not (1 <= multicore <= 32):\n        raise ValueError(\"multicore must be 1-32\")\n    timeout = float(timeout)\n    if timeout <= 0:\n        raise ValueError(\"timeout must be positive seconds\")\n    if cytosine_report and (not extract_genome_dir or not os.path.isdir(extract_genome_dir)):\n        raise ValueError(\"cytosine_report=True needs extract_genome_dir pointing at the bismark-prepared genome folder used for alignment\")\n\n    low = str(bam).lower()\n    if low.endswith(\".bam\"):\n        with open(bam, \"rb\") as fh:\n            magic = fh.read(2)\n        if magic != b\"\\x1f\\x8b\":\n            raise ValueError(\"bam has a .bam extension but is not gzip/BGZF compressed \u2014 not a valid BAM file\")\n    elif low.endswith(\".cram\"):\n        with open(bam, \"rb\") as fh:\n            magic = fh.read(4)\n        if magic != b\"CRAM\":\n            raise ValueError(\"bam has a .cram extension but lacks the CRAM magic header \u2014 not a valid CRAM file\")\n    elif low.endswith(\".sam\"):\n        n_aligned = 0\n        n_with_xm = 0\n        with open(bam, encoding=\"utf-8\", errors=\"replace\") as fh:\n            for ln, line in enumerate(fh):\n                if line.startswith(\"@\"):\n                    continue\n                if not line.strip():\n                    continue\n                n_aligned += 1\n                if \"XM:Z:\" in line:\n                    n_with_xm += 1\n                if n_aligned >= 50 or ln > 5000:\n                    break\n        if n_aligned > 0 and n_with_xm == 0:\n            raise ValueError(\"input SAM has no XM:Z methylation-call tags in the first %d alignment records \u2014 this is not a Bismark alignment file. Align with Bismark: Bisulfite Align first (or use --allow_discordant-style input carrying XM/XR/XG tags)\" % n_aligned)\n    else:\n        raise ValueError(\"bam must end in .bam/.sam/.cram \u2014 got %r\" % str(bam))\n\n    bismark = shutil.which(\"bismark\")\n    if not bismark:\n        raise RuntimeError(\"bismark executable not found on PATH; install the methylation pack environment (install.sh installs bismark from bioconda) or load the module first\")\n\n    workdir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    def _out(p):\n        return p if os.path.isabs(p) else os.path.join(workdir, p)\n\n    run_dir = os.path.join(workdir, \"bismark_extract_run\")\n    os.makedirs(run_dir, exist_ok=True)\n\n    cmd = [bismark, \"extract\"]\n    cmd.append(\"-p\" if paired_end else \"-s\")\n    if bedgraph:\n        cmd.append(\"--bedGraph\")\n    if comprehensive:\n        cmd.append(\"--comprehensive\")\n    if gzip_output:\n        cmd.append(\"--gzip\")\n    if merge_non_cpg:\n        cmd.append(\"--merge_non_CpG\")\n    if multicore > 1:\n        cmd += [\"--multicore\", str(multicore)]\n    if cytosine_report:\n        cmd += [\"--cytosine_report\", \"--genome_folder\", os.path.abspath(extract_genome_dir)]\n    if extra_args.strip():\n        cmd += extra_args.split()\n    cmd += [\"-o\", run_dir, os.path.abspath(bam)]\n\n    progress(20, \"running bismark extract\")\n    log_path = _out(out_log)\n    try:\n        proc = subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=run_dir, timeout=timeout)\n        log_text = proc.stdout + \"\\n--- stderr ---\\n\" + proc.stderr\n    except subprocess.CalledProcessError as exc:\n        log_text = (exc.stdout or \"\") + \"\\n--- stderr ---\\n\" + (exc.stderr or \"\")\n        with open(log_path, \"w\") as fh:\n            fh.write(\"command: \" + \" \".join(cmd) + \"\\n\\n\" + log_text)\n        tail = \"\\n\".join((exc.stderr or exc.stdout or \"\").splitlines()[-15:])\n        raise RuntimeError(\"bismark extract failed (exit %s); last log lines:\\n%s\\n(full log: %s)\" % (exc.returncode, tail, log_path)) from exc\n    except subprocess.TimeoutExpired as exc:\n        raise RuntimeError(\"bismark extract exceeded timeout of %s s; raise the timeout or use more multicore lanes\" % timeout) from exc\n    with open(log_path, \"w\") as fh:\n        fh.write(\"command: \" + \" \".join(cmd) + \"\\n\\n\" + log_text)\n\n    progress(70, \"collecting outputs\")\n    produced = sorted(p for p in glob.glob(os.path.join(run_dir, \"*\")) if os.path.isfile(p))\n    if not produced:\n        raise RuntimeError(\"bismark extract exited 0 but produced no files in %s; inspect the log %s\" % (run_dir, log_path))\n\n    import csv as _csv\n    def _role(path):\n        n = os.path.basename(path).lower()\n        if n.endswith(\".bedgraph.gz\") or n.endswith(\".bedgraph\"):\n            return \"bedgraph\"\n        if \".cov\" in n and \"cytosine\" not in n:\n            return \"coverage\"\n        if \"cytosine_report\" in n or \"cpg_report\" in n or \"cytosine\" in n:\n            return \"cytosine_report\"\n        if n.startswith(\"cpg_\") or n.startswith(\"chg_\") or n.startswith(\"chh_\") or n.startswith(\"non_cpg\"):\n            return \"context_calls\"\n        if \"mbias\" in n:\n            return \"mbias\"\n        if \"splitting_report\" in n:\n            return \"splitting_report\"\n        return \"other\"\n    man_path = _out(out_manifest)\n    os.makedirs(os.path.dirname(os.path.abspath(man_path)), exist_ok=True)\n    with open(man_path, \"w\", newline=\"\") as fh:\n        w = _csv.writer(fh)\n        w.writerow([\"file\", \"name\", \"role\", \"bytes\"])\n        for p in produced:\n            w.writerow([p, os.path.basename(p), _role(p), os.path.getsize(p)])\n\n    coverage = next((p for p in produced if _role(p) == \"coverage\"), \"\")\n    bedgraph_file = next((p for p in produced if _role(p) == \"bedgraph\"), \"\")\n    progress(100, \"done\")\n    return {\n        \"manifest\": man_path,\n        \"log\": log_path,\n        \"coverage_file\": coverage,\n        \"bedgraph_file\": bedgraph_file,\n        \"n_files\": len(produced),\n        \"command\": \" \".join(cmd),\n        \"status\": \"ok\",\n    }\n",
+        "function_name": "methylation_bismark_extract",
+        "paired_end": true,
+        "bedgraph": true,
+        "gzip_output": true,
+        "cytosine_report": false,
+        "extract_genome_dir": "~/workspace/data/methylation-demo/bismark_genome",
+        "multicore": 2,
+        "out_log": "~/workspace/results/T1005/bismark_methylation_extractor.txt",
+        "out_manifest": "~/workspace/results/T1005/bismark_methylation_extractor.txt"
+      },
+      "desc": "Bismark: Methylation Extractor \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "Bismark: Methylation Extractor",
+      "origin": "custom:node_me0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "bam",
+          "name": "bam",
+          "dtype": "file",
+          "description": "Bismark alignment BAM/SAM",
+          "role": "data"
+        },
+        {
+          "id": "paired_end",
+          "name": "paired_end",
+          "dtype": "bool",
+          "description": "paired-end input (-p); default single-end (-s)",
+          "role": "param"
+        },
+        {
+          "id": "bedgraph",
+          "name": "bedgraph",
+          "dtype": "bool",
+          "description": "produce bedGraph + coverage files (--bedGraph)",
+          "role": "param"
+        },
+        {
+          "id": "comprehensive",
+          "name": "comprehensive",
+          "dtype": "bool",
+          "description": "merge strands per context (--comprehensive)",
+          "role": "param"
+        },
+        {
+          "id": "gzip_output",
+          "name": "gzip_output",
+          "dtype": "bool",
+          "description": "gzip outputs (--gzip)",
+          "role": "param"
+        },
+        {
+          "id": "merge_non_cpg",
+          "name": "merge_non_cpg",
+          "dtype": "bool",
+          "description": "merge CHG+CHH into non-CpG context",
+          "role": "param"
+        },
+        {
+          "id": "cytosine_report",
+          "name": "cytosine_report",
+          "dtype": "bool",
+          "description": "genome-wide cytosine report (--cytosine_report)",
+          "role": "param"
+        },
+        {
+          "id": "extract_genome_dir",
+          "name": "extract_genome_dir",
+          "dtype": "string",
+          "description": "bismark-prepared genome folder \u2014 required when cytosine_report",
+          "role": "param"
+        },
+        {
+          "id": "multicore",
+          "name": "multicore",
+          "dtype": "int",
+          "description": "extractor --multicore lanes",
+          "role": "param"
+        },
+        {
+          "id": "extra_args",
+          "name": "extra_args",
+          "dtype": "string",
+          "description": "extra extractor CLI flags",
+          "role": "param"
+        },
+        {
+          "id": "timeout",
+          "name": "timeout",
+          "dtype": "int",
+          "description": "wall-clock timeout seconds",
+          "role": "param"
+        },
+        {
+          "id": "out_manifest",
+          "name": "out_manifest",
+          "dtype": "file",
+          "description": "produced-files manifest CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_log",
+          "name": "out_log",
+          "dtype": "string",
+          "description": "full stdout/stderr log",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "manifest",
+          "name": "manifest",
+          "dtype": "file",
+          "description": "produced-files manifest CSV"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "run log"
+        },
+        {
+          "id": "coverage_file",
+          "name": "coverage_file",
+          "dtype": "file",
+          "description": "first coverage file path (empty if none)"
+        },
+        {
+          "id": "bedgraph_file",
+          "name": "bedgraph_file",
+          "dtype": "file",
+          "description": "first bedGraph file path (empty if none)"
+        },
+        {
+          "id": "n_files",
+          "name": "n_files",
+          "dtype": "int",
+          "description": "files produced"
+        },
+        {
+          "id": "command",
+          "name": "command",
+          "dtype": "string",
+          "description": "exact command line"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "methylation_ingest_bismark_c",
+      "ref": "custom:node_me0003",
+      "title": "Methylation: Ingest Bismark Coverage",
+      "params": {
+        "code": "def methylation_ingest_coverage(coverage_files=\"\", sample_names=\"\", min_coverage=1, out_beta=\"methyl_beta_matrix.csv\", out_counts=\"methyl_coverage_matrix.csv\", out_summary=\"methyl_ingest_summary.csv\"):\n    \"\"\"Ingest one or more Bismark coverage files (chrom/start/end/pct/count_meth/count_unmeth) into the pack-wide matrix contract: a probe x sample beta matrix plus a coverage matrix keyed by cpg_<chrom>_<pos>. Beta values are recomputed from counts, never parsed from the rounded pct column.\"\"\"\n    import os, gzip\n    import pandas as pd\n\n    if not coverage_files or not str(coverage_files).strip():\n        raise ValueError(\"coverage_files is required: comma-separated Bismark coverage files (.cov/.cov.gz) with columns chrom,start,end,pct,count_meth,count_unmeth\")\n    paths = [p.strip() for p in str(coverage_files).split(\",\") if p.strip()]\n    for p in paths:\n        if not os.path.isfile(p):\n            raise ValueError(\"coverage_files entry is not a file: \" + p)\n    min_coverage = int(min_coverage)\n    if min_coverage < 1:\n        raise ValueError(\"min_coverage must be at least 1 (loci below this depth get empty beta, never interpreted)\")\n\n    names = [n.strip() for n in str(sample_names).split(\",\") if n.strip()] if sample_names.strip() else []\n    if names and len(names) != len(paths):\n        raise ValueError(\"sample_names count (%d) must match coverage_files count (%d)\" % (len(names), len(paths)))\n    if not names:\n        names = []\n        for p in paths:\n            base = os.path.basename(p)\n            for suf in (\".cov.gz\", \".cov\", \".txt.gz\", \".txt\"):\n                if base.endswith(suf):\n                    base = base[: -len(suf)]\n                    break\n            names.append(base)\n    if len(set(names)) != len(names):\n        raise ValueError(\"sample names must be unique; got %s \u2014 pass explicit sample_names\" % names)\n\n    workdir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    def _out(p):\n        return p if os.path.isabs(p) else os.path.join(workdir, p)\n\n    def _open(p):\n        return gzip.open(p, \"rt\") if str(p).endswith(\".gz\") else open(p)\n\n    progress(10, \"parsing coverage files\")\n    per_sample = {}\n    stats = []\n    for name, path in zip(names, paths):\n        sites = {}\n        n_lines = 0\n        with _open(path) as fh:\n            for ln, line in enumerate(fh, 1):\n                line = line.rstrip(\"\\n\")\n                if not line or line.startswith(\"#\") or line.startswith(\"track\"):\n                    continue\n                f = line.split(\"\\t\")\n                if len(f) < 6:\n                    f = line.split()\n                if len(f) < 6:\n                    if ln == 1 or n_lines == 0:\n                        raise ValueError(\"file %s line %d has %d fields; expected the 6-column Bismark coverage format chrom,start,end,pct,count_meth,count_unmeth (run 'bismark extract --bedGraph' to produce it \u2014 4-column bedGraph lacks the count columns)\" % (os.path.basename(path), ln, len(f)))\n                    continue\n                try:\n                    chrom = f[0]\n                    pos = int(f[1])\n                    cmeth = int(float(f[4]))\n                    cunmeth = int(float(f[5]))\n                except (ValueError, IndexError) as exc:\n                    raise ValueError(\"file %s line %d is not parseable as coverage columns: %r (%s)\" % (os.path.basename(path), ln, line[:80], exc)) from exc\n                cov = cmeth + cunmeth\n                key = (chrom, pos)\n                if key in sites:\n                    om, ou = sites[key]\n                    sites[key] = (om + cmeth, ou + cunmeth)\n                else:\n                    sites[key] = (cmeth, cunmeth)\n                n_lines += 1\n        if not n_lines:\n            raise ValueError(\"no coverage rows parsed from %s \u2014 empty or wrong-format file\" % path)\n        per_sample[name] = sites\n        covs = [m + u for m, u in sites.values()]\n        stats.append({\n            \"sample\": name,\n            \"n_sites_total\": len(sites),\n            \"n_sites_min_coverage\": sum(1 for c in covs if c >= min_coverage),\n            \"mean_coverage\": round(sum(covs) / len(covs), 3) if covs else 0.0,\n            \"max_coverage\": max(covs) if covs else 0,\n        })\n\n    all_keys = sorted(set().union(*[set(s) for s in per_sample.values()]))\n    if not all_keys:\n        raise ValueError(\"no CpG sites found across any input file\")\n\n    progress(50, \"building matrices\")\n    rows_beta = []\n    rows_cov = []\n    for chrom, pos in all_keys:\n        pid = \"cpg_%s_%d\" % (chrom, pos)\n        rb = {\"probe_id\": pid, \"chrom\": chrom, \"pos\": pos}\n        rc = {\"probe_id\": pid, \"chrom\": chrom, \"pos\": pos}\n        for name in names:\n            got = per_sample[name].get((chrom, pos))\n            if got is None:\n                rb[name] = \"\"\n                rc[name] = 0\n            else:\n                m, u = got\n                cov = m + u\n                rc[name] = cov\n                rb[name] = round(m / cov, 6) if cov >= min_coverage and cov > 0 else \"\"\n        rows_beta.append(rb)\n        rows_cov.append(rc)\n\n    bdf = pd.DataFrame(rows_beta)\n    cdf = pd.DataFrame(rows_cov)\n    bpath = _out(out_beta)\n    cpath = _out(out_counts)\n    spath = _out(out_summary)\n    for pth in (bpath, cpath, spath):\n        os.makedirs(os.path.dirname(os.path.abspath(pth)), exist_ok=True)\n    bdf.to_csv(bpath, index=False)\n    cdf.to_csv(cpath, index=False)\n    sdf = pd.DataFrame(stats)\n    sdf[\"mean_beta\"] = [\n        round(sum(float(per_sample[nm][k][0]) / (per_sample[nm][k][0] + per_sample[nm][k][1])\n                   for k in per_sample[nm] if per_sample[nm][k][0] + per_sample[nm][k][1] >= min_coverage)\n              / max(1, sum(1 for k in per_sample[nm] if per_sample[nm][k][0] + per_sample[nm][k][1] >= min_coverage)), 4)\n        for nm in sdf[\"sample\"]\n    ]\n    sdf.to_csv(spath, index=False)\n    progress(100, \"done\")\n    mean_cov_all = round(float(sdf[\"mean_coverage\"].mean()), 3) if len(sdf) else 0.0\n    return {\n        \"beta_matrix\": bpath,\n        \"coverage_matrix\": cpath,\n        \"summary\": spath,\n        \"n_sites\": int(len(all_keys)),\n        \"n_samples\": int(len(names)),\n        \"mean_coverage\": mean_cov_all,\n    }\n",
+        "function_name": "methylation_ingest_coverage",
+        "sample_names": "young_1,young_2,aged_1,aged_2",
+        "min_coverage": 5,
+        "out_counts": "~/workspace/results/T1005/methylation_ingest_bismark_cov.txt",
+        "out_beta": "~/workspace/results/T1005/methylation_ingest_bismark_cov.txt",
+        "out_summary": "~/workspace/results/T1005/methylation_ingest_bismark_cov.csv"
+      },
+      "desc": "Methylation: Ingest Bismark Coverage \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "Methylation: Ingest Bismark Coverage",
+      "origin": "custom:node_me0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "coverage_files",
+          "name": "coverage_files",
+          "dtype": "string",
+          "description": "comma-separated .cov(.gz) files, 6-column bismark coverage format",
+          "role": "param"
+        },
+        {
+          "id": "sample_names",
+          "name": "sample_names",
+          "dtype": "string",
+          "description": "optional comma-separated sample names; default file basenames",
+          "role": "param"
+        },
+        {
+          "id": "min_coverage",
+          "name": "min_coverage",
+          "dtype": "int",
+          "description": "minimum read depth for a beta value to be reported",
+          "role": "param"
+        },
+        {
+          "id": "out_beta",
+          "name": "out_beta",
+          "dtype": "file",
+          "description": "beta matrix CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_counts",
+          "name": "out_counts",
+          "dtype": "file",
+          "description": "coverage matrix CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "per-sample ingest summary CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "beta_matrix",
+          "name": "beta_matrix",
+          "dtype": "file",
+          "description": "beta matrix CSV"
+        },
+        {
+          "id": "coverage_matrix",
+          "name": "coverage_matrix",
+          "dtype": "file",
+          "description": "coverage matrix CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "ingest summary CSV"
+        },
+        {
+          "id": "n_sites",
+          "name": "n_sites",
+          "dtype": "int",
+          "description": "union CpG sites"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "samples ingested"
+        },
+        {
+          "id": "mean_coverage",
+          "name": "mean_coverage",
+          "dtype": "float",
+          "description": "mean depth across samples"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "methylation_dmp_dmr_calling",
+      "ref": "custom:node_me0006",
+      "title": "Methylation: DMP/DMR Calling",
+      "params": {
+        "code": "def methylation_dmp_dmr(beta_matrix=\"\", design=\"\", use_mvalues=True, padj_threshold=0.05, min_beta_diff=0.0, dmr_max_gap=500, dmr_min_probes=3, dmr_pvalue=0.05, offset=0.001, out_dmp=\"methyl_dmp.csv\", out_dmr=\"methyl_dmr.csv\", out_summary=\"methyl_dmp_summary.json\"):\n    \"\"\"Probe-wise differential methylation (Welch t-test on M values by default) between the two groups in a design sheet, Benjamini-Hochberg FDR, then regional aggregation of consistent-direction significant probes into DMRs. Regional DMRs \u2014 never single noisy probes \u2014 are the reportable unit.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n\n    if not beta_matrix or not os.path.isfile(beta_matrix):\n        raise ValueError(\"beta_matrix is not a file: %r; wire a (QC-filtered) probe x sample beta CSV\" % str(beta_matrix))\n    if not design or not os.path.isfile(design):\n        raise ValueError(\"design is not a file: %r; wire a CSV with columns sample,group (exactly two groups)\" % str(design))\n    padj_threshold = float(padj_threshold)\n    if not (0 < padj_threshold <= 1):\n        raise ValueError(\"padj_threshold must be in (0,1]\")\n    min_beta_diff = float(min_beta_diff)\n    if min_beta_diff < 0:\n        raise ValueError(\"min_beta_diff must be >= 0\")\n    dmr_max_gap = int(dmr_max_gap)\n    if dmr_max_gap < 1:\n        raise ValueError(\"dmr_max_gap must be at least 1 bp\")\n    dmr_min_probes = int(dmr_min_probes)\n    if dmr_min_probes < 2:\n        raise ValueError(\"dmr_min_probes must be at least 2 \u2014 a one-probe 'DMR' is just a DMP\")\n    dmr_pvalue = float(dmr_pvalue)\n    if not (0 < dmr_pvalue <= 1):\n        raise ValueError(\"dmr_pvalue must be in (0,1]\")\n    offset = float(offset)\n    if not (0 < offset < 0.5):\n        raise ValueError(\"offset must be in (0, 0.5)\")\n\n    workdir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    def _out(p):\n        return p if os.path.isabs(p) else os.path.join(workdir, p)\n\n    df = pd.read_csv(beta_matrix, sep=None, engine=\"python\")\n    need = [\"probe_id\", \"chrom\", \"pos\"]\n    miss = [c for c in need if c not in df.columns]\n    if miss:\n        raise ValueError(\"beta_matrix is missing required columns %s\" % miss)\n    samples = [c for c in df.columns if c not in need]\n    if len(samples) < 4:\n        raise ValueError(\"need at least 4 sample columns for a two-group comparison with replicates; got %s\" % samples)\n\n    dd = pd.read_csv(design, sep=None, engine=\"python\")\n    dd.columns = [str(c).strip().lower() for c in dd.columns]\n    if \"sample\" not in dd.columns or \"group\" not in dd.columns:\n        raise ValueError(\"design CSV needs columns sample,group \u2014 got %s\" % list(dd.columns))\n    dd = dd.dropna(subset=[\"sample\", \"group\"])\n    groups = list(dict.fromkeys(dd[\"group\"].astype(str)))\n    if len(groups) != 2:\n        raise ValueError(\"design must contain exactly two groups for this node; got %s \u2014 split multi-group designs into pairwise runs\" % groups)\n    ga, gb = groups[0], groups[1]\n    sa = [s for s in dd.loc[dd[\"group\"].astype(str) == ga, \"sample\"].astype(str) if s in samples]\n    sb = [s for s in dd.loc[dd[\"group\"].astype(str) == gb, \"sample\"].astype(str) if s in samples]\n    missing_in_matrix = [s for s in dd[\"sample\"].astype(str) if s not in samples]\n    if len(sa) < 2 or len(sb) < 2:\n        raise ValueError(\"each group needs >=2 samples present in the beta matrix; %s has %d, %s has %d. design samples missing from matrix: %s\" % (ga, len(sa), gb, len(sb), missing_in_matrix))\n    if len(df) < 5:\n        raise ValueError(\"beta matrix has only %d probes \u2014 too few for meaningful multiple testing\" % len(df))\n\n    progress(20, \"computing probe-wise statistics\")\n    from scipy import stats as _stats\n    vals = df[samples].apply(pd.to_numeric, errors=\"coerce\")\n    arr = vals.to_numpy(dtype=float)\n    arr = np.clip(arr, 0.0, 1.0)\n    if use_mvalues:\n        x = np.log2((arr + offset) / (1.0 - arr + offset))\n    else:\n        x = arr.copy()\n    idx_a = [samples.index(s) for s in sa]\n    idx_b = [samples.index(s) for s in sb]\n\n    recs = []\n    for i in range(len(df)):\n        xa = x[i, idx_a]\n        xb = x[i, idx_b]\n        ba = arr[i, idx_a]\n        bb = arr[i, idx_b]\n        xa = xa[np.isfinite(xa)]\n        xb = xb[np.isfinite(xb)]\n        ba = ba[np.isfinite(ba)]\n        bb = bb[np.isfinite(bb)]\n        if len(xa) < 2 or len(xb) < 2 or len(ba) < 2 or len(bb) < 2:\n            recs.append({\"probe_id\": df[\"probe_id\"].iloc[i], \"chrom\": df[\"chrom\"].iloc[i], \"pos\": int(df[\"pos\"].iloc[i]),\n                         \"diff_beta\": np.nan, \"t_stat\": np.nan, \"pvalue\": np.nan, \"n_a\": len(xa), \"n_b\": len(xb), \"status\": \"too_few_measurements\"})\n            continue\n        va = np.var(xa, ddof=1)\n        vb = np.var(xb, ddof=1)\n        if va == 0 and vb == 0:\n            if float(np.mean(xb)) == float(np.mean(xa)):\n                recs.append({\"probe_id\": df[\"probe_id\"].iloc[i], \"chrom\": df[\"chrom\"].iloc[i], \"pos\": int(df[\"pos\"].iloc[i]),\n                             \"diff_beta\": round(float(np.mean(bb) - np.mean(ba)), 6), \"t_stat\": 0.0, \"pvalue\": 1.0, \"n_a\": len(xa), \"n_b\": len(xb), \"status\": \"zero_variance\"})\n                continue\n        t, p = _stats.ttest_ind(xb, xa, equal_var=False)\n        if not np.isfinite(p):\n            # both groups have zero variance but different constant means (the only\n            # way ttest_ind yields nan/inf here \u2014 length>=2 and finite inputs are\n            # enforced above): the difference is deterministic, so report the honest\n            # degenerate result rather than letting a nan pvalue silently drop the\n            # probe out of multiple testing\n            t = float(\"inf\") if float(np.mean(xb)) > float(np.mean(xa)) else float(\"-inf\")\n            p = 0.0\n        recs.append({\"probe_id\": df[\"probe_id\"].iloc[i], \"chrom\": df[\"chrom\"].iloc[i], \"pos\": int(df[\"pos\"].iloc[i]),\n                     \"diff_beta\": round(float(np.mean(bb) - np.mean(ba)), 6), \"t_stat\": round(float(t), 4), \"pvalue\": float(p), \"n_a\": len(xa), \"n_b\": len(xb), \"status\": \"tested\"})\n\n    res = pd.DataFrame(recs)\n    tested = res[\"status\"] == \"tested\"\n    pvals = res.loc[tested, \"pvalue\"].to_numpy(dtype=float)\n    n = len(pvals)\n    res[\"padj\"] = np.nan\n    if n:\n        order = np.argsort(pvals)\n        q = np.empty(n)\n        ranked = pvals[order]\n        cummin = 1.0\n        for k in range(n - 1, -1, -1):\n            cummin = min(cummin, ranked[k] * n / (k + 1))\n            q[k] = cummin\n        padj = np.empty(n)\n        padj[order] = np.minimum(q, 1.0)\n        res.loc[tested, \"padj\"] = padj\n    res[\"padj\"] = res[\"padj\"].astype(float)\n    res[\"significant\"] = False\n    sig_mask = tested & (res[\"padj\"] <= padj_threshold) & (res[\"diff_beta\"].abs() >= min_beta_diff)\n    res.loc[sig_mask, \"significant\"] = True\n    res = res.sort_values([\"chrom\", \"pos\"]).reset_index(drop=True)\n    # sort rearranges rows \u2014 rebuild the tested mask against the NEW row order\n    # (boolean Series align by index label, so a pre-sort mask would silently\n    # tag the wrong probes downstream whenever input rows were unsorted)\n    tested = res[\"status\"] == \"tested\"\n\n    dmp_path = _out(out_dmp)\n    os.makedirs(os.path.dirname(os.path.abspath(dmp_path)), exist_ok=True)\n    res.to_csv(dmp_path, index=False)\n\n    progress(60, \"aggregating DMRs\")\n    cand = res[tested & (res[\"pvalue\"] <= dmr_pvalue) & res[\"diff_beta\"].notna() & (res[\"diff_beta\"].abs() >= min_beta_diff)].copy()\n    cand[\"direction\"] = np.where(cand[\"diff_beta\"] > 0, \"hyper\", \"hypo\")\n    dmrs = []\n    for chrom, sub in cand.groupby(\"chrom\"):\n        sub = sub.sort_values(\"pos\")\n        cur = []\n        last_pos = None\n        last_dir = None\n        def flush(cur):\n            if len(cur) >= dmr_min_probes:\n                diffs = [c[\"diff_beta\"] for c in cur]\n                ps = [c[\"pvalue\"] for c in cur]\n                dmrs.append({\n                    \"chrom\": cur[0][\"chrom\"],\n                    \"start\": int(min(c[\"pos\"] for c in cur)),\n                    \"end\": int(max(c[\"pos\"] for c in cur)),\n                    \"n_probes\": len(cur),\n                    \"direction\": cur[0][\"direction\"],\n                    \"mean_diff_beta\": round(float(np.mean(diffs)), 4),\n                    \"min_pvalue\": float(min(ps)),\n                    \"max_pvalue\": float(max(ps)),\n                    \"probes\": \";\".join(c[\"probe_id\"] for c in cur),\n                })\n        for row in sub.to_dict(\"records\"):\n            if cur and row[\"pos\"] - last_pos <= dmr_max_gap and row[\"direction\"] == last_dir:\n                cur.append(row)\n            else:\n                flush(cur)\n                cur = [row]\n            last_pos = row[\"pos\"]\n            last_dir = row[\"direction\"]\n        flush(cur)\n\n    ddf = pd.DataFrame(dmrs, columns=[\"chrom\", \"start\", \"end\", \"n_probes\", \"direction\", \"mean_diff_beta\", \"min_pvalue\", \"max_pvalue\", \"probes\"])\n    dmr_path = _out(out_dmr)\n    ddf.to_csv(dmr_path, index=False)\n\n    summary = {\n        \"group_a\": ga, \"group_b\": gb,\n        \"samples_a\": sa, \"samples_b\": sb,\n        \"statistic\": \"welch_t_on_mvalues\" if use_mvalues else \"welch_t_on_betas\",\n        \"n_probes_total\": int(len(res)),\n        \"n_probes_tested\": int(tested.sum()),\n        \"n_significant\": int(res[\"significant\"].sum()),\n        \"n_dmr_candidates\": int(len(cand)),\n        \"n_dmrs\": int(len(ddf)),\n        \"padj_threshold\": padj_threshold,\n        \"min_beta_diff\": min_beta_diff,\n        \"dmr_max_gap\": dmr_max_gap,\n        \"dmr_min_probes\": dmr_min_probes,\n        \"dmr_pvalue\": dmr_pvalue,\n        \"warning\": \"cell-type composition confounding: array/blood DMPs can reflect proportion shifts rather than regulation \u2014 check with Methylation: Cell-Type Deconvolution\",\n    }\n    spath = _out(out_summary)\n    with open(spath, \"w\") as fh:\n        json.dump(summary, fh, indent=2)\n    progress(100, \"done\")\n    return {\n        \"dmp\": dmp_path,\n        \"dmr\": dmr_path,\n        \"summary\": spath,\n        \"n_probes_tested\": int(tested.sum()),\n        \"n_significant\": int(res[\"significant\"].sum()),\n        \"n_dmrs\": int(len(ddf)),\n    }\n",
+        "function_name": "methylation_dmp_dmr",
+        "use_mvalues": true,
+        "padj_threshold": 0.05,
+        "min_beta_diff": 0.1,
+        "dmr_max_gap": 500,
+        "dmr_min_probes": 3,
+        "dmr_pvalue": 0.05,
+        "out_summary": "~/workspace/results/T1005/methylation_dmp_dmr_calling.csv",
+        "out_dmr": "~/workspace/results/T1005/methylation_dmp_dmr_calling.txt",
+        "out_dmp": "~/workspace/results/T1005/methylation_dmp_dmr_calling.txt"
+      },
+      "desc": "Methylation: DMP/DMR Calling \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "Methylation: DMP/DMR Calling",
+      "origin": "custom:node_me0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "beta_matrix",
+          "name": "beta_matrix",
+          "dtype": "file",
+          "description": "probe x sample beta CSV",
+          "role": "data"
+        },
+        {
+          "id": "design",
+          "name": "design",
+          "dtype": "file",
+          "description": "CSV with sample,group columns \u2014 exactly two groups",
+          "role": "data"
+        },
+        {
+          "id": "use_mvalues",
+          "name": "use_mvalues",
+          "dtype": "bool",
+          "description": "test on M values (default) vs raw betas",
+          "role": "param"
+        },
+        {
+          "id": "padj_threshold",
+          "name": "padj_threshold",
+          "dtype": "float",
+          "description": "BH FDR significance cutoff",
+          "role": "param"
+        },
+        {
+          "id": "min_beta_diff",
+          "name": "min_beta_diff",
+          "dtype": "float",
+          "description": "minimum absolute mean beta difference for significance/DMR candidacy",
+          "role": "param"
+        },
+        {
+          "id": "dmr_max_gap",
+          "name": "dmr_max_gap",
+          "dtype": "int",
+          "description": "max bp gap for merging probes into one DMR",
+          "role": "param"
+        },
+        {
+          "id": "dmr_min_probes",
+          "name": "dmr_min_probes",
+          "dtype": "int",
+          "description": "minimum probes per DMR",
+          "role": "param"
+        },
+        {
+          "id": "dmr_pvalue",
+          "name": "dmr_pvalue",
+          "dtype": "float",
+          "description": "raw p-value cutoff for DMR candidacy",
+          "role": "param"
+        },
+        {
+          "id": "offset",
+          "name": "offset",
+          "dtype": "float",
+          "description": "M-value offset",
+          "role": "param"
+        },
+        {
+          "id": "out_dmp",
+          "name": "out_dmp",
+          "dtype": "file",
+          "description": "probe-wise DMP table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_dmr",
+          "name": "out_dmr",
+          "dtype": "file",
+          "description": "DMR table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "run summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "dmp",
+          "name": "dmp",
+          "dtype": "file",
+          "description": "probe-wise DMP table"
+        },
+        {
+          "id": "dmr",
+          "name": "dmr",
+          "dtype": "file",
+          "description": "DMR table"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "n_probes_tested",
+          "name": "n_probes_tested",
+          "dtype": "int",
+          "description": "probes with valid tests"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "FDR-significant probes"
+        },
+        {
+          "id": "n_dmrs",
+          "name": "n_dmrs",
+          "dtype": "int",
+          "description": "DMRs called"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "chip_seq_bowtie2_alignment",
+      "ref": "custom:chip_seq_bowtie2_alignment",
+      "title": "ChIP-seq: Bowtie2 Alignment",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/chipseq/aligned\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}.bam\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_flagstat.txt\"\n\necho \"Running Bowtie2 alignment for $SAMPLE_ID...\"\nif [ -n \"${TRIMMED_FASTQ_R2:-}\" ]; then\n    bowtie2 -x \"$GENOME_INDEX\" -1 \"$TRIMMED_FASTQ_R1\" -2 \"$TRIMMED_FASTQ_R2\" \\\n        -p \"$THREADS\" --very-sensitive 2> \"$OUTPUT_DIR/${SAMPLE_ID}_bowtie2.log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nelse\n    bowtie2 -x \"$GENOME_INDEX\" -U \"$TRIMMED_FASTQ_R1\" \\\n        -p \"$THREADS\" --very-sensitive 2> \"$OUTPUT_DIR/${SAMPLE_ID}_bowtie2.log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nfi\n\nif [ ! -s \"$output_bam\" ]; then\n    echo \"ERROR: BAM file is empty! Bowtie2 may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$output_bam\"\nsamtools flagstat \"$output_bam\" > \"$flagstat_file\"\n\necho \"Bowtie2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_bowtie2_alignment",
+        "GENOME_INDEX": "~/workspace/data/chipseq-dataset/inputs/bowtie2_index/demo_ref",
+        "SAMPLE_ID": "treat_rep1",
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/results/T1005/chip_seq_bowtie2_alignment"
+      },
+      "desc": "ChIP-seq: Bowtie2 Alignment \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Bowtie2 Alignment",
+      "origin": "custom:chip_seq_bowtie2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz (empty for single-end)",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/aligned",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/chipseq/aligned/sample.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/chipseq/aligned/sample_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/aligned"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 796
+      }
+    },
+    {
+      "id": "chip_seq_macs3_peak_calling",
+      "ref": "custom:chip_seq_macs3_peak_calling",
+      "title": "ChIP-seq: MACS3 Peak Calling",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nTREATMENT_BAM=\"out/chipseq/filtered/sample_filtered.bam\"\nCONTROL_BAM=\"\"\nSAMPLE_ID=\"sample\"\nGENOME_SIZE=\"hs\"\nQVALUE=0.05\nBROAD=\"false\"\nOUTPUT_DIR=\"out/chipseq/peaks\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\npeaks_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.narrowPeak\"\nsummits_file=\"$OUTPUT_DIR/${SAMPLE_ID}_summits.bed\"\nreport_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.xls\"\n\n# Build MACS3 arguments\nmacs_args=(callpeak -t \"$TREATMENT_BAM\" -f BAM -g \"$GENOME_SIZE\" -n \"$SAMPLE_ID\" -q \"$QVALUE\" --outdir \"$OUTPUT_DIR\")\nif [ -n \"${CONTROL_BAM:-}\" ]; then\n    macs_args+=(-c \"$CONTROL_BAM\")\nfi\nif [ \"$BROAD\" = \"true\" ]; then\n    macs_args+=(--broad)\n    peaks_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.broadPeak\"\nfi\n\necho \"Running MACS3 peak calling...\"\nmacs3 \"${macs_args[@]}\"\n\nif [ ! -s \"$peaks_file\" ]; then\n    echo \"ERROR: Peaks file is empty! MACS3 may have failed or found no peaks.\" >&2\n    exit 1\nfi\n\npeak_count=$(wc -l < \"$peaks_file\")\necho \"MACS3 called $peak_count peaks\"\n\n# Output variables\necho \"__BASH_OUTPUT__ peaks_file=$peaks_file\"\necho \"__BASH_OUTPUT__ summits_file=$summits_file\"\necho \"__BASH_OUTPUT__ report_file=$report_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_macs3_peak_calling",
+        "GENOME_SIZE": 100000,
+        "QVALUE": 0.01,
+        "SAMPLE_ID": "chip_treat",
+        "OUTPUT_DIR": "~/workspace/results/T1005/chip_seq_macs3_peak_calling",
+        "BROAD": "false"
+      },
+      "desc": "ChIP-seq: MACS3 Peak Calling \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: MACS3 Peak Calling",
+      "origin": "custom:chip_seq_macs3_peak_calling",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TREATMENT_BAM",
+          "name": "TREATMENT_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/sample_filtered.bam",
+          "role": "data"
+        },
+        {
+          "id": "CONTROL_BAM",
+          "name": "CONTROL_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/control_filtered.bam (optional, empty = no control)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "GENOME_SIZE",
+          "name": "GENOME_SIZE",
+          "dtype": "int",
+          "description": "hs (hs, mm, ce, dm, or genome bp)",
+          "role": "param"
+        },
+        {
+          "id": "QVALUE",
+          "name": "QVALUE",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param"
+        },
+        {
+          "id": "BROAD",
+          "name": "BROAD",
+          "dtype": "any",
+          "description": "false",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/peaks",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "peaks_file",
+          "name": "peaks_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_peaks.narrowPeak"
+        },
+        {
+          "id": "summits_file",
+          "name": "summits_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_summits.bed"
+        },
+        {
+          "id": "report_file",
+          "name": "report_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_peaks.xls"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/peaks"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 450
+      }
+    },
+    {
+      "id": "chip_seq_peak_annotation_nea",
+      "ref": "custom:chip_seq_peak_annotation_nearest_gene",
+      "title": "ChIP-seq: Peak Annotation (nearest gene)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"chip-biostudio\"\nPEAKS=\"peaks.narrowPeak\"\nGENOME_GTF=\"genes.gtf\"\nOUTPUT_FILE=\"peaks_annotated.csv\"\nMAX_DIST=\"100000\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nworkdir=$(dirname \"$OUTPUT_FILE\"); mkdir -p \"$workdir\"\n\n# genes BED from GTF\nawk -F'\\t' '$3==\"transcript\" || $3==\"gene\" {\n    split($9, a, \"gene_id \\\"\"); split(a[2], b, \"\\\"\");\n    print $1\"\\t\"$4\"\\t\"$5\"\\t\"b[1]\"\\t0\\t\"$7\n}' \"$GENOME_GTF\" | sort -k1,1 -k2,2n > \"$workdir/_genes.bed\"\n\nsort -k1,1 -k2,2n \"$PEAKS\" > \"$workdir/_peaks.bed\"\n\nbedtools closest -a \"$workdir/_peaks.bed\" -b \"$workdir/_genes.bed\" -D a -t first > \"$workdir/_annot.bed\"\n\npython3 - \"$workdir/_annot.bed\" \"$OUTPUT_FILE\" \"$MAX_DIST\" <<'PY'\nimport csv, sys\ninp, outp, maxd = sys.argv[1], sys.argv[2], int(sys.argv[3])\nwith open(outp, \"w\", newline=\"\") as fo:\n    w = csv.writer(fo)\n    w.writerow([\"chr\", \"peak_start\", \"peak_end\", \"peak_name\", \"peak_score\",\n                \"gene_id\", \"gene_start\", \"gene_end\", \"strand\",\n                \"distance_to_gene\", \"annotation\"])\n    for row in csv.reader(open(inp), delimiter=\"\\t\"):\n        peak_name = row[3] if len(row) > 3 else \".\"\n        peak_score = row[4] if len(row) > 4 else \".\"\n        g = row[-7:-1]\n        dist = abs(int(row[-1]))\n        annot = \"intergenic\" if dist > maxd else                 (\"intragenic\" if dist == 0 else \"proximal\")\n        w.writerow([row[0], row[1], row[2], peak_name, peak_score,\n                    g[3], g[1], g[2], g[5], dist, annot])\nPY\ntotal=$(($(wc -l < \"$OUTPUT_FILE\") - 1))\necho \"Annotated $total peaks -> $OUTPUT_FILE\"\n\necho \"__BASH_OUTPUT__ annotated_peaks=$OUTPUT_FILE\"\necho \"__BASH_OUTPUT__ n_peaks=$total\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_peak_annotation_nearest_gene",
+        "MAX_DIST": 5000,
+        "OUTPUT_FILE": "~/workspace/results/T1005/chip_seq_peak_annotation_neare.txt"
+      },
+      "desc": "ChIP-seq: Peak Annotation (nearest gene) \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Peak Annotation (nearest gene)",
+      "origin": "custom:chip_seq_peak_annotation_nearest_gene",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "PEAKS",
+          "name": "PEAKS",
+          "dtype": "any",
+          "description": "narrowPeak/BED peaks",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "Gene annotation GTF",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_FILE",
+          "name": "OUTPUT_FILE",
+          "dtype": "file",
+          "description": "Output CSV",
+          "role": "sink"
+        },
+        {
+          "id": "MAX_DIST",
+          "name": "MAX_DIST",
+          "dtype": "int",
+          "description": "Max distance to still annotate (bp; beyond = intergenic)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "annotated_peaks",
+          "name": "annotated_peaks",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_peaks",
+          "name": "n_peaks",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "hisat2_alignment",
+      "ref": "custom:hisat2_alignment",
+      "title": "HISAT2 Alignment",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "STRANDNESS": "FR",
+        "THREADS": 2,
+        "OUTPUT_BAM": "~/workspace/results/T1005/hisat2_alignment.txt"
+      },
+      "desc": "HISAT2 Alignment \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 1090
+      }
+    },
+    {
+      "id": "featurecounts_read_quantific",
+      "ref": "custom:featurecounts_read_quantification",
+      "title": "featureCounts \u2014 Read Quantification",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "STRANDNESS": "FR",
+        "THREADS": 2,
+        "OUTPUT_COUNTS": "~/workspace/results/T1005/featurecounts_read_quantificat.txt",
+        "PAIRED_END": "true"
+      },
+      "desc": "featureCounts \u2014 Read Quantification \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 770
+      }
+    },
+    {
+      "id": "deseq2_differential_expressi",
+      "ref": "custom:deseq2_differential_expression",
+      "title": "DESeq2 \u2014 Differential Expression",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nCOUNTS_MATRIX=\"out/processed/counts_matrix.csv\"\nSAMPLE_INFO=\"data/sample_info.csv\"\nOUTPUT_DIR=\"out/deseq2\"\nDESIGN=\"~ dexamethasone\"\nREF_COL=\"dexamethasone\"\nREF_LEVEL=\"untreated\"\nTREATED_LEVEL=\"treated\"\nALPHA=0.05\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nresults_file=\"$OUTPUT_DIR/results.csv\"\nsig_file=\"$OUTPUT_DIR/significant_results.csv\"\n\necho \"Running DESeq2 differential expression (design: $DESIGN)...\"\nRscript - \"$COUNTS_MATRIX\" \"$SAMPLE_INFO\" \"$results_file\" \"$sig_file\" \"$DESIGN\" \"$REF_COL\" \"$REF_LEVEL\" \"$TREATED_LEVEL\" \"$ALPHA\" <<'RS'\nargs <- commandArgs(trailingOnly = TRUE)\nCOUNTS_MATRIX <- args[1]\nSAMPLE_INFO <- args[2]\nresults_file <- args[3]\nsig_file <- args[4]\nDESIGN <- args[5]\nREF_COL <- args[6]\nREF_LEVEL <- args[7]\nTREATED_LEVEL <- args[8]\nALPHA <- as.numeric(args[9])\n\nlibrary(DESeq2)\n\ncounts_data <- read.csv(COUNTS_MATRIX, row.names = 1, check.names = FALSE)\ncolData <- read.csv(SAMPLE_INFO, row.names = 1, check.names = FALSE)\n\ncommon <- intersect(colnames(counts_data), rownames(colData))\ncounts_data <- counts_data[, common, drop = FALSE]\ncolData <- colData[common, , drop = FALSE]\ncolData[[REF_COL]] <- relevel(factor(colData[[REF_COL]]), ref = REF_LEVEL)\n\ndds <- DESeqDataSetFromMatrix(countData = round(as.matrix(counts_data)),\n                              colData = colData,\n                              design = as.formula(DESIGN))\ndds <- DESeq(dds)\nres <- results(dds, contrast = c(REF_COL, TREATED_LEVEL, REF_LEVEL), alpha = ALPHA)\nres_df <- as.data.frame(res)\nres_df$gene <- rownames(res_df)\nres_sig <- res_df[which(res_df$padj < ALPHA), ]\n\nwrite.csv(res_df, file = results_file, row.names = FALSE)\nwrite.csv(res_sig, file = sig_file, row.names = FALSE)\ncat(\"DESeq2:\", nrow(res_df), \"total,\", nrow(res_sig), \"significant\\n\")\nRS\n\nif [ ! -s \"$results_file\" ]; then\n    echo \"ERROR: DESeq2 results file is empty! DESeq2 may have failed.\" >&2\n    exit 1\nfi\n\necho \"DESeq2 completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ results_file=$results_file\"\necho \"__BASH_OUTPUT__ significant_file=$sig_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "deseq2_differential_expression",
+        "ALPHA": 0.1,
+        "OUTPUT_DIR": "~/workspace/results/T1005/deseq2_differential_expression",
+        "TREATED_LEVEL": "treated",
+        "DESIGN": "~group",
+        "REF_COL": "group"
+      },
+      "desc": "DESeq2 \u2014 Differential Expression \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "DESeq2 \u2014 Differential Expression",
+      "origin": "custom:deseq2_differential_expression",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "COUNTS_MATRIX",
+          "name": "COUNTS_MATRIX",
+          "dtype": "file",
+          "description": "out/processed/counts_matrix.csv",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_INFO",
+          "name": "SAMPLE_INFO",
+          "dtype": "file",
+          "description": "data/sample_info.csv",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/deseq2",
+          "role": "sink"
+        },
+        {
+          "id": "DESIGN",
+          "name": "DESIGN",
+          "dtype": "any",
+          "description": "~ dexamethasone",
+          "role": "data"
+        },
+        {
+          "id": "REF_COL",
+          "name": "REF_COL",
+          "dtype": "any",
+          "description": "dexamethasone",
+          "role": "data"
+        },
+        {
+          "id": "REF_LEVEL",
+          "name": "REF_LEVEL",
+          "dtype": "any",
+          "description": "untreated",
+          "role": "data"
+        },
+        {
+          "id": "TREATED_LEVEL",
+          "name": "TREATED_LEVEL",
+          "dtype": "any",
+          "description": "treated",
+          "role": "data"
+        },
+        {
+          "id": "ALPHA",
+          "name": "ALPHA",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "results_file",
+          "name": "results_file",
+          "dtype": "file",
+          "description": "out/deseq2/results.csv"
+        },
+        {
+          "id": "significant_file",
+          "name": "significant_file",
+          "dtype": "file",
+          "description": "out/deseq2/significant_results.csv"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/deseq2"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 242
+      }
+    },
+    {
+      "id": "table_join_merge",
+      "ref": "custom:node_su0002",
+      "title": "Table: Join / Merge",
+      "params": {
+        "code": "def table_join(left=\"\", right=\"\", left_on=\"\", right_on=\"\", how=\"inner\",\n               out_file=\"joined.csv\"):\n    \"\"\"Join left and right tables. left_on/right_on are the key columns\n    (same name allowed). match_rate is matched-left-rows / total-left-rows \u2014\n    treat anything far below 1.0 as a key-format bug, not biology.\"\"\"\n    import os\n    import pandas as pd\n\n    for pth, nm in ((left, \"left\"), (right, \"right\")):\n        if not pth or not os.path.isfile(pth):\n            raise ValueError(f\"{nm} is not a file: {pth}\")\n    ldf = pd.read_csv(left, sep=None, engine=\"python\")\n    rdf = pd.read_csv(right, sep=None, engine=\"python\")\n    if not left_on or left_on not in ldf.columns:\n        raise ValueError(f\"left_on '{left_on}' not in left columns\")\n    rkey = right_on or left_on\n    if rkey not in rdf.columns:\n        raise ValueError(f\"right_on '{rkey}' not in right columns\")\n    if how not in (\"inner\", \"left\", \"outer\", \"right\"):\n        raise ValueError(f\"unknown join type: {how}\")\n\n    merged = ldf.merge(rdf, left_on=left_on, right_on=rkey, how=how,\n                       suffixes=(\"_l\", \"_r\"))\n    matched = int(merged[left_on].notna().sum()) if how == \"inner\" else int(len(merged))\n    match_rate = len(merged) / max(len(ldf), 1)\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_file)\n    merged.to_csv(out_path, index=False)\n    return {\"table\": out_path, \"n_rows\": int(len(merged)),\n            \"match_rate\": float(min(match_rate, 1.0))}\n",
+        "function_name": "table_join",
+        "how": "inner",
+        "left_on": "gene",
+        "right_on": "gene",
+        "out_file": "~/workspace/results/T1005/table_join_merge.txt"
+      },
+      "desc": "Table: Join / Merge \u2014 T1005 stage node",
+      "kind": "script",
+      "label": "Table: Join / Merge",
+      "origin": "custom:node_su0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "left",
+          "name": "left",
+          "dtype": "file",
+          "description": "left table",
+          "role": "data"
+        },
+        {
+          "id": "right",
+          "name": "right",
+          "dtype": "file",
+          "description": "right table",
+          "role": "data"
+        },
+        {
+          "id": "left_on",
+          "name": "left_on",
+          "dtype": "string",
+          "description": "key column in left",
+          "role": "param"
+        },
+        {
+          "id": "right_on",
+          "name": "right_on",
+          "dtype": "string",
+          "description": "key column in right",
+          "role": "param"
+        },
+        {
+          "id": "how",
+          "name": "how",
+          "dtype": "string",
+          "description": "inner/left/outer/right",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output csv name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "joined csv path"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "rows in result"
+        },
+        {
+          "id": "match_rate",
+          "name": "match_rate",
+          "dtype": "float",
+          "description": "fraction of left rows matched"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_fastq_r1",
+      "ref": "sys:data:string",
+      "title": "input_fastq_r1",
+      "params": {
+        "value": "~/workspace/data/methylation-demo/young_1_R1.fastq"
+      },
+      "desc": "input_fastq_r1 \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_fastq_r1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 294
+      }
+    },
+    {
+      "id": "input_fastq_r2",
+      "ref": "sys:data:string",
+      "title": "input_fastq_r2",
+      "params": {
+        "value": "~/workspace/data/methylation-demo/young_1_R2.fastq"
+      },
+      "desc": "input_fastq_r2 \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_fastq_r2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 432
+      }
+    },
+    {
+      "id": "input_design",
+      "ref": "sys:data:string",
+      "title": "input_design",
+      "params": {
+        "value": "~/workspace/data/methylation-demo/ya_design.csv"
+      },
+      "desc": "input_design \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_design",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 570
+      }
+    },
+    {
+      "id": "input_trimmed_fastq_r1",
+      "ref": "sys:data:string",
+      "title": "input_TRIMMED_FASTQ_R1",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_treat_rep1_R1.fastq"
+      },
+      "desc": "input_TRIMMED_FASTQ_R1 \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_TRIMMED_FASTQ_R1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 708
+      }
+    },
+    {
+      "id": "input_trimmed_fastq_r2",
+      "ref": "sys:data:string",
+      "title": "input_TRIMMED_FASTQ_R2",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_treat_rep1_R2.fastq"
+      },
+      "desc": "input_TRIMMED_FASTQ_R2 \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_TRIMMED_FASTQ_R2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 846
+      }
+    },
+    {
+      "id": "input_genome_gtf",
+      "ref": "sys:data:string",
+      "title": "input_GENOME_GTF",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/demo_genes.gtf"
+      },
+      "desc": "input_GENOME_GTF \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_GENOME_GTF",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 984
+      }
+    },
+    {
+      "id": "input_trimmed_fastq_r1_2",
+      "ref": "sys:data:string",
+      "title": "input_TRIMMED_FASTQ_R1",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R1.fastq"
+      },
+      "desc": "input_TRIMMED_FASTQ_R1 \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_TRIMMED_FASTQ_R1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1122
+      }
+    },
+    {
+      "id": "input_trimmed_fastq_r2_2",
+      "ref": "sys:data:string",
+      "title": "input_TRIMMED_FASTQ_R2",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R2.fastq"
+      },
+      "desc": "input_TRIMMED_FASTQ_R2 \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_TRIMMED_FASTQ_R2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1260
+      }
+    },
+    {
+      "id": "input_genome_gtf_2",
+      "ref": "sys:data:string",
+      "title": "input_GENOME_GTF",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/demo_rnaseq.gtf"
+      },
+      "desc": "input_GENOME_GTF \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_GENOME_GTF",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1398
+      }
+    },
+    {
+      "id": "input_sample_info",
+      "ref": "sys:data:string",
+      "title": "input_SAMPLE_INFO",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/sample_info.csv"
+      },
+      "desc": "input_SAMPLE_INFO \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_SAMPLE_INFO",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1536
+      }
+    },
+    {
+      "id": "input_design_2",
+      "ref": "sys:data:string",
+      "title": "input_DESIGN",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/sample_info.csv"
+      },
+      "desc": "input_DESIGN \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_DESIGN",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1674
+      }
+    },
+    {
+      "id": "input_ref_col",
+      "ref": "sys:data:string",
+      "title": "input_REF_COL",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/transcripts.fa"
+      },
+      "desc": "input_REF_COL \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_REF_COL",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1812
+      }
+    },
+    {
+      "id": "input_ref_level",
+      "ref": "sys:data:string",
+      "title": "input_REF_LEVEL",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/transcripts.fa"
+      },
+      "desc": "input_REF_LEVEL \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "input_REF_LEVEL",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1950
+      }
+    },
+    {
+      "id": "env_chip",
+      "ref": "sys:data:string",
+      "title": "env_chip-biostudio",
+      "params": {
+        "value": "chip-biostudio"
+      },
+      "desc": "env_chip-biostudio \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "env_chip-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 2088
+      }
+    },
+    {
+      "id": "env_rna",
+      "ref": "sys:data:string",
+      "title": "env_rna-biostudio",
+      "params": {
+        "value": "rna-biostudio"
+      },
+      "desc": "env_rna-biostudio \u2014 T1005 stage node",
+      "kind": "tool",
+      "label": "env_rna-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 2226
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_fastq_r1.value",
+      "to": "bismark_bisulfite_align.fastq_r1"
+    },
+    {
+      "from": "input_fastq_r2.value",
+      "to": "bismark_bisulfite_align.fastq_r2"
+    },
+    {
+      "from": "bismark_bisulfite_align.bam",
+      "to": "bismark_methylation_extracto.bam"
+    },
+    {
+      "from": "methylation_ingest_bismark_c.beta_matrix",
+      "to": "methylation_dmp_dmr_calling.beta_matrix"
+    },
+    {
+      "from": "input_design.value",
+      "to": "methylation_dmp_dmr_calling.design"
+    },
+    {
+      "from": "input_trimmed_fastq_r1.value",
+      "to": "chip_seq_bowtie2_alignment.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "input_trimmed_fastq_r2.value",
+      "to": "chip_seq_bowtie2_alignment.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "chip_seq_bowtie2_alignment.output_bam",
+      "to": "chip_seq_macs3_peak_calling.TREATMENT_BAM"
+    },
+    {
+      "from": "chip_seq_bowtie2_alignment.output_bam",
+      "to": "chip_seq_macs3_peak_calling.CONTROL_BAM"
+    },
+    {
+      "from": "chip_seq_macs3_peak_calling.peaks_file",
+      "to": "chip_seq_peak_annotation_nea.PEAKS"
+    },
+    {
+      "from": "input_genome_gtf.value",
+      "to": "chip_seq_peak_annotation_nea.GENOME_GTF"
+    },
+    {
+      "from": "input_trimmed_fastq_r1_2.value",
+      "to": "hisat2_alignment.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "input_trimmed_fastq_r2_2.value",
+      "to": "hisat2_alignment.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hisat2_alignment.output_bam",
+      "to": "featurecounts_read_quantific.INPUT_BAM"
+    },
+    {
+      "from": "input_genome_gtf_2.value",
+      "to": "featurecounts_read_quantific.GENOME_GTF"
+    },
+    {
+      "from": "featurecounts_read_quantific.output_counts",
+      "to": "deseq2_differential_expressi.COUNTS_MATRIX"
+    },
+    {
+      "from": "input_sample_info.value",
+      "to": "deseq2_differential_expressi.SAMPLE_INFO"
+    },
+    {
+      "from": "input_ref_level.value",
+      "to": "deseq2_differential_expressi.REF_LEVEL"
+    },
+    {
+      "from": "methylation_dmp_dmr_calling.dmp",
+      "to": "table_join_merge.left"
+    },
+    {
+      "from": "deseq2_differential_expressi.significant_file",
+      "to": "table_join_merge.right"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_bowtie2_alignment.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_macs3_peak_calling.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_peak_annotation_nea.CONDA_ENV"
+    },
+    {
+      "from": "env_rna.value",
+      "to": "hisat2_alignment.CONDA_ENV"
+    },
+    {
+      "from": "env_rna.value",
+      "to": "featurecounts_read_quantific.CONDA_ENV"
+    },
+    {
+      "from": "env_rna.value",
+      "to": "deseq2_differential_expressi.CONDA_ENV"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

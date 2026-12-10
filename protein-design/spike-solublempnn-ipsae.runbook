@@ -1,0 +1,565 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249ce3bfbd606b9",
+  "name": "spike-solublempnn-ipsae",
+  "meta": {
+    "created": "2026-12-06T05:23:02.267Z",
+    "modified": "2026-12-06T05:23:02.267Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: viral spike epitope target PDB (scenario stand-in: Mpro structure)",
+      "id": "in_target",
+      "params": {
+        "value": "~/workspace/data/structure-demo/target_pdb/6lu7_protein.pdb"
+      },
+      "ref": "sys:data:string",
+      "title": "6lu7_protein.pdb",
+      "kind": "tool",
+      "label": "6lu7_protein.pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: RFdiffusion clone path (stub \u2014 dry-run records the command; real run on the GPU machine)",
+      "id": "in_repo",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/tools/rfdiffusion"
+      },
+      "ref": "sys:data:string",
+      "title": "rfdiffusion_repo",
+      "kind": "tool",
+      "label": "rfdiffusion_repo",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Dry-run validated RFdiffusion backbone generation against the spike epitope (GPU stage)",
+      "id": "rfd",
+      "params": {
+        "code": "def pdesign_rfdiffusion_generate(target_pdb=\"\", contigs=\"A1-10/0 50-80\", hotspot_res=\"\", num_designs=10, repo_path=\"\", output_dir=\"rfdiffusion_out\", noise_scale_ca=0.0, noise_scale_frame=0.0, require_gpu=True, dry_run=False, out_report=\"rfdiffusion_report.json\"):\n    \"\"\"Launch RosettaCommons RFdiffusion binder/backbone generation with hotspot-conditioned contig syntax, exact hydra command capture, and explicit GPU/repo/weight prerequisites.\"\"\"\n    import os, json, shutil, subprocess\n    if not target_pdb or not os.path.isfile(target_pdb): raise ValueError(f\"target_pdb is not a file: {target_pdb!r}; RFdiffusion binder design needs a target structure\")\n    if not contigs or \"/\" not in contigs: raise ValueError(\"contigs must use RFdiffusion contig syntax such as A1-150/0 70-100; a bare length is only for unconditional monomers\")\n    if int(num_designs)<1: raise ValueError(\"num_designs must be positive\")\n    hs=[x.strip() for x in hotspot_res.split(\",\") if x.strip()]\n    for h in hs:\n        if len(h)<2 or not h[0].isalpha() or not h[1:].isdigit(): raise ValueError(f\"hotspot residue {h!r} is invalid; use comma-separated entries like A59,A83\")\n    gpu=False\n    try:\n        import torch; gpu=bool(torch.cuda.is_available())\n    except Exception: gpu=False\n    if require_gpu and not gpu and not dry_run: raise RuntimeError(\"RFdiffusion requires a CUDA-capable GPU. Use a CUDA worker; CPU diffusion is not a practical supported path.\")\n    script=os.path.join(repo_path,\"scripts\",\"run_inference.py\") if repo_path else \"\"\n    if not dry_run:\n        if not repo_path or not os.path.isfile(script): raise RuntimeError(f\"RFdiffusion repository entry point is missing: {script!r}. Clone RosettaCommons/RFdiffusion, install SE3nv, and download model checkpoints.\")\n        if not os.path.isdir(os.path.join(repo_path,\"models\")): raise RuntimeError(\"RFdiffusion models/ checkpoint directory is missing; download Base/Complex checkpoints before inference\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    prefix=os.path.join(outdir,\"design\")\n    cmd=[\"python\",script or \"scripts/run_inference.py\",\"inference.output_prefix=\"+prefix,\"inference.input_pdb=\"+os.path.abspath(target_pdb),\"contigmap.contigs=[\"+contigs+\"]\",\"inference.num_designs=\"+str(int(num_designs)),\"denoiser.noise_scale_ca=\"+str(float(noise_scale_ca)),\"denoiser.noise_scale_frame=\"+str(float(noise_scale_frame))]\n    if hs: cmd.append(\"ppi.hotspot_res=[\"+\",\".join(hs)+\"]\")\n    report={\"tool\":\"RFdiffusion\",\"command\":cmd,\"cwd\":repo_path,\"target_pdb\":os.path.abspath(target_pdb),\"contigs\":contigs,\"hotspot_res\":hs,\"num_designs\":int(num_designs),\"output_dir\":outdir,\"gpu_visible\":gpu,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_contract\":\"final backbones are design_N.pdb; designed residues are poly-Gly because sequence design is delegated to ProteinMPNN/LigandMPNN. .trb files carry contig and mapping metadata.\"}\n    if not dry_run:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running RFdiffusion\")\n        proc=subprocess.run(cmd,cwd=repo_path,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"RFdiffusion failed; inspect report log_tail. Check CUDA, SE3-Transformer install, checkpoints, contig string, and hotspot chain numbering.\")\n    backbones=[]\n    if os.path.isdir(outdir):\n        backbones=sorted(os.path.join(outdir,f) for f in os.listdir(outdir) if f.startswith(\"design_\") and f.endswith(\".pdb\"))\n    report[\"n_backbones\"]=len(backbones); report[\"backbones\"]=backbones; report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"n_backbones\":len(backbones)}); progress(90,\"RFdiffusion report written\")\n    return {\"backbone_dir\":outdir,\"report\":pr,\"n_backbones\":len(backbones),\"status\":report[\"status\"]}",
+        "function_name": "pdesign_rfdiffusion_generate",
+        "contigs": "A1-120/0 60-100",
+        "dry_run": true,
+        "hotspot_res": "A45,A79",
+        "num_designs": 4,
+        "out_report": "~/workspace/data/protein-design-results/pd-s0228/rfd_report.json",
+        "output_dir": "~/workspace/data/protein-design-results/pd-s0228/backbones",
+        "require_gpu": true
+      },
+      "ref": "custom:node_pd0001",
+      "title": "Design: RFdiffusion Backbones",
+      "kind": "script",
+      "label": "Design: RFdiffusion Backbones",
+      "origin": "custom:node_pd0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "target_pdb",
+          "name": "target_pdb",
+          "dtype": "file",
+          "description": "target PDB",
+          "role": "data"
+        },
+        {
+          "id": "contigs",
+          "name": "contigs",
+          "dtype": "string",
+          "description": "RFdiffusion contig string",
+          "role": "param"
+        },
+        {
+          "id": "hotspot_res",
+          "name": "hotspot_res",
+          "dtype": "string",
+          "description": "comma hotspots like A59,A83",
+          "role": "param"
+        },
+        {
+          "id": "num_designs",
+          "name": "num_designs",
+          "dtype": "int",
+          "description": "number of designs",
+          "role": "param"
+        },
+        {
+          "id": "repo_path",
+          "name": "repo_path",
+          "dtype": "file",
+          "description": "RFdiffusion clone",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "noise_scale_ca",
+          "name": "noise_scale_ca",
+          "dtype": "float",
+          "description": "CA noise scale",
+          "role": "param"
+        },
+        {
+          "id": "noise_scale_frame",
+          "name": "noise_scale_frame",
+          "dtype": "float",
+          "description": "frame noise scale",
+          "role": "param"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require CUDA",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command without running",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "backbone_dir",
+          "name": "backbone_dir",
+          "dtype": "file",
+          "description": "backbone directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_backbones",
+          "name": "n_backbones",
+          "dtype": "int",
+          "description": "backbone count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: ipSAE scoring script path (stub \u2014 dry-run records the command)",
+      "id": "in_ipsae",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/tools/ipsae.py"
+      },
+      "ref": "sys:data:string",
+      "title": "ipsae.py",
+      "kind": "tool",
+      "label": "ipsae.py",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: designed-backbone stand-in PDB (dry-run validation target; real backbones come from the GPU machine)",
+      "id": "in_backbone",
+      "params": {
+        "value": "~/workspace/data/protein-design-demo/backbone_standin.pdb"
+      },
+      "ref": "sys:data:string",
+      "title": "backbone_standin.pdb",
+      "kind": "tool",
+      "label": "backbone_standin.pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 478
+      }
+    },
+    {
+      "desc": "Input: PAE/confidence JSON stand-in for interface scoring",
+      "id": "in_pae",
+      "params": {
+        "value": "~/workspace/data/structure-demo/demo_confidence.json"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_confidence.json",
+      "kind": "tool",
+      "label": "demo_confidence.json",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 616
+      }
+    },
+    {
+      "desc": "Dry-run validated SolubleMPNN sequence design for soluble expression (GPU stage)",
+      "id": "smpnn",
+      "params": {
+        "code": "def pdesign_solublempnn_sequences(backbone_pdb=\"\", repo_path=\"\", num_seq_per_target=8, sampling_temp=0.1, seed=0, output_dir=\"solublempnn_out\", require_gpu=False, dry_run=False, out_fasta=\"solublempnn_sequences.fasta\", out_report=\"solublempnn_report.json\"):\n    \"\"\"Run ProteinMPNN with the soluble model weights for soluble-protein sequence design.\"\"\"\n    import os, json, subprocess, glob\n    if not backbone_pdb or not os.path.isfile(backbone_pdb): raise ValueError(f\"backbone_pdb is not a file: {backbone_pdb!r}\")\n    script=os.path.join(repo_path,\"protein_mpnn_run.py\") if repo_path else \"\"\n    weight=os.path.join(repo_path,\"soluble_model_weights\",\"v_48_020.pt\") if repo_path else \"\"\n    if not dry_run:\n        if not os.path.isfile(script): raise RuntimeError(\"protein_mpnn_run.py not found; clone dauparas/ProteinMPNN and pass repo_path\")\n        if not os.path.isfile(weight): raise RuntimeError(\"soluble ProteinMPNN weight v_48_020.pt is missing from repo_path/soluble_model_weights\")\n        if require_gpu:\n            gpu=False\n            try:\n                import torch; gpu=bool(torch.cuda.is_available())\n            except Exception: gpu=False\n            if not gpu: raise RuntimeError(\"require_gpu=True but CUDA is not visible\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    cmd=[\"python\",script or \"protein_mpnn_run.py\",\"--pdb_path\",os.path.abspath(backbone_pdb),\"--out_folder\",outdir,\"--num_seq_per_target\",str(int(num_seq_per_target)),\"--sampling_temp\",str(float(sampling_temp)),\"--seed\",str(int(seed)),\"--use_soluble_model\",\"--save_score\",\"1\"]\n    report={\"tool\":\"ProteinMPNN\",\"model\":\"soluble v_48_020\",\"command\":cmd,\"output_dir\":outdir,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\"}\n    if not dry_run:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running SolubleMPNN\")\n        proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"SolubleMPNN failed; inspect report log_tail\")\n    fastas=glob.glob(os.path.join(outdir,\"seqs\",\"*.fa\"))+glob.glob(os.path.join(outdir,\"seqs\",\"*.fasta\")) if os.path.isdir(outdir) else []\n    pf=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_fasta); nseq=0\n    if fastas:\n        with open(pf,\"w\") as oh:\n            for f in sorted(fastas):\n                txt=open(f).read(); oh.write(txt if txt.endswith(\"\\n\") else txt+\"\\n\"); nseq += sum(1 for x in txt.splitlines() if x.startswith(\">\"))\n    elif dry_run: open(pf,\"w\").write(\"\")\n    report[\"n_sequences\"]=int(nseq); report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"n_sequences\":nseq}); progress(90,\"SolubleMPNN report written\")\n    return {\"sequence_fasta\":pf,\"output_dir\":outdir,\"report\":pr,\"n_sequences\":int(nseq),\"status\":report[\"status\"]}",
+        "function_name": "pdesign_solublempnn_sequences",
+        "dry_run": true,
+        "num_seq_per_target": 2,
+        "out_fasta": "~/workspace/data/protein-design-results/pd-s0228/sequences.fasta",
+        "out_report": "~/workspace/data/protein-design-results/pd-s0228/smpnn_report.json",
+        "output_dir": "~/workspace/data/protein-design-results/pd-s0228/sequences",
+        "require_gpu": true,
+        "seed": 42
+      },
+      "ref": "custom:node_pd0004",
+      "title": "Design: SolubleMPNN Sequences",
+      "kind": "script",
+      "label": "Design: SolubleMPNN Sequences",
+      "origin": "custom:node_pd0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "backbone_pdb",
+          "name": "backbone_pdb",
+          "dtype": "file",
+          "description": "backbone PDB",
+          "role": "data"
+        },
+        {
+          "id": "repo_path",
+          "name": "repo_path",
+          "dtype": "file",
+          "description": "ProteinMPNN clone",
+          "role": "data"
+        },
+        {
+          "id": "num_seq_per_target",
+          "name": "num_seq_per_target",
+          "dtype": "int",
+          "description": "sequences per backbone",
+          "role": "param"
+        },
+        {
+          "id": "sampling_temp",
+          "name": "sampling_temp",
+          "dtype": "float",
+          "description": "temperature",
+          "role": "param"
+        },
+        {
+          "id": "seed",
+          "name": "seed",
+          "dtype": "int",
+          "description": "random seed",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require CUDA",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command without running",
+          "role": "param"
+        },
+        {
+          "id": "out_fasta",
+          "name": "out_fasta",
+          "dtype": "file",
+          "description": "combined FASTA",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "sequence_fasta",
+          "name": "sequence_fasta",
+          "dtype": "file",
+          "description": "designed sequences"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "output directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_sequences",
+          "name": "n_sequences",
+          "dtype": "int",
+          "description": "sequence count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 478
+      }
+    },
+    {
+      "desc": "Dry-run validated ipSAE interface scoring of the designed backbone",
+      "id": "ipsae",
+      "params": {
+        "code": "def pdesign_ipsae_score_interface(structure_file=\"\", pae_file=\"\", ipsae_script=\"\", pae_cutoff=10.0, dist_cutoff=10.0, output_dir=\"ipsae_out\", dry_run=False, out_table=\"ipsae_scores.csv\", out_report=\"ipsae_report.json\"):\n    \"\"\"Score interchain interfaces with Dunbrack ipSAE by running ipsae.py on copied local inputs and parsing the chain-pair score file.\"\"\"\n    import os, json, shutil, subprocess\n    import pandas as pd\n    if not structure_file or not os.path.isfile(structure_file): raise ValueError(f\"structure_file is not a file: {structure_file!r}\")\n    if not pae_file or not os.path.isfile(pae_file): raise ValueError(f\"pae_file is not a file: {pae_file!r}\")\n    if not structure_file.lower().endswith((\".pdb\",\".cif\")): raise ValueError(\"structure_file must be PDB or mmCIF\")\n    if not pae_file.lower().endswith((\".json\",\".npz\")): raise ValueError(\"pae_file must be AF JSON or Boltz NPZ\")\n    if float(pae_cutoff)<=0 or float(dist_cutoff)<=0: raise ValueError(\"PAE and distance cutoffs must be positive\")\n    if not ipsae_script or not os.path.isfile(ipsae_script):\n        if not dry_run: raise RuntimeError(\"ipsae_script is missing. Download ipsae.py from DunbrackLab/IPSAE and pass its path; AF2 commonly uses 15/15 cutoffs while AF3/Boltz examples use 10/10.\")\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); outdir=os.path.join(wd,output_dir) if not os.path.isabs(output_dir) else output_dir; os.makedirs(outdir,exist_ok=True)\n    ls=os.path.join(outdir,os.path.basename(structure_file)); lp=os.path.join(outdir,os.path.basename(pae_file))\n    shutil.copyfile(structure_file,ls); shutil.copyfile(pae_file,lp)\n    cmd=[\"python\",ipsae_script or \"ipsae.py\",lp,ls,str(float(pae_cutoff)),str(float(dist_cutoff))]\n    stem=os.path.splitext(ls)[0]+\"_\"+str(int(float(pae_cutoff))).zfill(2)+\"_\"+str(int(float(dist_cutoff))).zfill(2)+\".txt\"\n    report={\"tool\":\"ipSAE\",\"command\":cmd,\"structure_file\":os.path.abspath(structure_file),\"pae_file\":os.path.abspath(pae_file),\"pae_cutoff\":float(pae_cutoff),\"dist_cutoff\":float(dist_cutoff),\"expected_chain_table\":stem,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_columns\":[\"ipSAE\",\"ipSAE_d0chn\",\"ipSAE_d0dom\",\"ipTM_af\",\"ipTM_d0chn\",\"pDockQ\",\"pDockQ2\",\"LIS\"],\"triage_contract\":\"ipSAE_min >0.61 is a stringent in-silico binder triage gate, not proof of experimental binding.\"}\n    rows=[]; minv=None\n    if not dry_run:\n        progress(20,\"running ipSAE\")\n        proc=subprocess.run(cmd,cwd=outdir,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0 or not os.path.isfile(stem):\n            json.dump(report,open(os.path.join(wd,out_report),\"w\"),indent=2); raise RuntimeError(\"ipSAE failed or did not produce its chain-pair TSV. Check chain count, matching PAE dimension, structure format, and cutoff choices.\")\n        df=pd.read_csv(stem,sep=r\"\\s+\",engine=\"python\")\n        if \"ipSAE\" not in df.columns: raise RuntimeError(f\"ipSAE output lacks ipSAE column; got {list(df.columns)}\")\n        df=df[df.get(\"Type\",\"max\")==\"max\"] if \"Type\" in df.columns else df\n        rows=df.to_dict(\"records\"); minv=float(pd.to_numeric(df[\"ipSAE\"],errors=\"coerce\").min()) if len(df) else None\n    pt=os.path.join(wd,out_table); pd.DataFrame(rows).to_csv(pt,index=False)\n    report[\"n_chain_pair_rows\"]=len(rows); report[\"ipsae_min\"]=minv; report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(wd,out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"ipsae_min\":minv}); progress(90,\"ipSAE report written\")\n    return {\"score_table\":pt,\"report\":pr,\"ipsae_min\":minv,\"n_rows\":len(rows),\"status\":report[\"status\"]}",
+        "function_name": "pdesign_ipsae_score_interface",
+        "dry_run": true,
+        "out_report": "~/workspace/data/protein-design-results/pd-s0228/ipsae_report.json",
+        "out_table": "~/workspace/data/protein-design-results/pd-s0228/ipsae_table.csv",
+        "output_dir": "~/workspace/data/protein-design-results/pd-s0228/ipsae",
+        "pae_cutoff": 8
+      },
+      "ref": "custom:node_pd0007",
+      "title": "Design: ipSAE Interface Score",
+      "kind": "script",
+      "label": "Design: ipSAE Interface Score",
+      "origin": "custom:node_pd0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "structure_file",
+          "name": "structure_file",
+          "dtype": "file",
+          "description": "PDB/mmCIF structure",
+          "role": "data"
+        },
+        {
+          "id": "pae_file",
+          "name": "pae_file",
+          "dtype": "file",
+          "description": "PAE JSON/NPZ",
+          "role": "data"
+        },
+        {
+          "id": "ipsae_script",
+          "name": "ipsae_script",
+          "dtype": "file",
+          "description": "ipsae.py path",
+          "role": "data"
+        },
+        {
+          "id": "pae_cutoff",
+          "name": "pae_cutoff",
+          "dtype": "float",
+          "description": "PAE cutoff \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "dist_cutoff",
+          "name": "dist_cutoff",
+          "dtype": "float",
+          "description": "CA distance cutoff \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "working output directory",
+          "role": "sink"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command without running",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "score CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "score_table",
+          "name": "score_table",
+          "dtype": "table",
+          "description": "chain-pair score table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "ipsae_min",
+          "name": "ipsae_min",
+          "dtype": "float",
+          "description": "minimum max-direction ipSAE"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "chain-pair rows"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 850
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_target.value",
+      "to": "rfd.target_pdb"
+    },
+    {
+      "from": "in_repo.value",
+      "to": "rfd.repo_path"
+    },
+    {
+      "from": "in_backbone.value",
+      "to": "smpnn.backbone_pdb"
+    },
+    {
+      "from": "in_repo.value",
+      "to": "smpnn.repo_path"
+    },
+    {
+      "from": "in_backbone.value",
+      "to": "ipsae.structure_file"
+    },
+    {
+      "from": "in_pae.value",
+      "to": "ipsae.pae_file"
+    },
+    {
+      "from": "in_ipsae.value",
+      "to": "ipsae.ipsae_script"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,273 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499b5b3e09bd61",
+  "name": "bedtools-getfasta-seqkit-stats",
+  "meta": {
+    "created": "2026-12-06T04:27:27.934Z",
+    "modified": "2026-12-06T04:27:27.934Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Conda env id shared by all genomics-utils bash nodes (intentional shared control)",
+      "id": "env",
+      "params": {
+        "value": "genomics-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "genomics-biostudio",
+      "kind": "tool",
+      "label": "genomics-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Reference FASTA to extract sequences from (faidx present)",
+      "id": "fasta_in",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "BED intervals to extract sequences for",
+      "id": "bed_in",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/demo_peaks_strand.bed"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_peaks.bed",
+      "kind": "tool",
+      "label": "demo_peaks.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Extract peak-interval sequences from the reference",
+      "id": "getfasta",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nFASTA=\"ref.fa\"\nBED=\"regions.bed\"\nOUTPUT=\"regions.fa\"\nUSE_STRAND=\"false\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nargs=()\n[ \"$USE_STRAND\" = \"true\" ] && args+=(-s)\n\nbedtools getfasta -fi \"$FASTA\" -bed \"$BED\" \"${args[@]}\" -fo \"$OUTPUT\"\nn=$(grep -c \">\" \"$OUTPUT\" || true)\necho \"Extracted $n sequences -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ output_fasta=$OUTPUT\"\necho \"__BASH_OUTPUT__ n_seqs=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bedtools_getfasta",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1062/peak_sequences.fa",
+        "USE_STRAND": true
+      },
+      "ref": "custom:bedtools_getfasta",
+      "title": "bedtools: getfasta",
+      "kind": "script",
+      "label": "bedtools: getfasta",
+      "origin": "custom:bedtools_getfasta",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "FASTA",
+          "name": "FASTA",
+          "dtype": "file",
+          "description": "Reference FASTA (indexed)",
+          "role": "data"
+        },
+        {
+          "id": "BED",
+          "name": "BED",
+          "dtype": "file",
+          "description": "Intervals to extract",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output FASTA",
+          "role": "sink"
+        },
+        {
+          "id": "USE_STRAND",
+          "name": "USE_STRAND",
+          "dtype": "bool",
+          "description": "true = strand-aware extraction (-s)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_fasta",
+          "name": "output_fasta",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Sequence statistics for the extracted FASTA",
+      "id": "stats",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"reads.fastq.gz\"\nOUTPUT=\"stats.tsv\"\nALL_STATS=\"true\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nIFS=',' read -ra files <<< \"$INPUT\"\nargs=(-T); [ \"$ALL_STATS\" = \"true\" ] && args+=(-a)\nseqkit stats \"${args[@]}\" \"${files[@]}\" > \"$OUTPUT\"\nn=$(($(wc -l < \"$OUTPUT\") - 1))\ncat \"$OUTPUT\"\necho \"Wrote stats for $n file(s)\"\n\necho \"__BASH_OUTPUT__ stats_file=$OUTPUT\"\necho \"__BASH_OUTPUT__ n_files=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "seqkit_stats",
+        "ALL_STATS": true,
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1062/seqkit_stats.txt"
+      },
+      "ref": "custom:seqkit_stats",
+      "title": "seqkit: Stats",
+      "kind": "script",
+      "label": "seqkit: Stats",
+      "origin": "custom:seqkit_stats",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "any",
+          "description": "FASTA/FASTQ (gz ok); comma-separated for multiple",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output TSV",
+          "role": "sink"
+        },
+        {
+          "id": "ALL_STATS",
+          "name": "ALL_STATS",
+          "dtype": "any",
+          "description": "true = include N50/quartiles (-a)",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "stats_file",
+          "name": "stats_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "n_files",
+          "name": "n_files",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "env.value",
+      "to": "getfasta.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "stats.CONDA_ENV"
+    },
+    {
+      "from": "fasta_in.value",
+      "to": "getfasta.FASTA"
+    },
+    {
+      "from": "bed_in.value",
+      "to": "getfasta.BED"
+    },
+    {
+      "from": "getfasta.output_fasta",
+      "to": "stats.INPUT"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

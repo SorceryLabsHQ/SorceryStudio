@@ -1,0 +1,1649 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24c1ea153724b9c",
+  "name": "chipse-l0994-complete-chip-seq-characterization-o",
+  "meta": {
+    "created": "2026-12-06T16:10:05.523Z",
+    "modified": "2026-12-06T16:10:05.523Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "chip_seq_fastqc_quality_cont",
+      "ref": "custom:chip_seq_fastqc_quality_control",
+      "title": "ChIP-seq: FastQC Quality Control",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/chipseq/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_fastqc_quality_control",
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_fastqc_quality_contro"
+      },
+      "desc": "ChIP-seq: FastQC Quality Control \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: FastQC Quality Control",
+      "origin": "custom:chip_seq_fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "chip_seq_fastp_trimming",
+      "ref": "custom:chip_seq_fastp_trimming",
+      "title": "ChIP-seq: fastp Trimming",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/chipseq/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_fastp_trimming",
+        "SAMPLE_ID": "chip_treat",
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_fastp_trimming"
+      },
+      "desc": "ChIP-seq: fastp Trimming \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: fastp Trimming",
+      "origin": "custom:chip_seq_fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/chipseq/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 242
+      }
+    },
+    {
+      "id": "chip_seq_bowtie2_alignment",
+      "ref": "custom:chip_seq_bowtie2_alignment",
+      "title": "ChIP-seq: Bowtie2 Alignment",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/chipseq/aligned\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}.bam\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_flagstat.txt\"\n\necho \"Running Bowtie2 alignment for $SAMPLE_ID...\"\nif [ -n \"${TRIMMED_FASTQ_R2:-}\" ]; then\n    bowtie2 -x \"$GENOME_INDEX\" -1 \"$TRIMMED_FASTQ_R1\" -2 \"$TRIMMED_FASTQ_R2\" \\\n        -p \"$THREADS\" --very-sensitive 2> \"$OUTPUT_DIR/${SAMPLE_ID}_bowtie2.log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nelse\n    bowtie2 -x \"$GENOME_INDEX\" -U \"$TRIMMED_FASTQ_R1\" \\\n        -p \"$THREADS\" --very-sensitive 2> \"$OUTPUT_DIR/${SAMPLE_ID}_bowtie2.log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nfi\n\nif [ ! -s \"$output_bam\" ]; then\n    echo \"ERROR: BAM file is empty! Bowtie2 may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$output_bam\"\nsamtools flagstat \"$output_bam\" > \"$flagstat_file\"\n\necho \"Bowtie2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_bowtie2_alignment",
+        "GENOME_INDEX": "~/workspace/data/chipseq-dataset/inputs/bowtie2_index/demo_ref",
+        "SAMPLE_ID": "treat_rep1",
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_bowtie2_alignment"
+      },
+      "desc": "ChIP-seq: Bowtie2 Alignment \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Bowtie2 Alignment",
+      "origin": "custom:chip_seq_bowtie2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz (empty for single-end)",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/aligned",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/chipseq/aligned/sample.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/chipseq/aligned/sample_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/aligned"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "chip_seq_filter_bam_dedup_ma",
+      "ref": "custom:chip_seq_filter_bam_dedup_mapq",
+      "title": "ChIP-seq: Filter BAM (Dedup + MAPQ)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nINPUT_BAM=\"out/chipseq/aligned/sample.bam\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/chipseq/filtered\"\nMAPQ=30\nREMOVE_DUPES=\"true\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nfiltered_bam=\"$OUTPUT_DIR/${SAMPLE_ID}_filtered.bam\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_filtered_flagstat.txt\"\n\n# -F 1804: unmapped(4) + mate-unmapped(8) + secondary(256) + QC-fail(512) + duplicates(1024)\n# -F 780: the same without duplicates\nif [ \"$REMOVE_DUPES\" = \"true\" ]; then\n    exclude_flags=1804\nelse\n    exclude_flags=780\nfi\n\necho \"Filtering BAM (MAPQ>=$MAPQ, -F $exclude_flags)...\"\nsamtools view -@ \"$THREADS\" -b -q \"$MAPQ\" -F \"$exclude_flags\" -o \"$filtered_bam\" \"$INPUT_BAM\"\n\nif [ ! -s \"$filtered_bam\" ]; then\n    echo \"ERROR: Filtered BAM is empty! Check the input BAM and filters.\" >&2\n    exit 1\nfi\n\nsamtools index \"$filtered_bam\"\nsamtools flagstat \"$filtered_bam\" > \"$flagstat_file\"\n\nkept_reads=$(samtools view -c \"$filtered_bam\")\necho \"Kept $kept_reads reads after filtering\"\n\n# Output variables\necho \"__BASH_OUTPUT__ filtered_bam=$filtered_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_filter_bam_dedup_mapq",
+        "SAMPLE_ID": "chip_treat",
+        "MAPQ": 20,
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_filter_bam_dedup_mapq",
+        "REMOVE_DUPES": "true"
+      },
+      "desc": "ChIP-seq: Filter BAM (Dedup + MAPQ) \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Filter BAM (Dedup + MAPQ)",
+      "origin": "custom:chip_seq_filter_bam_dedup_mapq",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/filtered",
+          "role": "sink"
+        },
+        {
+          "id": "MAPQ",
+          "name": "MAPQ",
+          "dtype": "int",
+          "description": "30",
+          "role": "param"
+        },
+        {
+          "id": "REMOVE_DUPES",
+          "name": "REMOVE_DUPES",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "filtered_bam",
+          "name": "filtered_bam",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/sample_filtered.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/sample_filtered_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/filtered"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "chip_seq_blacklist_filter",
+      "ref": "custom:chip_seq_blacklist_filter",
+      "title": "ChIP-seq: Blacklist Filter",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"chip-biostudio\"\nINPUT_FILE=\"peaks.narrowPeak\"\nBLACKLIST_BED=\"blacklist.bed\"\nOUTPUT_FILE=\"peaks_filtered.narrowPeak\"\nIS_BAM=\"false\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nbefore=$(if [ \"$IS_BAM\" = \"true\" ]; then samtools view -c \"$INPUT_FILE\"; else wc -l < \"$INPUT_FILE\"; fi)\n\nif [ \"$IS_BAM\" = \"true\" ]; then\n    bedtools intersect -v -abam \"$INPUT_FILE\" -b \"$BLACKLIST_BED\" | samtools sort -o \"$OUTPUT_FILE\"\n    samtools index \"$OUTPUT_FILE\"\n    after=$(samtools view -c \"$OUTPUT_FILE\")\nelse\n    bedtools intersect -v -a \"$INPUT_FILE\" -b \"$BLACKLIST_BED\" > \"$OUTPUT_FILE\"\n    after=$(wc -l < \"$OUTPUT_FILE\")\nfi\n\nremoved=$((before - after))\necho \"Blacklist filter: $before -> $after ($removed removed)\"\n\necho \"__BASH_OUTPUT__ filtered_file=$OUTPUT_FILE\"\necho \"__BASH_OUTPUT__ removed_count=$removed\"\necho \"__BASH_OUTPUT__ remaining_count=$after\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_blacklist_filter",
+        "OUTPUT_FILE": "~/workspace/results/T0994/chip_seq_blacklist_filter.txt",
+        "IS_BAM": "false"
+      },
+      "desc": "ChIP-seq: Blacklist Filter \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Blacklist Filter",
+      "origin": "custom:chip_seq_blacklist_filter",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_FILE",
+          "name": "INPUT_FILE",
+          "dtype": "file",
+          "description": "Peaks (narrowPeak/BED) or BAM to filter",
+          "role": "data"
+        },
+        {
+          "id": "BLACKLIST_BED",
+          "name": "BLACKLIST_BED",
+          "dtype": "file",
+          "description": "Blacklist regions BED",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_FILE",
+          "name": "OUTPUT_FILE",
+          "dtype": "file",
+          "description": "Filtered output (same format as input)",
+          "role": "sink"
+        },
+        {
+          "id": "IS_BAM",
+          "name": "IS_BAM",
+          "dtype": "file",
+          "description": "true = input is a BAM, filter reads instead of intervals",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "filtered_file",
+          "name": "filtered_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "removed_count",
+          "name": "removed_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "remaining_count",
+          "name": "remaining_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 320
+      }
+    },
+    {
+      "id": "chip_seq_macs3_peak_calling",
+      "ref": "custom:chip_seq_macs3_peak_calling",
+      "title": "ChIP-seq: MACS3 Peak Calling",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nTREATMENT_BAM=\"out/chipseq/filtered/sample_filtered.bam\"\nCONTROL_BAM=\"\"\nSAMPLE_ID=\"sample\"\nGENOME_SIZE=\"hs\"\nQVALUE=0.05\nBROAD=\"false\"\nOUTPUT_DIR=\"out/chipseq/peaks\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\npeaks_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.narrowPeak\"\nsummits_file=\"$OUTPUT_DIR/${SAMPLE_ID}_summits.bed\"\nreport_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.xls\"\n\n# Build MACS3 arguments\nmacs_args=(callpeak -t \"$TREATMENT_BAM\" -f BAM -g \"$GENOME_SIZE\" -n \"$SAMPLE_ID\" -q \"$QVALUE\" --outdir \"$OUTPUT_DIR\")\nif [ -n \"${CONTROL_BAM:-}\" ]; then\n    macs_args+=(-c \"$CONTROL_BAM\")\nfi\nif [ \"$BROAD\" = \"true\" ]; then\n    macs_args+=(--broad)\n    peaks_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.broadPeak\"\nfi\n\necho \"Running MACS3 peak calling...\"\nmacs3 \"${macs_args[@]}\"\n\nif [ ! -s \"$peaks_file\" ]; then\n    echo \"ERROR: Peaks file is empty! MACS3 may have failed or found no peaks.\" >&2\n    exit 1\nfi\n\npeak_count=$(wc -l < \"$peaks_file\")\necho \"MACS3 called $peak_count peaks\"\n\n# Output variables\necho \"__BASH_OUTPUT__ peaks_file=$peaks_file\"\necho \"__BASH_OUTPUT__ summits_file=$summits_file\"\necho \"__BASH_OUTPUT__ report_file=$report_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_macs3_peak_calling",
+        "GENOME_SIZE": 100000,
+        "QVALUE": 0.01,
+        "SAMPLE_ID": "chip_treat",
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_macs3_peak_calling",
+        "BROAD": "false"
+      },
+      "desc": "ChIP-seq: MACS3 Peak Calling \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: MACS3 Peak Calling",
+      "origin": "custom:chip_seq_macs3_peak_calling",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TREATMENT_BAM",
+          "name": "TREATMENT_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/sample_filtered.bam",
+          "role": "data"
+        },
+        {
+          "id": "CONTROL_BAM",
+          "name": "CONTROL_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/control_filtered.bam (optional, empty = no control)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "GENOME_SIZE",
+          "name": "GENOME_SIZE",
+          "dtype": "int",
+          "description": "hs (hs, mm, ce, dm, or genome bp)",
+          "role": "param"
+        },
+        {
+          "id": "QVALUE",
+          "name": "QVALUE",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param"
+        },
+        {
+          "id": "BROAD",
+          "name": "BROAD",
+          "dtype": "any",
+          "description": "false",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/peaks",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "peaks_file",
+          "name": "peaks_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_peaks.narrowPeak"
+        },
+        {
+          "id": "summits_file",
+          "name": "summits_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_summits.bed"
+        },
+        {
+          "id": "report_file",
+          "name": "report_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_peaks.xls"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/peaks"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "chip_seq_frip_qc_reads_in_pe",
+      "ref": "custom:chip_seq_frip_qc_reads_in_peaks",
+      "title": "ChIP-seq: FRiP QC (Reads in Peaks)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nFILTERED_BAM=\"out/chipseq/filtered/sample_filtered.bam\"\nPEAKS_FILE=\"out/chipseq/peaks/sample_peaks.narrowPeak\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/chipseq/qc\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nfrip_file=\"$OUTPUT_DIR/${SAMPLE_ID}_frip.csv\"\n\necho \"Computing FRiP (fraction of reads in peaks)...\"\ntotal_reads=$(samtools view -c \"$FILTERED_BAM\")\nif [ \"$total_reads\" -eq 0 ]; then\n    echo \"ERROR: No reads found in filtered BAM!\" >&2\n    exit 1\nfi\nreads_in_peaks=$(bedtools intersect -abam \"$FILTERED_BAM\" -b \"$PEAKS_FILE\" -u | samtools view -c -)\nfrip=$(awk -v a=\"$reads_in_peaks\" -v b=\"$total_reads\" 'BEGIN{printf \"%.4f\", a/b}')\n\necho \"sample,total_reads,reads_in_peaks,FRiP\" > \"$frip_file\"\necho \"${SAMPLE_ID},${total_reads},${reads_in_peaks},${frip}\" >> \"$frip_file\"\necho \"FRiP: $frip ($reads_in_peaks / $total_reads reads)\"\n\n# Output variables\necho \"__BASH_OUTPUT__ frip_file=$frip_file\"\necho \"__BASH_OUTPUT__ frip=$frip\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_frip_qc_reads_in_peaks",
+        "SAMPLE_ID": "chip_treat",
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_frip_qc_reads_in_peak"
+      },
+      "desc": "ChIP-seq: FRiP QC (Reads in Peaks) \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: FRiP QC (Reads in Peaks)",
+      "origin": "custom:chip_seq_frip_qc_reads_in_peaks",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FILTERED_BAM",
+          "name": "FILTERED_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/sample_filtered.bam",
+          "role": "data"
+        },
+        {
+          "id": "PEAKS_FILE",
+          "name": "PEAKS_FILE",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_peaks.narrowPeak",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/qc",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "frip_file",
+          "name": "frip_file",
+          "dtype": "file",
+          "description": "out/chipseq/qc/sample_frip.csv"
+        },
+        {
+          "id": "frip",
+          "name": "frip",
+          "dtype": "any",
+          "description": "0.5000 (fraction of reads in peaks)"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/qc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 424
+      }
+    },
+    {
+      "id": "chip_seq_replicate_qc_overla",
+      "ref": "custom:chip_seq_replicate_qc_overlap_correlation",
+      "title": "ChIP-seq: Replicate QC (Overlap + Correlation)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"chip-biostudio\"\nPEAKS_REP1=\"rep1.narrowPeak\"\nPEAKS_REP2=\"rep2.narrowPeak\"\nBAM_REP1=\"rep1.bam\"\nBAM_REP2=\"rep2.bam\"\nOUTPUT_DIR=\"rep_qc\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\nn1=$(wc -l < \"$PEAKS_REP1\"); n2=$(wc -l < \"$PEAKS_REP2\")\ninter=$(bedtools intersect -a \"$PEAKS_REP1\" -b \"$PEAKS_REP2\" -u | wc -l)\ncat \"$PEAKS_REP1\" \"$PEAKS_REP2\" | sort -k1,1 -k2,2n | bedtools merge > \"$OUTPUT_DIR/union_peaks.bed\"\nunion=$(wc -l < \"$OUTPUT_DIR/union_peaks.bed\")\n\nbedtools multicov -bams \"$BAM_REP1\" \"$BAM_REP2\" -bed \"$OUTPUT_DIR/union_peaks.bed\" > \"$OUTPUT_DIR/union_cov.txt\"\n\nread pear spea jac <<<$(python3 - \"$OUTPUT_DIR/union_cov.txt\" \"$inter\" \"$union\" <<'PY'\nimport csv, sys, math\nfrom scipy.stats import pearsonr, spearmanr\nr1, r2 = [], []\nfor row in csv.reader(open(sys.argv[1]), delimiter=\"\\t\"):\n    r1.append(int(row[3])); r2.append(int(row[4]))\ninter, union = int(sys.argv[2]), int(sys.argv[3])\np = pearsonr(r1, r2)[0] if len(r1) > 1 else float(\"nan\")\ns = spearmanr(r1, r2)[0] if len(r1) > 1 else float(\"nan\")\nprint(f\"{p:.4f} {s:.4f} {inter/union:.4f}\")\nPY\n)\n\ncat > \"$OUTPUT_DIR/replicate_qc.txt\" <<EOF\nrep1_peaks\t$n1\nrep2_peaks\t$n2\nshared_peaks\t$inter\nunion_peaks\t$union\njaccard\t$jac\npearson\t$pear\nspearman\t$spea\nEOF\n\necho \"Replicate QC: jaccard=$jac pearson=$pear spearman=$spea ($inter/$union shared)\"\n\necho \"__BASH_OUTPUT__ qc_report=$OUTPUT_DIR/replicate_qc.txt\"\necho \"__BASH_OUTPUT__ jaccard=$jac\"\necho \"__BASH_OUTPUT__ pearson=$pear\"\necho \"__BASH_OUTPUT__ spearman=$spea\"\necho \"__BASH_OUTPUT__ shared_peaks=$inter\"\necho \"__BASH_OUTPUT__ union_peaks=$union\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_replicate_qc_overlap_correlation",
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_replicate_qc_overlap_"
+      },
+      "desc": "ChIP-seq: Replicate QC (Overlap + Correlation) \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Replicate QC (Overlap + Correlation)",
+      "origin": "custom:chip_seq_replicate_qc_overlap_correlation",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "PEAKS_REP1",
+          "name": "PEAKS_REP1",
+          "dtype": "any",
+          "description": "Replicate 1 peaks",
+          "role": "data"
+        },
+        {
+          "id": "PEAKS_REP2",
+          "name": "PEAKS_REP2",
+          "dtype": "any",
+          "description": "Replicate 2 peaks",
+          "role": "data"
+        },
+        {
+          "id": "BAM_REP1",
+          "name": "BAM_REP1",
+          "dtype": "file",
+          "description": "Replicate 1 BAM",
+          "role": "data"
+        },
+        {
+          "id": "BAM_REP2",
+          "name": "BAM_REP2",
+          "dtype": "file",
+          "description": "Replicate 2 BAM",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "Output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "qc_report",
+          "name": "qc_report",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "jaccard",
+          "name": "jaccard",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "pearson",
+          "name": "pearson",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "spearman",
+          "name": "spearman",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "shared_peaks",
+          "name": "shared_peaks",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "union_peaks",
+          "name": "union_peaks",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 666
+      }
+    },
+    {
+      "id": "chip_seq_peak_annotation_nea",
+      "ref": "custom:chip_seq_peak_annotation_nearest_gene",
+      "title": "ChIP-seq: Peak Annotation (nearest gene)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"chip-biostudio\"\nPEAKS=\"peaks.narrowPeak\"\nGENOME_GTF=\"genes.gtf\"\nOUTPUT_FILE=\"peaks_annotated.csv\"\nMAX_DIST=\"100000\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nworkdir=$(dirname \"$OUTPUT_FILE\"); mkdir -p \"$workdir\"\n\n# genes BED from GTF\nawk -F'\\t' '$3==\"transcript\" || $3==\"gene\" {\n    split($9, a, \"gene_id \\\"\"); split(a[2], b, \"\\\"\");\n    print $1\"\\t\"$4\"\\t\"$5\"\\t\"b[1]\"\\t0\\t\"$7\n}' \"$GENOME_GTF\" | sort -k1,1 -k2,2n > \"$workdir/_genes.bed\"\n\nsort -k1,1 -k2,2n \"$PEAKS\" > \"$workdir/_peaks.bed\"\n\nbedtools closest -a \"$workdir/_peaks.bed\" -b \"$workdir/_genes.bed\" -D a -t first > \"$workdir/_annot.bed\"\n\npython3 - \"$workdir/_annot.bed\" \"$OUTPUT_FILE\" \"$MAX_DIST\" <<'PY'\nimport csv, sys\ninp, outp, maxd = sys.argv[1], sys.argv[2], int(sys.argv[3])\nwith open(outp, \"w\", newline=\"\") as fo:\n    w = csv.writer(fo)\n    w.writerow([\"chr\", \"peak_start\", \"peak_end\", \"peak_name\", \"peak_score\",\n                \"gene_id\", \"gene_start\", \"gene_end\", \"strand\",\n                \"distance_to_gene\", \"annotation\"])\n    for row in csv.reader(open(inp), delimiter=\"\\t\"):\n        peak_name = row[3] if len(row) > 3 else \".\"\n        peak_score = row[4] if len(row) > 4 else \".\"\n        g = row[-7:-1]\n        dist = abs(int(row[-1]))\n        annot = \"intergenic\" if dist > maxd else                 (\"intragenic\" if dist == 0 else \"proximal\")\n        w.writerow([row[0], row[1], row[2], peak_name, peak_score,\n                    g[3], g[1], g[2], g[5], dist, annot])\nPY\ntotal=$(($(wc -l < \"$OUTPUT_FILE\") - 1))\necho \"Annotated $total peaks -> $OUTPUT_FILE\"\n\necho \"__BASH_OUTPUT__ annotated_peaks=$OUTPUT_FILE\"\necho \"__BASH_OUTPUT__ n_peaks=$total\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_peak_annotation_nearest_gene",
+        "MAX_DIST": 5000,
+        "OUTPUT_FILE": "~/workspace/results/T0994/chip_seq_peak_annotation_neare.txt"
+      },
+      "desc": "ChIP-seq: Peak Annotation (nearest gene) \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Peak Annotation (nearest gene)",
+      "origin": "custom:chip_seq_peak_annotation_nearest_gene",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "PEAKS",
+          "name": "PEAKS",
+          "dtype": "any",
+          "description": "narrowPeak/BED peaks",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "Gene annotation GTF",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_FILE",
+          "name": "OUTPUT_FILE",
+          "dtype": "file",
+          "description": "Output CSV",
+          "role": "sink"
+        },
+        {
+          "id": "MAX_DIST",
+          "name": "MAX_DIST",
+          "dtype": "int",
+          "description": "Max distance to still annotate (bp; beyond = intergenic)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "annotated_peaks",
+          "name": "annotated_peaks",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_peaks",
+          "name": "n_peaks",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 960
+      }
+    },
+    {
+      "id": "chip_seq_motif_discovery_mem",
+      "ref": "custom:chip_seq_motif_discovery_meme",
+      "title": "ChIP-seq: Motif Discovery (MEME)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"chip-biostudio\"\nPEAKS=\"peaks.narrowPeak\"\nGENOME_FA=\"ref.fa\"\nOUTPUT_DIR=\"meme_out\"\nNUM_MOTIFS=\"3\"\nMIN_W=\"6\"\nMAX_W=\"20\"\nTOP_PEAKS=\"600\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\npk=\"$PEAKS\"\nif [ \"$TOP_PEAKS\" != \"0\" ] && [ \"$(wc -l < \"$PEAKS\")\" -gt \"$TOP_PEAKS\" ]; then\n    sort -k5,5nr \"$PEAKS\" | head -\"$TOP_PEAKS\" > \"$OUTPUT_DIR/_top.bed\"\n    pk=\"$OUTPUT_DIR/_top.bed\"\nfi\n\nbedtools getfasta -fi \"$GENOME_FA\" -bed \"$pk\" -fo \"$OUTPUT_DIR/peaks.fa\"\nnseq=$(grep -c \">\" \"$OUTPUT_DIR/peaks.fa\")\necho \"Sequences for motif search: $nseq\"\n\nmeme \"$OUTPUT_DIR/peaks.fa\" -o \"$OUTPUT_DIR/meme\" -dna \\\n    -minw \"$MIN_W\" -maxw \"$MAX_W\" -nmotifs \"$NUM_MOTIFS\" \\\n    -maxsize 1000000 -revcomp 2>&1 | tail -5\n\nnmotif=$(grep -c \"letter-probability matrix\" \"$OUTPUT_DIR/meme/meme.txt\" 2>/dev/null || echo 0)\necho \"Motifs found: $nmotif\"\n\necho \"__BASH_OUTPUT__ meme_dir=$OUTPUT_DIR/meme\"\necho \"__BASH_OUTPUT__ meme_txt=$OUTPUT_DIR/meme/meme.txt\"\necho \"__BASH_OUTPUT__ n_motifs=$nmotif\"\necho \"__BASH_OUTPUT__ n_seqs=$nseq\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_motif_discovery_meme",
+        "NUM_MOTIFS": 5,
+        "MIN_W": 6,
+        "MAX_W": 12,
+        "TOP_PEAKS": 200,
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_motif_discovery_meme"
+      },
+      "desc": "ChIP-seq: Motif Discovery (MEME) \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: Motif Discovery (MEME)",
+      "origin": "custom:chip_seq_motif_discovery_meme",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "PEAKS",
+          "name": "PEAKS",
+          "dtype": "any",
+          "description": "narrowPeak/BED peaks",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_FA",
+          "name": "GENOME_FA",
+          "dtype": "file",
+          "description": "Reference genome FASTA (indexed or not)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "Output directory",
+          "role": "sink"
+        },
+        {
+          "id": "NUM_MOTIFS",
+          "name": "NUM_MOTIFS",
+          "dtype": "int",
+          "description": "Number of motifs to find",
+          "role": "param"
+        },
+        {
+          "id": "MIN_W",
+          "name": "MIN_W",
+          "dtype": "int",
+          "description": "Min motif width",
+          "role": "param"
+        },
+        {
+          "id": "MAX_W",
+          "name": "MAX_W",
+          "dtype": "int",
+          "description": "Max motif width",
+          "role": "param"
+        },
+        {
+          "id": "TOP_PEAKS",
+          "name": "TOP_PEAKS",
+          "dtype": "int",
+          "description": "Use top N peaks by score (0 = all)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "meme_dir",
+          "name": "meme_dir",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "meme_txt",
+          "name": "meme_txt",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_motifs",
+          "name": "n_motifs",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      }
+    },
+    {
+      "id": "homer_findmotifsgenome",
+      "ref": "custom:node_ho0002",
+      "title": "HOMER: findMotifsGenome",
+      "params": {
+        "code": "def homer_find_motifs(peaks='', genome='', region_size=200, use_given_size=False, motif_lengths='8,10,12', threads=1, mask=False, nomotif=False, noknown=False, background='', preparsed_dir='', out_dir='homer_motifs'):\n    import os, re, shutil, subprocess, glob\n    if not peaks or not os.path.isfile(peaks):\n        raise ValueError('peaks is not a file: ' + str(peaks))\n    if not genome:\n        raise ValueError('genome is required: use an installed HOMER genome name or a reference FASTA path')\n    if os.sep in genome and not os.path.exists(genome):\n        raise ValueError('genome looks like a path but does not exist: ' + genome)\n    if background and not os.path.isfile(background):\n        raise ValueError('background is not a file: ' + str(background))\n    lengths=[]\n    for x in str(motif_lengths).split(','):\n        x=x.strip()\n        if not x:\n            continue\n        try: v=int(x)\n        except Exception: raise ValueError('motif_lengths must be comma-separated integers, got ' + str(motif_lengths))\n        if v<4 or v>30: raise ValueError('each motif length must be between 4 and 30')\n        lengths.append(str(v))\n    if not lengths:\n        raise ValueError('at least one motif length is required')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    if int(region_size)<1: raise ValueError('region_size must be positive')\n    exe=shutil.which('findMotifsGenome.pl') or shutil.which('findMotifsGenome')\n    if not exe:\n        raise ValueError('findMotifsGenome.pl executable not found on PATH; install HOMER with the homer pack install.sh')\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    out_path=os.path.join(work,out_dir)\n    if os.path.exists(out_path) and os.listdir(out_path):\n        raise ValueError('out_dir already exists and is not empty: ' + out_path)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    pre=preparsed_dir if preparsed_dir else os.path.join(work,'homer_preparsed')\n    os.makedirs(pre,exist_ok=True)\n    cmd=[exe,peaks,genome,out_path,'-size','given' if use_given_size else str(int(region_size)),'-len',','.join(lengths),'-p',str(int(threads)),'-preparsedDir',pre]\n    if mask: cmd.append('-mask')\n    if nomotif: cmd.append('-nomotif')\n    if noknown: cmd.append('-noknown')\n    if background: cmd += ['-bg',background]\n    progress(20,'running HOMER findMotifsGenome')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('HOMER findMotifsGenome failed: ' + blob)\n    if not os.path.isdir(out_path):\n        raise RuntimeError('HOMER completed but did not create output directory ' + out_path)\n    known=os.path.join(out_path,'knownResults.txt')\n    denovo=os.path.join(out_path,'homerResults.html')\n    nknown=0\n    if os.path.isfile(known):\n        with open(known,errors='replace') as fh:\n            nknown=max(0,sum(1 for line in fh if line.strip())-1)\n    nde=0\n    for f in glob.glob(os.path.join(out_path,'homerResults','motif*.motif')):\n        if re.match(r'motif\\d+\\.motif$',os.path.basename(f)):\n            nde+=1\n    return {'status':'ok','result_dir':os.path.abspath(out_path),'known_results':os.path.abspath(known) if os.path.isfile(known) else '','denovo_html':os.path.abspath(denovo) if os.path.isfile(denovo) else '','n_known_motifs':nknown,'n_denovo_motifs':nde}\n",
+        "function_name": "homer_find_motifs",
+        "genome": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa",
+        "motif_lengths": "8,10,12",
+        "nomotif": false,
+        "noknown": false,
+        "region_size": 200,
+        "threads": 2,
+        "use_given_size": true,
+        "out_dir": "~/workspace/results/T0994/homer_findmotifsgenome"
+      },
+      "desc": "HOMER: findMotifsGenome \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "HOMER: findMotifsGenome",
+      "origin": "custom:node_ho0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "peaks",
+          "name": "peaks",
+          "dtype": "file",
+          "description": "HOMER peak or BED input",
+          "role": "data"
+        },
+        {
+          "id": "genome",
+          "name": "genome",
+          "dtype": "string",
+          "description": "installed HOMER genome name or FASTA path",
+          "role": "param"
+        },
+        {
+          "id": "region_size",
+          "name": "region_size",
+          "dtype": "int",
+          "description": "peak region size used unless use_given_size is true",
+          "role": "param"
+        },
+        {
+          "id": "use_given_size",
+          "name": "use_given_size",
+          "dtype": "bool",
+          "description": "use input peak sizes exactly (-size given)",
+          "role": "param"
+        },
+        {
+          "id": "motif_lengths",
+          "name": "motif_lengths",
+          "dtype": "string",
+          "description": "comma-separated de novo motif lengths",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "HOMER CPU count",
+          "role": "param"
+        },
+        {
+          "id": "mask",
+          "name": "mask",
+          "dtype": "bool",
+          "description": "mask repeats",
+          "role": "param"
+        },
+        {
+          "id": "nomotif",
+          "name": "nomotif",
+          "dtype": "bool",
+          "description": "skip de novo motif search",
+          "role": "param"
+        },
+        {
+          "id": "noknown",
+          "name": "noknown",
+          "dtype": "bool",
+          "description": "skip known motif enrichment",
+          "role": "param"
+        },
+        {
+          "id": "background",
+          "name": "background",
+          "dtype": "file",
+          "description": "optional background positions file",
+          "role": "data"
+        },
+        {
+          "id": "preparsed_dir",
+          "name": "preparsed_dir",
+          "dtype": "string",
+          "description": "optional writable HOMER preparsed cache directory",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "HOMER output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "result_dir",
+          "name": "result_dir",
+          "dtype": "file",
+          "description": "HOMER motif result directory"
+        },
+        {
+          "id": "known_results",
+          "name": "known_results",
+          "dtype": "file",
+          "description": "knownResults.txt path when produced"
+        },
+        {
+          "id": "denovo_html",
+          "name": "denovo_html",
+          "dtype": "file",
+          "description": "homerResults.html path when produced"
+        },
+        {
+          "id": "n_known_motifs",
+          "name": "n_known_motifs",
+          "dtype": "int",
+          "description": "rows in knownResults.txt"
+        },
+        {
+          "id": "n_denovo_motifs",
+          "name": "n_denovo_motifs",
+          "dtype": "int",
+          "description": "nonredundant de novo motif matrices counted"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "chip_seq_tss_metaplot_comput",
+      "ref": "custom:chip_seq_tss_metaplot_computematrix_plotprofile",
+      "title": "ChIP-seq: TSS Metaplot (computeMatrix + plotProfile)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"chip-biostudio\"\nBIGWIG=\"signal.bw\"\nGENOME_GTF=\"genes.gtf\"\nOUTPUT_DIR=\"tss_plot\"\nUPSTREAM=\"2000\"\nDOWNSTREAM=\"2000\"\nTHREADS=\"4\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build TSS BED from GTF\nawk -F'\\t' '$3==\"transcript\" || $3==\"gene\" {\n    tss = ($7==\"+\") ? $4 : $5;\n    print $1\"\\t\"tss\"\\t\"tss+1\"\\t.\\t.\\t\"$7\n}' \"$GENOME_GTF\" | sort -k1,1 -k2,2n | uniq > \"$OUTPUT_DIR/tss.bed\"\nntss=$(wc -l < \"$OUTPUT_DIR/tss.bed\")\necho \"TSS regions: $ntss\"\n\ncomputeMatrix reference-point -S \"$BIGWIG\" -R \"$OUTPUT_DIR/tss.bed\" \\\n    --referencePoint TSS -a \"$DOWNSTREAM\" -b \"$UPSTREAM\" \\\n    -o \"$OUTPUT_DIR/tss_matrix.gz\" -p \"$THREADS\"\n\nplotProfile -m \"$OUTPUT_DIR/tss_matrix.gz\" -o \"$OUTPUT_DIR/tss_profile.png\"\nplotHeatmap -m \"$OUTPUT_DIR/tss_matrix.gz\" -o \"$OUTPUT_DIR/tss_heatmap.png\"\n\necho \"TSS metaplot done\"\n\necho \"__BASH_OUTPUT__ profile_png=$OUTPUT_DIR/tss_profile.png\"\necho \"__BASH_OUTPUT__ heatmap_png=$OUTPUT_DIR/tss_heatmap.png\"\necho \"__BASH_OUTPUT__ matrix=$OUTPUT_DIR/tss_matrix.gz\"\necho \"__BASH_OUTPUT__ n_tss=$ntss\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_tss_metaplot_computematrix_plotprofile",
+        "UPSTREAM": 3000,
+        "DOWNSTREAM": 3000,
+        "THREADS": 4,
+        "OUTPUT_DIR": "~/workspace/results/T0994/chip_seq_tss_metaplot_computem"
+      },
+      "desc": "ChIP-seq: TSS Metaplot (computeMatrix + plotProfile) \u2014 T0994 stage node",
+      "kind": "script",
+      "label": "ChIP-seq: TSS Metaplot (computeMatrix + plotProfile)",
+      "origin": "custom:chip_seq_tss_metaplot_computematrix_plotprofile",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "BIGWIG",
+          "name": "BIGWIG",
+          "dtype": "file",
+          "description": "bigWig signal track",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "Gene annotation GTF (TSS derived from transcript features)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "Output directory",
+          "role": "sink"
+        },
+        {
+          "id": "UPSTREAM",
+          "name": "UPSTREAM",
+          "dtype": "int",
+          "description": "bp upstream of TSS",
+          "role": "param"
+        },
+        {
+          "id": "DOWNSTREAM",
+          "name": "DOWNSTREAM",
+          "dtype": "int",
+          "description": "bp downstream of TSS",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "profile_png",
+          "name": "profile_png",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "heatmap_png",
+          "name": "heatmap_png",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "matrix",
+          "name": "matrix",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_tss",
+          "name": "n_tss",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 510
+      }
+    },
+    {
+      "id": "input_fastq_r1",
+      "ref": "sys:data:string",
+      "title": "input_FASTQ_R1",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_input_R1.fastq"
+      },
+      "desc": "input_FASTQ_R1 \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_FASTQ_R1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_fastq_r2",
+      "ref": "sys:data:string",
+      "title": "input_FASTQ_R2",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_input_R2.fastq"
+      },
+      "desc": "input_FASTQ_R2 \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_FASTQ_R2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "id": "input_fastq_r1_2",
+      "ref": "sys:data:string",
+      "title": "input_FASTQ_R1",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_treat_R1.fastq"
+      },
+      "desc": "input_FASTQ_R1 \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_FASTQ_R1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "id": "input_fastq_r2_2",
+      "ref": "sys:data:string",
+      "title": "input_FASTQ_R2",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/chip_treat_R2.fastq"
+      },
+      "desc": "input_FASTQ_R2 \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_FASTQ_R2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "id": "input_blacklist_bed",
+      "ref": "sys:data:string",
+      "title": "input_BLACKLIST_BED",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/blacklist.bed"
+      },
+      "desc": "input_BLACKLIST_BED \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_BLACKLIST_BED",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "id": "input_genome_gtf",
+      "ref": "sys:data:string",
+      "title": "input_GENOME_GTF",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/demo_genes.gtf"
+      },
+      "desc": "input_GENOME_GTF \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_GENOME_GTF",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 690
+      }
+    },
+    {
+      "id": "input_genome_fa",
+      "ref": "sys:data:string",
+      "title": "input_GENOME_FA",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/transcripts.fa"
+      },
+      "desc": "input_GENOME_FA \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_GENOME_FA",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 828
+      }
+    },
+    {
+      "id": "input_bigwig",
+      "ref": "sys:data:string",
+      "title": "input_BIGWIG",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bigwigs/chip_input.bw"
+      },
+      "desc": "input_BIGWIG \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_BIGWIG",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 966
+      }
+    },
+    {
+      "id": "input_genome_gtf_2",
+      "ref": "sys:data:string",
+      "title": "input_GENOME_GTF",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/demo_genes.gtf"
+      },
+      "desc": "input_GENOME_GTF \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "input_GENOME_GTF",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1104
+      }
+    },
+    {
+      "id": "env_chip",
+      "ref": "sys:data:string",
+      "title": "env_chip-biostudio",
+      "params": {
+        "value": "chip-biostudio"
+      },
+      "desc": "env_chip-biostudio \u2014 T0994 stage node",
+      "kind": "tool",
+      "label": "env_chip-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1242
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_fastq_r1.value",
+      "to": "chip_seq_fastqc_quality_cont.FASTQ_R1"
+    },
+    {
+      "from": "input_fastq_r2.value",
+      "to": "chip_seq_fastqc_quality_cont.FASTQ_R2"
+    },
+    {
+      "from": "input_fastq_r1_2.value",
+      "to": "chip_seq_fastp_trimming.FASTQ_R1"
+    },
+    {
+      "from": "input_fastq_r2_2.value",
+      "to": "chip_seq_fastp_trimming.FASTQ_R2"
+    },
+    {
+      "from": "chip_seq_fastp_trimming.trimmed_r1",
+      "to": "chip_seq_bowtie2_alignment.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "chip_seq_fastp_trimming.trimmed_r2",
+      "to": "chip_seq_bowtie2_alignment.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "chip_seq_bowtie2_alignment.output_bam",
+      "to": "chip_seq_filter_bam_dedup_ma.INPUT_BAM"
+    },
+    {
+      "from": "chip_seq_filter_bam_dedup_ma.filtered_bam",
+      "to": "chip_seq_blacklist_filter.INPUT_FILE"
+    },
+    {
+      "from": "input_blacklist_bed.value",
+      "to": "chip_seq_blacklist_filter.BLACKLIST_BED"
+    },
+    {
+      "from": "chip_seq_filter_bam_dedup_ma.filtered_bam",
+      "to": "chip_seq_blacklist_filter.IS_BAM"
+    },
+    {
+      "from": "chip_seq_bowtie2_alignment.output_bam",
+      "to": "chip_seq_macs3_peak_calling.TREATMENT_BAM"
+    },
+    {
+      "from": "chip_seq_filter_bam_dedup_ma.filtered_bam",
+      "to": "chip_seq_macs3_peak_calling.CONTROL_BAM"
+    },
+    {
+      "from": "chip_seq_filter_bam_dedup_ma.filtered_bam",
+      "to": "chip_seq_frip_qc_reads_in_pe.FILTERED_BAM"
+    },
+    {
+      "from": "chip_seq_macs3_peak_calling.peaks_file",
+      "to": "chip_seq_frip_qc_reads_in_pe.PEAKS_FILE"
+    },
+    {
+      "from": "chip_seq_macs3_peak_calling.peaks_file",
+      "to": "chip_seq_replicate_qc_overla.PEAKS_REP1"
+    },
+    {
+      "from": "chip_seq_macs3_peak_calling.peaks_file",
+      "to": "chip_seq_replicate_qc_overla.PEAKS_REP2"
+    },
+    {
+      "from": "chip_seq_bowtie2_alignment.output_bam",
+      "to": "chip_seq_replicate_qc_overla.BAM_REP1"
+    },
+    {
+      "from": "chip_seq_bowtie2_alignment.output_bam",
+      "to": "chip_seq_replicate_qc_overla.BAM_REP2"
+    },
+    {
+      "from": "chip_seq_macs3_peak_calling.peaks_file",
+      "to": "chip_seq_peak_annotation_nea.PEAKS"
+    },
+    {
+      "from": "input_genome_gtf.value",
+      "to": "chip_seq_peak_annotation_nea.GENOME_GTF"
+    },
+    {
+      "from": "chip_seq_peak_annotation_nea.annotated_peaks",
+      "to": "chip_seq_motif_discovery_mem.PEAKS"
+    },
+    {
+      "from": "input_genome_fa.value",
+      "to": "chip_seq_motif_discovery_mem.GENOME_FA"
+    },
+    {
+      "from": "chip_seq_macs3_peak_calling.peaks_file",
+      "to": "homer_findmotifsgenome.peaks"
+    },
+    {
+      "from": "input_bigwig.value",
+      "to": "chip_seq_tss_metaplot_comput.BIGWIG"
+    },
+    {
+      "from": "input_genome_gtf_2.value",
+      "to": "chip_seq_tss_metaplot_comput.GENOME_GTF"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_fastqc_quality_cont.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_fastp_trimming.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_bowtie2_alignment.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_filter_bam_dedup_ma.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_blacklist_filter.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_macs3_peak_calling.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_frip_qc_reads_in_pe.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_replicate_qc_overla.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_peak_annotation_nea.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_motif_discovery_mem.CONDA_ENV"
+    },
+    {
+      "from": "env_chip.value",
+      "to": "chip_seq_tss_metaplot_comput.CONDA_ENV"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

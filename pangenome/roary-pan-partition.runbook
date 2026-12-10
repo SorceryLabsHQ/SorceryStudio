@@ -1,0 +1,433 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24a146f76dd01dd",
+  "name": "roary-pan-partition",
+  "meta": {
+    "created": "2026-12-06T06:39:42.966Z",
+    "modified": "2026-12-06T06:39:42.966Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Prokka-style annotated GFF for genome sample A",
+      "id": "gff_a",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_A.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_A.gff",
+      "kind": "tool",
+      "label": "sample_A.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Prokka-style annotated GFF for genome sample B",
+      "id": "gff_b",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_B.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_B.gff",
+      "kind": "tool",
+      "label": "sample_B.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Prokka-style annotated GFF for genome sample C",
+      "id": "gff_c",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_C.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_C.gff",
+      "kind": "tool",
+      "label": "sample_C.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Prokka-style annotated GFF for genome sample D",
+      "id": "gff_d",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_D.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_D.gff",
+      "kind": "tool",
+      "label": "sample_D.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "Split gene families into core/soft-core/shell/cloud partitions",
+      "id": "partition",
+      "params": {
+        "code": "def pangenome_partition(presence_absence='', core_threshold=99.0, soft_threshold=95.0, shell_threshold=15.0, out_file='pangenome_partitions.csv'):\n    import os, csv\n    if not presence_absence or not os.path.isfile(presence_absence):\n        raise ValueError('presence_absence is not a file: ' + str(presence_absence))\n    vals=(float(core_threshold),float(soft_threshold),float(shell_threshold))\n    if not (0<vals[2]<vals[1]<vals[0]<=100):\n        raise ValueError('thresholds must satisfy 0 < shell < soft < core <= 100')\n    rows=[]\n    with open(presence_absence,newline='',errors='replace') as fh:\n        rd=csv.reader(fh)\n        try: header=next(rd)\n        except StopIteration: raise ValueError('presence_absence is empty')\n        if len(header)>=15 and header[0]=='Gene' and header[3]=='No. isolates':\n            first_sample=14\n        elif len(header)>=4 and header[0]=='Gene' and header[1]=='Non-unique Gene name' and header[2]=='Annotation':\n            first_sample=3\n        else:\n            raise ValueError('expected Roary 14-metadata-column or compact Panaroo 3-metadata-column gene presence/absence CSV')\n        samples=header[first_sample:]\n        for rec in rd:\n            if not rec or not rec[0]: continue\n            valsrow=rec+['']*(len(header)-len(rec))\n            present=sum(1 for x in valsrow[first_sample:len(header)] if x.strip())\n            rows.append((rec[0],len(samples),present))\n    if not rows: raise ValueError('no gene rows found in presence_absence')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    counts={'core':0,'soft-core':0,'shell':0,'cloud':0}\n    with open(out_path,'w',newline='') as out:\n        wr=csv.writer(out)\n        wr.writerow(['gene','n_isolates','n_present','prevalence_percent','partition'])\n        for gene,n,present in rows:\n            pct=100.0*present/n if n else 0.0\n            if pct>=float(core_threshold): part='core'\n            elif pct>=float(soft_threshold): part='soft-core'\n            elif pct>=float(shell_threshold): part='shell'\n            else: part='cloud'\n            counts[part]+=1\n            wr.writerow([gene,n,present,round(pct,4),part])\n    progress(90,'partitioned pangenome genes')\n    return {'status':'ok','table':os.path.abspath(out_path),'n_genes':len(rows),'n_core':counts['core'],'n_soft_core':counts['soft-core'],'n_shell':counts['shell'],'n_cloud':counts['cloud']}\n",
+        "function_name": "pangenome_partition",
+        "core_threshold": 99,
+        "soft_threshold": 95,
+        "shell_threshold": 15,
+        "out_file": "~/workspace/data/t0614-results/partitions.tsv"
+      },
+      "ref": "custom:node_pn0003",
+      "title": "Pangenome: Partition Analysis",
+      "kind": "script",
+      "label": "Pangenome: Partition Analysis",
+      "origin": "custom:node_pn0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "presence_absence",
+          "name": "presence_absence",
+          "dtype": "file",
+          "description": "gene_presence_absence.csv",
+          "role": "data"
+        },
+        {
+          "id": "core_threshold",
+          "name": "core_threshold",
+          "dtype": "float",
+          "description": "core prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "soft_threshold",
+          "name": "soft_threshold",
+          "dtype": "float",
+          "description": "soft-core lower prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "shell_threshold",
+          "name": "shell_threshold",
+          "dtype": "float",
+          "description": "shell lower prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "partition CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "partition status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "gene partition table"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes classified"
+        },
+        {
+          "id": "n_core",
+          "name": "n_core",
+          "dtype": "int",
+          "description": "core genes"
+        },
+        {
+          "id": "n_soft_core",
+          "name": "n_soft_core",
+          "dtype": "int",
+          "description": "soft-core genes"
+        },
+        {
+          "id": "n_shell",
+          "name": "n_shell",
+          "dtype": "int",
+          "description": "shell genes"
+        },
+        {
+          "id": "n_cloud",
+          "name": "n_cloud",
+          "dtype": "int",
+          "description": "cloud genes"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "gff_collect",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "Collect GFF Files",
+      "params": {
+        "code": "import os\n\ndef collect_gff_files(sample_a, sample_b, sample_c, sample_d):\n    paths = [p for p in (sample_a, sample_b, sample_c, sample_d) if p]\n    present = [p for p in paths if os.path.exists(p)]\n    missing = [p for p in paths if not os.path.exists(p)]\n    for p in missing:\n        print(f'WARNING: missing GFF: {p}')\n    print(f'collected {len(present)} GFF files: {present}')\n    return {'gff_list': present}",
+        "function_name": "collect_gff_files"
+      },
+      "tags": [
+        "adapter"
+      ],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "sample_a",
+          "name": "sample_a",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "sample_b",
+          "name": "sample_b",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "sample_c",
+          "name": "sample_c",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "sample_d",
+          "name": "sample_d",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "gff_list",
+          "name": "gff_list",
+          "dtype": "list",
+          "description": ""
+        }
+      ],
+      "description": "Gather per-sample GFF paths into the list Roary expects",
+      "title": "Collect GFF Files",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 616
+      }
+    },
+    {
+      "desc": "Cluster orthologous genes across the four genomes with Roary",
+      "id": "roary",
+      "params": {
+        "code": "def pangenome_roary(gff_files='', identity=95, core_threshold=99.0, threads=1, core_alignment=False, mafft=False, out_dir='roary_results'):\n    import os, csv, shutil, subprocess\n    if isinstance(gff_files,(list,tuple)):\n        files=[str(x) for x in gff_files]\n    else:\n        files=[x.strip() for x in str(gff_files).replace(';',',').split(',') if x.strip()]\n    if len(files)<2:\n        raise ValueError('at least two per-sample Prokka-style GFF3 files are required')\n    stems=[]\n    for f in files:\n        if not os.path.isfile(f):\n            raise ValueError('gff input is not a file: ' + f)\n        stem=os.path.splitext(os.path.basename(f))[0]\n        if stem in stems:\n            raise ValueError('duplicate input file stem would collide in Roary output: ' + stem)\n        stems.append(stem)\n        txt=open(f,errors='replace').read()\n        if txt.count('##FASTA')!=1 or '\\tCDS\\t' not in txt:\n            raise ValueError('input lacks the required Prokka-style single ##FASTA section or CDS features: ' + f)\n    if int(identity)<50 or int(identity)>100:\n        raise ValueError('identity must be between 50 and 100 percent')\n    if float(core_threshold)<=0 or float(core_threshold)>100:\n        raise ValueError('core_threshold must be in (0,100]')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    exe=shutil.which('roary')\n    if not exe:\n        raise ValueError('roary executable not found on PATH; run the pangenome pack install.sh first')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.exists(out_path):\n        raise ValueError('out_dir already exists; Roary would silently rename it, so choose a fresh out_dir: ' + out_path)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cmd=[exe,'-p',str(int(threads)),'-i',str(int(identity)),'-cd',str(float(core_threshold)),'-f',out_path]\n    if core_alignment: cmd.append('-e')\n    if mafft: cmd.append('-n')\n    cmd += files\n    progress(20,'running Roary')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('Roary failed: ' + blob)\n    pa=os.path.join(out_path,'gene_presence_absence.csv')\n    ss=os.path.join(out_path,'summary_statistics.txt')\n    if not os.path.isfile(pa):\n        raise RuntimeError('Roary completed but did not write gene_presence_absence.csv')\n    ngenes=0; nsamples=0\n    with open(pa,newline='',errors='replace') as fh:\n        rd=csv.reader(fh)\n        try: header=next(rd); nsamples=max(0,len(header)-14)\n        except StopIteration: header=[]\n        for row in rd:\n            if row: ngenes+=1\n    return {'status':'ok','result_dir':os.path.abspath(out_path),'presence_absence':os.path.abspath(pa),'summary_statistics':os.path.abspath(ss) if os.path.isfile(ss) else '','n_genes':ngenes,'n_samples':nsamples}\n",
+        "function_name": "pangenome_roary",
+        "identity": 95,
+        "core_threshold": 98,
+        "threads": 4,
+        "core_alignment": false,
+        "mafft": false,
+        "out_dir": "~/workspace/data/t0614-results/roary"
+      },
+      "ref": "custom:node_pn0001",
+      "title": "Roary: Pan Genome",
+      "kind": "script",
+      "label": "Roary: Pan Genome",
+      "origin": "custom:node_pn0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "gff_files",
+          "name": "gff_files",
+          "dtype": "list",
+          "description": "two or more per-sample GFF3 files",
+          "role": "data"
+        },
+        {
+          "id": "identity",
+          "name": "identity",
+          "dtype": "int",
+          "description": "minimum BLASTP percent identity",
+          "role": "param"
+        },
+        {
+          "id": "core_threshold",
+          "name": "core_threshold",
+          "dtype": "float",
+          "description": "core definition percent passed to -cd",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "processor count",
+          "role": "param"
+        },
+        {
+          "id": "core_alignment",
+          "name": "core_alignment",
+          "dtype": "bool",
+          "description": "create core gene alignments",
+          "role": "param"
+        },
+        {
+          "id": "mafft",
+          "name": "mafft",
+          "dtype": "bool",
+          "description": "use MAFFT for core alignment",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "Roary output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "result_dir",
+          "name": "result_dir",
+          "dtype": "file",
+          "description": "Roary result directory"
+        },
+        {
+          "id": "presence_absence",
+          "name": "presence_absence",
+          "dtype": "file",
+          "description": "gene_presence_absence.csv"
+        },
+        {
+          "id": "summary_statistics",
+          "name": "summary_statistics",
+          "dtype": "file",
+          "description": "summary_statistics.txt when produced"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "gene clusters in output"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns inferred"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 896
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "gff_a.value",
+      "to": "gff_collect.sample_a"
+    },
+    {
+      "from": "gff_b.value",
+      "to": "gff_collect.sample_b"
+    },
+    {
+      "from": "gff_c.value",
+      "to": "gff_collect.sample_c"
+    },
+    {
+      "from": "gff_d.value",
+      "to": "gff_collect.sample_d"
+    },
+    {
+      "from": "gff_collect.gff_list",
+      "to": "roary.gff_files"
+    },
+    {
+      "from": "roary.presence_absence",
+      "to": "partition.presence_absence"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

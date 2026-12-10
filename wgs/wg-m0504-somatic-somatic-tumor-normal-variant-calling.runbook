@@ -1,0 +1,1162 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_9a1e53eadd574bcc",
+  "name": "wg-m0504-somatic-somatic-tumor-normal-variant-calling",
+  "meta": {
+    "created": "2026-12-06T00:21:46.000Z",
+    "modified": "2026-12-06T00:21:46.000Z",
+    "author": "",
+    "tags": [
+      "wgs",
+      "somatic",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "tumor_r1",
+      "ref": "sys:data:string",
+      "title": "tumor_R1.fastq",
+      "desc": "Input: tumor read pair R1 (synthetic WGS demo pair)",
+      "kind": "tool",
+      "label": "tumor_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "tumor_r2",
+      "ref": "sys:data:string",
+      "title": "tumor_R2.fastq",
+      "desc": "Input: tumor read pair R2 (synthetic WGS demo pair)",
+      "kind": "tool",
+      "label": "tumor_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "normal_r1",
+      "ref": "sys:data:string",
+      "title": "normal_R1.fastq",
+      "desc": "Input: normal read pair R1 (demo dataset has one synthetic pair; normal reuses it)",
+      "kind": "tool",
+      "label": "normal_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "normal_r2",
+      "ref": "sys:data:string",
+      "title": "normal_R2.fastq",
+      "desc": "Input: normal read pair R2 (demo dataset has one synthetic pair; normal reuses it)",
+      "kind": "tool",
+      "label": "normal_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ref",
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "desc": "Input: reference genome FASTA with bwa+gatk indexes",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "known_sites",
+      "ref": "sys:data:string",
+      "title": "demo_known_sites.vcf.gz",
+      "desc": "Input: known-sites VCF, demo stand-in for panel-of-normals input",
+      "kind": "tool",
+      "label": "demo_known_sites.vcf.gz",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_known_sites.vcf.gz"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "env",
+      "ref": "sys:data:string",
+      "title": "wgs-biostudio",
+      "desc": "Conda env id for all WGS bash nodes",
+      "kind": "tool",
+      "label": "wgs-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "wgs-biostudio"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "bwa_tumor",
+      "ref": "custom:wgs_bwa_mem_alignment",
+      "title": "WGS: BWA-MEM Alignment",
+      "desc": "Align trimmed pairs to the demo reference; sorted+indexed BAM + flagstat",
+      "kind": "script",
+      "label": "WGS: BWA-MEM Alignment",
+      "origin": "custom:wgs_bwa_mem_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/aligned",
+          "role": "sink"
+        },
+        {
+          "id": "READ_GROUP",
+          "name": "READ_GROUP",
+          "dtype": "string",
+          "description": "@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/aligned"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nREF_GENOME=\"hg38.fa\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/aligned\"\nREAD_GROUP=\"@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}.bam\"\nbwa_log=\"$OUTPUT_DIR/${SAMPLE_ID}_bwa.log\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_flagstat.txt\"\n\necho \"Running BWA-MEM alignment for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" \"$FASTQ_R2\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nelse\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nfi\n\nif [ ! -s \"$output_bam\" ]; then\n    echo \"ERROR: BAM file is empty! BWA may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$output_bam\"\nsamtools flagstat \"$output_bam\" > \"$flagstat_file\"\n\necho \"BWA-MEM alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_bwa_mem_alignment",
+        "SAMPLE_ID": "tumor",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/align",
+        "READ_GROUP": "@RG\\tID:demo\\tSM:demo_sample",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "bwa_normal",
+      "ref": "custom:wgs_bwa_mem_alignment",
+      "title": "WGS: BWA-MEM Alignment",
+      "desc": "Align trimmed pairs to the demo reference; sorted+indexed BAM + flagstat",
+      "kind": "script",
+      "label": "WGS: BWA-MEM Alignment",
+      "origin": "custom:wgs_bwa_mem_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/aligned",
+          "role": "sink"
+        },
+        {
+          "id": "READ_GROUP",
+          "name": "READ_GROUP",
+          "dtype": "string",
+          "description": "@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/aligned"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nREF_GENOME=\"hg38.fa\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/aligned\"\nREAD_GROUP=\"@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}.bam\"\nbwa_log=\"$OUTPUT_DIR/${SAMPLE_ID}_bwa.log\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_flagstat.txt\"\n\necho \"Running BWA-MEM alignment for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" \"$FASTQ_R2\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nelse\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nfi\n\nif [ ! -s \"$output_bam\" ]; then\n    echo \"ERROR: BAM file is empty! BWA may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$output_bam\"\nsamtools flagstat \"$output_bam\" > \"$flagstat_file\"\n\necho \"BWA-MEM alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_bwa_mem_alignment",
+        "SAMPLE_ID": "normal",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/align",
+        "READ_GROUP": "@RG\\tID:demo\\tSM:demo_sample",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 420
+      }
+    },
+    {
+      "id": "md_tumor",
+      "ref": "custom:wgs_mark_duplicates",
+      "title": "WGS: Mark Duplicates",
+      "desc": "Mark PCR duplicates on aligned BAM (GATK MarkDuplicates)",
+      "kind": "script",
+      "label": "WGS: Mark Duplicates",
+      "origin": "custom:wgs_mark_duplicates",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "aligned BAM",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "reference fasta",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/dedup",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "dtype": "file"
+        },
+        {
+          "id": "metrics_file",
+          "dtype": "file"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nINPUT_BAM=\"\"\nREF_GENOME=\"\"\nSAMPLE_ID=\"tumor\"\nOUTPUT_DIR=\"out/wgs/dedup\"\nTHREADS=\"4\"\n\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}_dedup.bam\"\nmetrics_file=\"$OUTPUT_DIR/${SAMPLE_ID}_dup_metrics.txt\"\ngatk MarkDuplicates -I \"$INPUT_BAM\" -O \"$output_bam\" -M \"$metrics_file\" \\\n    --CREATE_INDEX true --VALIDATION_STRINGENCY LENIENT\nif [ ! -s \"$output_bam\" ]; then echo \"ERROR: dedup BAM empty\" >&2; exit 1; fi\necho \"MarkDuplicates done: $output_bam\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ metrics_file=$metrics_file\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_mark_duplicates",
+        "SAMPLE_ID": "tumor",
+        "THREADS": 4,
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/dedup"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "md_normal",
+      "ref": "custom:wgs_mark_duplicates",
+      "title": "WGS: Mark Duplicates",
+      "desc": "Mark PCR duplicates on aligned BAM (GATK MarkDuplicates)",
+      "kind": "script",
+      "label": "WGS: Mark Duplicates",
+      "origin": "custom:wgs_mark_duplicates",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "aligned BAM",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "reference fasta",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/dedup",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "dtype": "file"
+        },
+        {
+          "id": "metrics_file",
+          "dtype": "file"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nINPUT_BAM=\"\"\nREF_GENOME=\"\"\nSAMPLE_ID=\"tumor\"\nOUTPUT_DIR=\"out/wgs/dedup\"\nTHREADS=\"4\"\n\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}_dedup.bam\"\nmetrics_file=\"$OUTPUT_DIR/${SAMPLE_ID}_dup_metrics.txt\"\ngatk MarkDuplicates -I \"$INPUT_BAM\" -O \"$output_bam\" -M \"$metrics_file\" \\\n    --CREATE_INDEX true --VALIDATION_STRINGENCY LENIENT\nif [ ! -s \"$output_bam\" ]; then echo \"ERROR: dedup BAM empty\" >&2; exit 1; fi\necho \"MarkDuplicates done: $output_bam\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ metrics_file=$metrics_file\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_mark_duplicates",
+        "SAMPLE_ID": "normal",
+        "THREADS": 4,
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/dedup"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 420
+      }
+    },
+    {
+      "id": "mutect",
+      "ref": "custom:wgs_somatic_variant_calling_mutect2",
+      "title": "WGS: Somatic Variant Calling (Mutect2)",
+      "desc": "Call somatic SNVs/indels tumor-vs-normal (GATK Mutect2)",
+      "kind": "script",
+      "label": "WGS: Somatic Variant Calling (Mutect2)",
+      "origin": "custom:wgs_somatic_variant_calling_mutect2",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "TUMOR_BAM",
+          "name": "TUMOR_BAM",
+          "dtype": "file",
+          "description": "tumor dedup BAM",
+          "role": "data"
+        },
+        {
+          "id": "NORMAL_BAM",
+          "name": "NORMAL_BAM",
+          "dtype": "file",
+          "description": "normal dedup BAM",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "reference fasta",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "tumor sample id",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/somatic",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "raw_vcf",
+          "dtype": "file"
+        },
+        {
+          "id": "f1r2_tar_gz",
+          "dtype": "file"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nTUMOR_BAM=\"\"\nNORMAL_BAM=\"\"\nREF_GENOME=\"\"\nSAMPLE_ID=\"tumor\"\nOUTPUT_DIR=\"out/wgs/somatic\"\nTHREADS=\"4\"\n\nraw_vcf=\"$OUTPUT_DIR/${SAMPLE_ID}_somatic_raw.vcf.gz\"\nf1r2_tar=\"$OUTPUT_DIR/${SAMPLE_ID}_f1r2.tar.gz\"\ngatk Mutect2 -R \"$REF_GENOME\" -I \"$TUMOR_BAM\" -I \"$NORMAL_BAM\" \\\n    --f1r2-tar-gz \"$f1r2_tar\" -O \"$raw_vcf\"\nif [ ! -s \"$raw_vcf\" ]; then echo \"ERROR: Mutect2 VCF empty\" >&2; exit 1; fi\nnvar=$(grep -vc \"^#\" \"$raw_vcf\" || true)\necho \"Mutect2 called $nvar raw somatic variants\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ raw_vcf=$raw_vcf\"\necho \"__BASH_OUTPUT__ f1r2_tar_gz=$f1r2_tar_gz\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_somatic_variant_calling_mutect2",
+        "SAMPLE_ID": "tumor",
+        "THREADS": 4,
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/somatic"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "pon",
+      "ref": "custom:wgs_build_panel_of_normals",
+      "title": "WGS: Build Panel of Normals (bcftools)",
+      "desc": "Merge normal-sample VCFs into a panel of normals (bcftools)",
+      "kind": "script",
+      "label": "WGS: Build Panel of Normals (bcftools)",
+      "origin": "custom:wgs_build_panel_of_normals",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "NORMAL_VCFS",
+          "name": "NORMAL_VCFS",
+          "dtype": "string",
+          "description": "space-separated normal VCF paths",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/pon",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "pon_vcf",
+          "dtype": "file"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nNORMAL_VCFS=\"\"\nOUTPUT_DIR=\"out/wgs/pon\"\n\npon_vcf=\"$OUTPUT_DIR/panel_of_normals.vcf.gz\"\nbcftools merge -O z -o \"$pon_vcf\" $NORMAL_VCFS\ntabix -f -p vcf \"$pon_vcf\" 2>/dev/null || true\nnsites=$(grep -vc \"^#\" \"$pon_vcf\" || true)\necho \"Panel of normals: $nsites sites\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ pon_vcf=$pon_vcf\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_build_panel_of_normals",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/pon"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 210
+      }
+    },
+    {
+      "id": "contam",
+      "ref": "custom:wgs_estimate_contamination",
+      "title": "WGS: Estimate Cross-Sample Contamination",
+      "desc": "Estimate tumor contamination via GetPileupSummaries + CalculateContamination",
+      "kind": "script",
+      "label": "WGS: Estimate Cross-Sample Contamination",
+      "origin": "custom:wgs_estimate_contamination",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "TUMOR_BAM",
+          "name": "TUMOR_BAM",
+          "dtype": "file",
+          "description": "tumor dedup BAM",
+          "role": "data"
+        },
+        {
+          "id": "PON_VCF",
+          "name": "PON_VCF",
+          "dtype": "file",
+          "description": "panel-of-normals VCF",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/contamination",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "contamination_table",
+          "dtype": "file"
+        },
+        {
+          "id": "contamination_estimate",
+          "dtype": "string"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nTUMOR_BAM=\"\"\nPON_VCF=\"\"\nOUTPUT_DIR=\"out/wgs/contamination\"\n\npileup=\"$OUTPUT_DIR/tumor_pileups.table.gz\"\ncontam_table=\"$OUTPUT_DIR/contamination.table\"\ngatk GetPileupSummaries -I \"$TUMOR_BAM\" -V \"$PON_VCF\" -O \"$pileup\"\ngatk CalculateContamination -I \"$pileup\" -O \"$contam_table\"\ncontam=$(grep -v \"^#\" \"$contam_table\" | tail -1 | cut -f2)\necho \"Contamination estimate: $contam\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ contamination_table=$contamination_table\"\necho \"__BASH_OUTPUT__ contamination_estimate=$contam\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_estimate_contamination",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/contamination"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 420
+      }
+    },
+    {
+      "id": "orient",
+      "ref": "custom:wgs_learn_read_orientation_model",
+      "title": "WGS: Learn Read Orientation Model",
+      "desc": "Learn read-orientation bias model from Mutect2 f1r2 tarball",
+      "kind": "script",
+      "label": "WGS: Learn Read Orientation Model",
+      "origin": "custom:wgs_learn_read_orientation_model",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "F1R2_TAR_GZ",
+          "name": "F1R2_TAR_GZ",
+          "dtype": "file",
+          "description": "f1r2 tarball from Mutect2",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/orientation",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "orientation_model",
+          "dtype": "file"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nF1R2_TAR_GZ=\"\"\nOUTPUT_DIR=\"out/wgs/orientation\"\n\nmodel=\"$OUTPUT_DIR/read_orientation_model.tar.gz\"\ngatk LearnReadOrientationModel -I \"$F1R2_TAR_GZ\" -O \"$model\"\necho \"Orientation model written: $model\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ orientation_model=$orientation_model\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_learn_read_orientation_model",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/orientation"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2400,
+        "y": 0
+      }
+    },
+    {
+      "id": "filtersom",
+      "ref": "custom:wgs_filter_somatic_variants",
+      "title": "WGS: Filter Somatic Variants (FilterMutectCalls)",
+      "desc": "Filter Mutect2 calls with orientation model and contamination table",
+      "kind": "script",
+      "label": "WGS: Filter Somatic Variants (FilterMutectCalls)",
+      "origin": "custom:wgs_filter_somatic_variants",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "RAW_VCF",
+          "name": "RAW_VCF",
+          "dtype": "file",
+          "description": "Mutect2 raw VCF",
+          "role": "data"
+        },
+        {
+          "id": "ORIENTATION_MODEL",
+          "name": "ORIENTATION_MODEL",
+          "dtype": "file",
+          "description": "orientation model tarball (optional)",
+          "role": "data"
+        },
+        {
+          "id": "CONTAMINATION_TABLE",
+          "name": "CONTAMINATION_TABLE",
+          "dtype": "file",
+          "description": "contamination table (optional)",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "reference fasta",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "tumor sample id",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/somatic-filtered",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "filtered_vcf",
+          "dtype": "file"
+        },
+        {
+          "id": "filtered_count",
+          "dtype": "string"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nRAW_VCF=\"\"\nORIENTATION_MODEL=\"\"\nCONTAMINATION_TABLE=\"\"\nREF_GENOME=\"\"\nSAMPLE_ID=\"tumor\"\nOUTPUT_DIR=\"out/wgs/somatic-filtered\"\n\nfiltered_vcf=\"$OUTPUT_DIR/${SAMPLE_ID}_somatic_filtered.vcf.gz\"\nextra_args=\"\"\nif [ -n \"${ORIENTATION_MODEL:-}\" ] && [ -s \"$ORIENTATION_MODEL\" ]; then\n    extra_args=\"$extra_args --ob-priors $ORIENTATION_MODEL\"\nfi\nif [ -n \"${CONTAMINATION_TABLE:-}\" ] && [ -s \"$CONTAMINATION_TABLE\" ]; then\n    extra_args=\"$extra_args --contamination-table $CONTAMINATION_TABLE\"\nfi\ngatk FilterMutectCalls -R \"$REF_GENOME\" -V \"$RAW_VCF\" -O \"$filtered_vcf\" $extra_args\nnkept=$(grep -vc \"^#\" \"$filtered_vcf\" || true)\necho \"FilterMutectCalls kept $nkept variants\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ filtered_vcf=$filtered_vcf\"\necho \"__BASH_OUTPUT__ filtered_count=$nkept\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_filter_somatic_variants",
+        "SAMPLE_ID": "tumor",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/somatic-filtered"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2700,
+        "y": 0
+      }
+    },
+    {
+      "id": "funcotator",
+      "ref": "custom:wgs_somatic_annotation_funcotator",
+      "title": "WGS: Somatic Annotation (Funcotator)",
+      "desc": "Annotate somatic VCF with gene/functional info (GATK Funcotator)",
+      "kind": "script",
+      "label": "WGS: Somatic Annotation (Funcotator)",
+      "origin": "custom:wgs_somatic_annotation_funcotator",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "VCF",
+          "name": "VCF",
+          "dtype": "file",
+          "description": "filtered somatic VCF",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "reference fasta",
+          "role": "data"
+        },
+        {
+          "id": "FUNCOTATOR_DATA_SOURCES",
+          "name": "FUNCOTATOR_DATA_SOURCES",
+          "dtype": "file",
+          "description": "funcotator data sources dir (optional)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "tumor sample id",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/annotated",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "annotated_vcf",
+          "dtype": "file"
+        },
+        {
+          "id": "output_dir",
+          "dtype": "file"
+        },
+        {
+          "id": "status",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nVCF=\"\"\nREF_GENOME=\"\"\nFUNCOTATOR_DATA_SOURCES=\"\"\nSAMPLE_ID=\"tumor\"\nOUTPUT_DIR=\"out/wgs/annotated\"\n\nannotated_vcf=\"$OUTPUT_DIR/${SAMPLE_ID}_somatic_funcotated.vcf.gz\"\nif [ -n \"${FUNCOTATOR_DATA_SOURCES:-}\" ] && [ -d \"$FUNCOTATOR_DATA_SOURCES\" ]; then\n    gatk Funcotator -R \"$REF_GENOME\" -V \"$VCF\" -O \"$annotated_vcf\" \\\n        --data-sources-path \"$FUNCOTATOR_DATA_SOURCES\" --ref-version hg38\nelse\n    echo \"No funcotator data sources provided - passing VCF through unchanged\"\n    cp \"$VCF\" \"$annotated_vcf\"\nfi\necho \"Funcotator annotation done: $annotated_vcf\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found - running in current environment\"\nfi\n\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"__BASH_OUTPUT__ annotated_vcf=$annotated_vcf\"\necho \"__BASH_OUTPUT__ output_dir=$output_dir\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_somatic_annotation_funcotator",
+        "SAMPLE_ID": "tumor",
+        "OUTPUT_DIR": "~/workspace/data/wgs-dataset/results/medium/T0504/annotated"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3000,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "tumor_r1.value",
+      "to": "bwa_tumor.FASTQ_R1"
+    },
+    {
+      "from": "tumor_r2.value",
+      "to": "bwa_tumor.FASTQ_R2"
+    },
+    {
+      "from": "ref.value",
+      "to": "bwa_tumor.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "bwa_tumor.CONDA_ENV"
+    },
+    {
+      "from": "normal_r1.value",
+      "to": "bwa_normal.FASTQ_R1"
+    },
+    {
+      "from": "normal_r2.value",
+      "to": "bwa_normal.FASTQ_R2"
+    },
+    {
+      "from": "ref.value",
+      "to": "bwa_normal.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "bwa_normal.CONDA_ENV"
+    },
+    {
+      "from": "bwa_tumor.output_bam",
+      "to": "md_tumor.INPUT_BAM"
+    },
+    {
+      "from": "ref.value",
+      "to": "md_tumor.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "md_tumor.CONDA_ENV"
+    },
+    {
+      "from": "bwa_normal.output_bam",
+      "to": "md_normal.INPUT_BAM"
+    },
+    {
+      "from": "ref.value",
+      "to": "md_normal.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "md_normal.CONDA_ENV"
+    },
+    {
+      "from": "md_tumor.output_bam",
+      "to": "mutect.TUMOR_BAM"
+    },
+    {
+      "from": "md_normal.output_bam",
+      "to": "mutect.NORMAL_BAM"
+    },
+    {
+      "from": "ref.value",
+      "to": "mutect.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "mutect.CONDA_ENV"
+    },
+    {
+      "from": "known_sites.value",
+      "to": "pon.NORMAL_VCFS"
+    },
+    {
+      "from": "env.value",
+      "to": "pon.CONDA_ENV"
+    },
+    {
+      "from": "md_tumor.output_bam",
+      "to": "contam.TUMOR_BAM"
+    },
+    {
+      "from": "pon.pon_vcf",
+      "to": "contam.PON_VCF"
+    },
+    {
+      "from": "env.value",
+      "to": "contam.CONDA_ENV"
+    },
+    {
+      "from": "contam.contamination_table",
+      "to": "filtersom.CONTAMINATION_TABLE"
+    },
+    {
+      "from": "mutect.f1r2_tar_gz",
+      "to": "orient.F1R2_TAR_GZ"
+    },
+    {
+      "from": "env.value",
+      "to": "orient.CONDA_ENV"
+    },
+    {
+      "from": "mutect.raw_vcf",
+      "to": "filtersom.RAW_VCF"
+    },
+    {
+      "from": "orient.orientation_model",
+      "to": "filtersom.ORIENTATION_MODEL"
+    },
+    {
+      "from": "ref.value",
+      "to": "filtersom.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "filtersom.CONDA_ENV"
+    },
+    {
+      "from": "filtersom.filtered_vcf",
+      "to": "funcotator.VCF"
+    },
+    {
+      "from": "ref.value",
+      "to": "funcotator.REF_GENOME"
+    },
+    {
+      "from": "env.value",
+      "to": "funcotator.CONDA_ENV"
+    }
+  ]
+}

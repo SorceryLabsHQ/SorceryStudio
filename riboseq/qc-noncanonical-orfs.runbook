@@ -1,0 +1,532 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249eb4bd94640d0",
+  "name": "qc-noncanonical-orfs",
+  "meta": {
+    "created": "2026-12-06T05:54:46.873Z",
+    "modified": "2026-12-06T05:54:46.873Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: transcriptome-space RPF read table (library QC + non-canonical ORF scenario)",
+      "id": "in_reads",
+      "params": {
+        "value": "~/workspace/data/riboseq-demo/reads_table.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "reads_table.csv",
+      "kind": "tool",
+      "label": "reads_table.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: transcript annotation (5'UTR/CDS lengths)",
+      "id": "in_ann",
+      "params": {
+        "value": "~/workspace/data/riboseq-demo/annotation.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "annotation.csv",
+      "kind": "tool",
+      "label": "annotation.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: multi-exon annotation GTF for ORF calling",
+      "id": "in_gtf",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/splicing.gtf"
+      },
+      "ref": "sys:data:string",
+      "title": "splicing.gtf",
+      "kind": "tool",
+      "label": "splicing.gtf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: reference genome matching the GTF",
+      "id": "in_genome",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/genome.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "genome.fa",
+      "kind": "tool",
+      "label": "genome.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "Input: transcriptome-aligned RPF BAM",
+      "id": "in_bam",
+      "params": {
+        "value": "~/workspace/data/riboseq-demo/rpf_transcriptome.bam"
+      },
+      "ref": "sys:data:string",
+      "title": "rpf_transcriptome.bam",
+      "kind": "tool",
+      "label": "rpf_transcriptome.bam",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "desc": "riboWaltz-style P-site offset inference and frame periodicity QC",
+      "id": "waltz",
+      "params": {
+        "code": "def ribowaltz_psite_periodicity(reads_table=\"\", annotation=\"\", extremity=\"auto\", flanking=6, min_reads=20, out_offsets_csv=\"ribo_psite_offsets.csv\", out_frame_csv=\"ribo_frame_periodicity.csv\", out_png=\"ribo_periodicity.png\"):\n    \"\"\"Pure-python riboWaltz-style P-site offset inference and CDS frame-periodicity QC from transcriptome-space reads.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use('Agg')\n    import matplotlib.pyplot as plt\n    for label,p in (('reads_table',reads_table),('annotation',annotation)):\n        if not p or not os.path.isfile(p): raise ValueError(f'{label} is not a file: {p}')\n    if str(extremity) not in ('auto','5end','3end'): raise ValueError('extremity must be auto, 5end, or 3end')\n    ann=pd.read_csv(annotation); reads=pd.read_csv(reads_table)\n    need_ann={'transcript','l_utr5','l_cds'}; need_rd={'transcript','end5','end3'}\n    if not need_ann.issubset(ann.columns): raise ValueError('annotation CSV must include transcript,l_utr5,l_cds (riboWaltz-style lengths)')\n    if not need_rd.issubset(reads.columns): raise ValueError('reads CSV must include transcript,end5,end3 in transcript coordinates')\n    ann=ann.set_index('transcript')\n    df=reads[reads['transcript'].isin(ann.index)].copy()\n    if 'length' not in df.columns: df['length']=df['end3'].astype(int)-df['end5'].astype(int)+1\n    df=df[(df['length']>=18)&(df['length']<=45)]\n    if len(df) < int(min_reads): raise ValueError(f'too few usable reads ({len(df)}) for P-site QC')\n    df['cds_start']=df['transcript'].map(ann['l_utr5']).astype(int)+1\n    df['cds_stop']=df['cds_start']+df['transcript'].map(ann['l_cds']).astype(int)-1\n    offrows=[]\n    for length,grp in df.groupby('length'):\n        d5=(grp['cds_start']-grp['end5']).astype(int)\n        d3=(grp['end3']-grp['cds_start']).astype(int)\n        near5=d5[(d5>=-int(flanking))&(d5<=int(length)+int(flanking))]\n        near3=d3[(d3>=-int(flanking))&(d3<=int(length)+int(flanking))]\n        if len(near5)==0 or len(near3)==0: continue\n        o5=int(near5.value_counts().idxmax()); o3=int(near3.value_counts().idxmax())\n        s5=float(near5.value_counts().max()/len(near5)); s3=float(near3.value_counts().max()/len(near3))\n        chosen='5end' if extremity=='5end' else ('3end' if extremity=='3end' else ('5end' if s5>=s3 else '3end'))\n        off=o5 if chosen=='5end' else o3\n        offrows.append({'length':int(length),'total_reads':int(len(grp)),'around_start_reads':int(len(near5 if chosen=='5end' else near3)),'offset_from_5':o5,'offset_from_3':o3,'corrected_offset':off,'extremity':chosen,'modal_fraction':round(max(s5,s3),4)})\n    offdf=pd.DataFrame(offrows)\n    if offdf.empty: raise RuntimeError('no read length had enough reads around annotated start codons to infer offsets')\n    omap={(r.length,r.extremity):r.corrected_offset for r in offdf.itertuples()}\n    ps={}\n    for r in df.itertuples():\n        row=offdf[offdf['length']==int(r.length)]\n        if row.empty: continue\n        ex=row.iloc[0]['extremity']; off=int(row.iloc[0]['corrected_offset'])\n        ps[r.Index]=int(r.end5)+off if ex=='5end' else int(r.end3)-off\n    df=df.loc[list(ps)].copy(); df['psite']=[ps[i] for i in df.index]\n    cds=df[(df['psite']>=df['cds_start'])&(df['psite']<=df['cds_stop'])].copy()\n    if len(cds)==0: raise RuntimeError('no inferred P-sites fall inside annotated CDS')\n    cds['frame']=(cds['psite']-cds['cds_start'])%3\n    counts=cds['frame'].value_counts().reindex([0,1,2],fill_value=0)\n    frame=pd.DataFrame({'frame':[0,1,2],'count':counts.astype(int).tolist()})\n    frame['fraction']=frame['count']/frame['count'].sum()\n    frame['region']='cds'\n    for p in (out_offsets_csv,out_frame_csv,out_png):\n        q=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p) if not os.path.isabs(p) else p\n        os.makedirs(os.path.dirname(os.path.abspath(q)),exist_ok=True)\n    offout=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_offsets_csv) if not os.path.isabs(out_offsets_csv) else out_offsets_csv\n    frout=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_frame_csv) if not os.path.isabs(out_frame_csv) else out_frame_csv\n    png=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_png) if not os.path.isabs(out_png) else out_png\n    offdf.to_csv(offout,index=False); frame.to_csv(frout,index=False)\n    fig,axs=plt.subplots(1,2,figsize=(9,3.5))\n    axs[0].bar(frame['frame'].astype(str),frame['fraction']); axs[0].set_title('CDS P-site frames'); axs[0].set_ylabel('fraction')\n    axs[1].hist(df['length'],bins=range(18,47)); axs[1].set_title('read lengths'); axs[1].set_xlabel('nt')\n    fig.tight_layout(); fig.savefig(png,dpi=180); plt.close(fig)\n    f0=float(frame.loc[frame['frame']==0,'fraction'].iloc[0])\n    verdict='strong frame-0 enrichment' if f0>=0.65 else ('flat/contaminated periodicity' if f0<0.45 else 'weak periodicity')\n    result={'out_offsets_csv':os.path.abspath(offout),'out_frame_csv':os.path.abspath(frout),'out_png':os.path.abspath(png),'frame0_fraction':f0,'summary':{'engine':'pure-python riboWaltz-style QC','n_reads':int(len(df)),'n_lengths':int(len(offdf)),'periodicity_verdict':verdict,'warning':'not the R riboWaltz package; input is transcriptome-space read table'}}\n    print(result)\n    return result\n",
+        "function_name": "ribowaltz_psite_periodicity",
+        "extremity": "5end",
+        "flanking": 15,
+        "min_reads": 20,
+        "out_frame_csv": "~/workspace/data/riboseq-results/rb-s0311/frame_periodicity.csv",
+        "out_offsets_csv": "~/workspace/data/riboseq-results/rb-s0311/psite_offsets.csv",
+        "out_png": "~/workspace/data/riboseq-results/rb-s0311/periodicity.png"
+      },
+      "ref": "custom:node_rb0001",
+      "title": "riboWaltz: P-site Offset + Periodicity QC",
+      "kind": "script",
+      "label": "riboWaltz: P-site Offset + Periodicity QC",
+      "origin": "custom:node_rb0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "reads_table",
+          "name": "reads_table",
+          "dtype": "file",
+          "description": "CSV columns transcript,end5,end3[,length]",
+          "role": "data"
+        },
+        {
+          "id": "annotation",
+          "name": "annotation",
+          "dtype": "file",
+          "description": "riboWaltz-style annotation CSV transcript,l_utr5,l_cds",
+          "role": "data"
+        },
+        {
+          "id": "extremity",
+          "name": "extremity",
+          "dtype": "string",
+          "description": "auto, 5end, or 3end",
+          "role": "param"
+        },
+        {
+          "id": "flanking",
+          "name": "flanking",
+          "dtype": "int",
+          "description": "flanking nt around start codon",
+          "role": "param"
+        },
+        {
+          "id": "min_reads",
+          "name": "min_reads",
+          "dtype": "int",
+          "description": "minimum usable reads",
+          "role": "param"
+        },
+        {
+          "id": "out_offsets_csv",
+          "name": "out_offsets_csv",
+          "dtype": "file",
+          "description": "offset table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_frame_csv",
+          "name": "out_frame_csv",
+          "dtype": "file",
+          "description": "frame table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "QC PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_offsets_csv",
+          "name": "out_offsets_csv",
+          "dtype": "file",
+          "description": "per-length offsets"
+        },
+        {
+          "id": "out_frame_csv",
+          "name": "out_frame_csv",
+          "dtype": "file",
+          "description": "frame fractions"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "periodicity QC PNG"
+        },
+        {
+          "id": "frame0_fraction",
+          "name": "frame0_fraction",
+          "dtype": "float",
+          "description": "CDS frame-0 fraction"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "QC verdict and provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "CDS-start-centered metagene coverage aggregation",
+      "id": "meta",
+      "params": {
+        "code": "def riboseq_coverage_metagene(reads_table=\"\", annotation=\"\", use_psite=True, offset=12, upstream=30, downstream=90, out_csv=\"riboseq_metagene.csv\", out_png=\"riboseq_metagene.png\"):\n    \"\"\"Compute transcriptome-space ribosome coverage and a CDS-start-centered metagene profile from a read table.\"\"\"\n    import os\n    import pandas as pd\n    import numpy as np\n    import matplotlib\n    matplotlib.use('Agg')\n    import matplotlib.pyplot as plt\n    for label,p in (('reads_table',reads_table),('annotation',annotation)):\n        if not p or not os.path.isfile(p): raise ValueError(f'{label} is not a file: {p}')\n    if int(upstream)<0 or int(downstream)<=0 or int(offset)<0: raise ValueError('upstream>=0, downstream>0 and offset>=0 are required')\n    ann=pd.read_csv(annotation).set_index('transcript'); df=pd.read_csv(reads_table)\n    if not {'transcript','end5','end3'}.issubset(df.columns) or not {'l_utr5','l_cds'}.issubset(ann.columns):\n        raise ValueError('reads need transcript,end5,end3; annotation needs transcript,l_utr5,l_cds')\n    df=df[df['transcript'].isin(ann.index)].copy()\n    if len(df)==0: raise ValueError('no reads overlap annotated transcripts')\n    df['cds_start']=df['transcript'].map(ann['l_utr5']).astype(int)+1\n    df['position']=df['end5'].astype(int)+(int(offset) if use_psite else 0)\n    df['relative']=df['position']-df['cds_start']\n    lo=-int(upstream); hi=int(downstream)\n    vals=df[(df['relative']>=lo)&(df['relative']<=hi)]['relative']\n    counts=vals.value_counts().reindex(range(lo,hi+1),fill_value=0)\n    ntx=max(1,int(df['transcript'].nunique()))\n    tab=pd.DataFrame({'relative_to_cds_start':list(range(lo,hi+1)),'count':counts.astype(int).tolist()})\n    tab['mean_per_transcript']=tab['count']/ntx\n    out=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_csv) if not os.path.isabs(out_csv) else out_csv\n    png=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_png) if not os.path.isabs(out_png) else out_png\n    for p in (out,png): os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n    tab.to_csv(out,index=False)\n    fig,ax=plt.subplots(figsize=(7,3.5)); ax.plot(tab['relative_to_cds_start'],tab['mean_per_transcript']); ax.axvline(0,color='black',lw=1); ax.set_xlabel('nt relative to CDS start'); ax.set_ylabel('mean P-site count'); ax.set_title('Ribo-seq CDS-start metagene'); fig.tight_layout(); fig.savefig(png,dpi=180); plt.close(fig)\n    cds_count=int(df[(df['position']>=df['cds_start'])&(df['position']<df['cds_start']+df['transcript'].map(ann['l_cds']).astype(int))].shape[0])\n    result={'out_csv':os.path.abspath(out),'out_png':os.path.abspath(png),'n_reads':int(len(df)),'summary':{'engine':'pure-python coverage/metagene','n_transcripts':int(df['transcript'].nunique()),'cds_fraction':float(cds_count/len(df)),'use_psite':bool(use_psite)}}\n    print(result)\n    return result\n",
+        "function_name": "riboseq_coverage_metagene",
+        "downstream": 50,
+        "out_csv": "~/workspace/data/riboseq-results/rb-s0311/metagene.csv",
+        "out_png": "~/workspace/data/riboseq-results/rb-s0311/metagene.png",
+        "upstream": 30,
+        "use_psite": true
+      },
+      "ref": "custom:node_rb0003",
+      "title": "Riboseq: Coverage/Metagene Plots",
+      "kind": "script",
+      "label": "Riboseq: Coverage/Metagene Plots",
+      "origin": "custom:node_rb0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "reads_table",
+          "name": "reads_table",
+          "dtype": "file",
+          "description": "CSV columns transcript,end5,end3[,length]",
+          "role": "data"
+        },
+        {
+          "id": "annotation",
+          "name": "annotation",
+          "dtype": "file",
+          "description": "riboWaltz-style annotation CSV",
+          "role": "data"
+        },
+        {
+          "id": "use_psite",
+          "name": "use_psite",
+          "dtype": "bool",
+          "description": "offset end5 as a P-site proxy",
+          "role": "param"
+        },
+        {
+          "id": "offset",
+          "name": "offset",
+          "dtype": "int",
+          "description": "P-site offset from 5p end",
+          "role": "param"
+        },
+        {
+          "id": "upstream",
+          "name": "upstream",
+          "dtype": "int",
+          "description": "nt upstream of CDS start",
+          "role": "param"
+        },
+        {
+          "id": "downstream",
+          "name": "downstream",
+          "dtype": "int",
+          "description": "nt downstream into CDS",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "metagene CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "metagene PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "metagene table"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "metagene PNG"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "reads used"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "coverage provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 320
+      }
+    },
+    {
+      "desc": "RiboCode ORF calling hunting non-canonical reading frames",
+      "id": "ribocode",
+      "params": {
+        "code": "def ribocode_orf_calling(gtf=\"\", genome_fasta=\"\", transcriptome_bam=\"\", longest_orf=\"no\", min_aa_length=20, start_codon=\"ATG\", out_dir=\"ribocode_out\", out_orfs_txt=\"RiboCode_ORFs.txt\"):\n    \"\"\"Run RiboCode_onestep on transcriptome-aligned ribosome-protected fragments and copy the ORF table.\"\"\"\n    import os, shutil, subprocess, glob, shutil as sh\n    import os as _os\n    _envbin='~/envs/riboseq-biostudio/bin'\n    if _os.path.isdir(_envbin) and _envbin not in _os.environ.get('PATH',''):\n        _os.environ['PATH']=_envbin+_os.pathsep+_os.environ.get('PATH','')\n    for label,p in (('gtf',gtf),('genome_fasta',genome_fasta),('transcriptome_bam',transcriptome_bam)):\n        if not p or not os.path.isfile(p): raise ValueError(f'{label} is not a file: {p}')\n    if str(longest_orf) not in ('yes','no'): raise ValueError('longest_orf must be yes or no')\n    if int(min_aa_length) < 1: raise ValueError('min_aa_length must be positive')\n    exe=shutil.which('RiboCode_onestep')\n    if not exe: raise ValueError('RiboCode_onestep executable not found; install riboseq environment first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir) if not os.path.isabs(out_dir) else out_dir\n    os.makedirs(outdir,exist_ok=True)\n    # RiboCode's readGTF/processTranscripts requires explicit 'gene' AND 'transcript'\n    # feature rows to seed the gene=>transcript=>exon hierarchy; exon/CDS-only GTFs\n    # raise KeyError on the first record. Emit gene + transcript rows (in that order)\n    # before the first exon of each transcript.\n    norm_gtf=os.path.join(outdir,'_normalized.gtf')\n    seen_t=set(); seen_g=set()\n    def _attr(attrs,key):\n        for part in attrs.split(';'):\n            part=part.strip()\n            if part.startswith(key):\n                bits=part.split(None,1)\n                return bits[1].strip().strip('\"') if len(bits)>1 else ''\n        return ''\n    with open(gtf) as fin, open(norm_gtf,'w') as fout:\n        for line in fin:\n            if not line.strip() or line.startswith('#'):\n                continue\n            cols=line.rstrip('\\n').split('\\t')\n            if len(cols) < 9:\n                continue\n            feat=cols[2]\n            if feat in ('exon','CDS'):\n                gid=_attr(cols[8],'gene_id'); tid=_attr(cols[8],'transcript_id')\n                if gid and gid not in seen_g:\n                    seen_g.add(gid)\n                    gcols=list(cols); gcols[2]='gene'; gcols[7]='.'\n                    gcols[8]='gene_id \"'+gid+'\";'\n                    fout.write('\\t'.join(gcols)+'\\n')\n                if tid and tid not in seen_t:\n                    seen_t.add(tid)\n                    tcols=list(cols); tcols[2]='transcript'; tcols[7]='.'\n                    tcols[8]='gene_id \"'+gid+'\"; transcript_id \"'+tid+'\";'\n                    fout.write('\\t'.join(tcols)+'\\n')\n            fout.write(line if line.endswith('\\n') else line+'\\n')\n    cmd=[exe,'-g',os.path.abspath(norm_gtf),'-f',os.path.abspath(genome_fasta),'-r',os.path.abspath(transcriptome_bam),'-l',str(longest_orf),'-mA',str(int(min_aa_length)),'-s',str(start_codon),'-o','final_result']\n    progress(30,'running RiboCode_onestep')\n    p=subprocess.run(cmd,cwd=outdir,text=True,capture_output=True)\n    if p.returncode != 0:\n        raise RuntimeError('RiboCode_onestep failed with exit %s: %s%s' % (p.returncode,p.stdout[-2000:],p.stderr[-2000:]))\n    preferred=os.path.join(outdir,'final_result_collapsed.txt')\n    src=preferred if os.path.isfile(preferred) else os.path.join(outdir,'final_result.txt')\n    if not os.path.isfile(src):\n        hits=glob.glob(os.path.join(outdir,'*.txt'))\n        if not hits: raise RuntimeError('RiboCode_onestep completed without final_result*.txt')\n        src=hits[0]\n    outtxt=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_orfs_txt) if not os.path.isabs(out_orfs_txt) else out_orfs_txt\n    os.makedirs(os.path.dirname(os.path.abspath(outtxt)),exist_ok=True)\n    sh.copyfile(src,outtxt)\n    nrows=max(0,sum(1 for _ in open(outtxt,errors='ignore'))-1)\n    result={'out_dir':os.path.abspath(outdir),'out_orfs_txt':os.path.abspath(outtxt),'n_orfs':int(nrows),'summary':{'engine':'RiboCode_onestep','source_output':os.path.basename(src),'longest_orf':str(longest_orf),'input_note':'transcriptome-aligned RPFs are required'}}\n    print(result)\n    return result\n",
+        "function_name": "ribocode_orf_calling",
+        "longest_orf": "yes",
+        "min_aa_length": 15,
+        "out_dir": "~/workspace/data/riboseq-results/rb-s0311/ribocode_out",
+        "out_orfs_txt": "~/workspace/data/riboseq-results/rb-s0311/RiboCode_ORFs.txt",
+        "start_codon": "ATG"
+      },
+      "ref": "custom:node_rb0002",
+      "title": "RiboCode: ORF Calling",
+      "kind": "script",
+      "label": "RiboCode: ORF Calling",
+      "origin": "custom:node_rb0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "gtf",
+          "name": "gtf",
+          "dtype": "file",
+          "description": "annotation GTF",
+          "role": "data"
+        },
+        {
+          "id": "genome_fasta",
+          "name": "genome_fasta",
+          "dtype": "file",
+          "description": "genome FASTA",
+          "role": "data"
+        },
+        {
+          "id": "transcriptome_bam",
+          "name": "transcriptome_bam",
+          "dtype": "file",
+          "description": "transcriptome-aligned BAM/SAM",
+          "role": "data"
+        },
+        {
+          "id": "longest_orf",
+          "name": "longest_orf",
+          "dtype": "string",
+          "description": "yes/no longest ORF only",
+          "role": "param"
+        },
+        {
+          "id": "min_aa_length",
+          "name": "min_aa_length",
+          "dtype": "int",
+          "description": "minimum ORF amino-acid length",
+          "role": "param"
+        },
+        {
+          "id": "start_codon",
+          "name": "start_codon",
+          "dtype": "string",
+          "description": "comma-separated start codons",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "working/output directory",
+          "role": "sink"
+        },
+        {
+          "id": "out_orfs_txt",
+          "name": "out_orfs_txt",
+          "dtype": "file",
+          "description": "copied ORF table",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "file",
+          "description": "RiboCode output directory"
+        },
+        {
+          "id": "out_orfs_txt",
+          "name": "out_orfs_txt",
+          "dtype": "file",
+          "description": "collapsed ORF table"
+        },
+        {
+          "id": "n_orfs",
+          "name": "n_orfs",
+          "dtype": "int",
+          "description": "ORF rows"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "CLI provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 640
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_reads.value",
+      "to": "waltz.reads_table"
+    },
+    {
+      "from": "in_ann.value",
+      "to": "waltz.annotation"
+    },
+    {
+      "from": "in_reads.value",
+      "to": "meta.reads_table"
+    },
+    {
+      "from": "in_ann.value",
+      "to": "meta.annotation"
+    },
+    {
+      "from": "in_gtf.value",
+      "to": "ribocode.gtf"
+    },
+    {
+      "from": "in_genome.value",
+      "to": "ribocode.genome_fasta"
+    },
+    {
+      "from": "in_bam.value",
+      "to": "ribocode.transcriptome_bam"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

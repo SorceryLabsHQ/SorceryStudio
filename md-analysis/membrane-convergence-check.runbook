@@ -1,0 +1,486 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249ca07c5d043e1",
+  "name": "membrane-convergence-check",
+  "meta": {
+    "created": "2026-12-06T05:18:26.757Z",
+    "modified": "2026-12-06T05:18:26.757Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: membrane-protein-complex topology (demo stand-in for the 500 ns simulation)",
+      "id": "in_top",
+      "params": {
+        "value": "~/workspace/data/md-demo/kinase_complex.pdb"
+      },
+      "ref": "sys:data:string",
+      "title": "kinase_complex.pdb",
+      "kind": "tool",
+      "label": "kinase_complex.pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: trajectory (demo stand-in for the 500 ns membrane run)",
+      "id": "in_traj",
+      "params": {
+        "value": "~/workspace/data/md-demo/kinase_complex.xtc"
+      },
+      "ref": "sys:data:string",
+      "title": "kinase_complex.xtc",
+      "kind": "tool",
+      "label": "kinase_complex.xtc",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Load trajectory metadata for the membrane-protein run",
+      "id": "load",
+      "params": {
+        "code": "def md_load_trajectory_info(topology=\"\", trajectory=\"\", out_report=\"md_info.json\", out_summary=\"md_summary.csv\"):\n    \"\"\"Load a topology and optional trajectory with MDAnalysis and write frame, atom, residue, segment, time, and unit metadata.\"\"\"\n    import os, json\n    import pandas as pd\n    import MDAnalysis as mda\n    if not topology or not os.path.isfile(topology):\n        raise ValueError(f\"topology is not a file: {topology!r}; wire a PDB/PSF/GRO topology\")\n    if trajectory and not os.path.isfile(trajectory):\n        raise ValueError(f\"trajectory is not a file: {trajectory!r}; omit it for a single-structure topology or wire an existing file\")\n    progress(10, \"loading topology and trajectory\")\n    u = mda.Universe(topology, trajectory) if trajectory else mda.Universe(topology)\n    if len(u.atoms) == 0:\n        raise ValueError(\"loaded system contains zero atoms; check that the topology is a supported structure format\")\n    n_frames = len(u.trajectory)\n    times = []\n    for ts in u.trajectory:\n        try: times.append(float(ts.time))\n        except Exception: times.append(float(ts.frame))\n    if len(times) > 1 and max(times) > min(times):\n        diffs = [times[i+1]-times[i] for i in range(len(times)-1)]\n        dt_ps = sorted(diffs)[len(diffs)//2]\n        duration_ps = max(times)-min(times)\n    else:\n        dt_ps = 0.0\n        duration_ps = float(max(n_frames-1, 0))\n    counts = {}\n    for label, sel in ((\"protein_atoms\",\"protein\"),(\"backbone_atoms\",\"backbone\"),(\"ca_atoms\",\"name CA\")):\n        try: counts[label] = int(len(u.select_atoms(sel)))\n        except Exception: counts[label] = 0\n    units = dict(getattr(u.trajectory, \"units\", {}) or {})\n    report = {\n        \"topology\": os.path.abspath(topology), \"trajectory\": os.path.abspath(trajectory) if trajectory else None,\n        \"n_atoms\": int(len(u.atoms)), \"n_residues\": int(len(u.residues)), \"n_segments\": int(len(u.segments)),\n        \"n_frames\": int(n_frames), \"times_ps\": times[:20], \"time_min_ps\": min(times) if times else 0.0,\n        \"time_max_ps\": max(times) if times else 0.0, \"dt_ps\": float(dt_ps), \"duration_ps\": float(duration_ps),\n        \"mdanalysis_length_unit\": units.get(\"length\", \"Angstrom\"), \"mdanalysis_time_unit\": units.get(\"time\", \"ps\"),\n        \"unit_warning\": \"MDAnalysis native PDB/GRO/TRR length units are Angstrom; this pack reports RMSD/RMSF/Rg in nm and labels conversions explicitly.\",\n        \"resnames\": sorted(map(str, set(u.residues.resnames)))[:100], **counts,\n    }\n    out_report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    out_summary_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_summary)\n    os.makedirs(os.path.dirname(out_report_path) or \".\", exist_ok=True)\n    json.dump(report, open(out_report_path, \"w\"), indent=2)\n    row = {k: report[k] for k in (\"topology\",\"trajectory\",\"n_atoms\",\"n_residues\",\"n_segments\",\"n_frames\",\"time_min_ps\",\"time_max_ps\",\"dt_ps\",\"duration_ps\",\"mdanalysis_length_unit\",\"mdanalysis_time_unit\")}\n    pd.DataFrame([row]).to_csv(out_summary_path, index=False)\n    display(report)\n    progress(90, \"metadata written\")\n    return {\"report\": out_report_path, \"summary_table\": out_summary_path, \"n_atoms\": report[\"n_atoms\"], \"n_residues\": report[\"n_residues\"], \"n_frames\": report[\"n_frames\"], \"duration_ps\": report[\"duration_ps\"], \"status\": \"ok\"}",
+        "function_name": "md_load_trajectory_info",
+        "out_report": "~/workspace/data/md-results/md-s0220/traj_report.json",
+        "out_summary": "~/workspace/data/md-results/md-s0220/traj_summary.csv"
+      },
+      "ref": "custom:node_md0001",
+      "title": "MD: Load Trajectory Info",
+      "kind": "script",
+      "label": "MD: Load Trajectory Info",
+      "origin": "custom:node_md0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "topology",
+          "name": "topology",
+          "dtype": "file",
+          "description": "topology PDB/PSF/GRO file",
+          "role": "data"
+        },
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "optional trajectory file; blank for multi-model/single PDB",
+          "role": "data"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "metadata JSON",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "one-row metadata CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "metadata JSON"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "metadata table"
+        },
+        {
+          "id": "n_atoms",
+          "name": "n_atoms",
+          "dtype": "int",
+          "description": "atom count"
+        },
+        {
+          "id": "n_residues",
+          "name": "n_residues",
+          "dtype": "int",
+          "description": "residue count"
+        },
+        {
+          "id": "n_frames",
+          "name": "n_frames",
+          "dtype": "int",
+          "description": "frame count"
+        },
+        {
+          "id": "duration_ps",
+          "name": "duration_ps",
+          "dtype": "float",
+          "description": "trajectory duration in ps"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "RMSD/RMSF/Rg time series over the C-alpha trace",
+      "id": "metrics",
+      "params": {
+        "code": "def md_rmsd_rmsf_rg(topology=\"\", trajectory=\"\", selection=\"backbone\", reference_frame=0, start=0, stop=-1, step=1, out_timeseries=\"rmsd_rg_timeseries.csv\", out_rmsf=\"rmsf_by_atom.csv\", out_report=\"rmsd_report.json\"):\n    \"\"\"Superpose the selected atoms to a reference frame, then calculate backbone RMSD, per-atom RMSF, and radius of gyration; outputs are converted from Angstrom to nm.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    import MDAnalysis as mda\n    from MDAnalysis.analysis import align, rms\n    if not topology or not os.path.isfile(topology):\n        raise ValueError(f\"topology is not a file: {topology!r}\")\n    if trajectory and not os.path.isfile(trajectory):\n        raise ValueError(f\"trajectory is not a file: {trajectory!r}\")\n    if int(step) < 1: raise ValueError(\"step must be a positive integer\")\n    progress(10, \"loading trajectory\")\n    u = mda.Universe(topology, trajectory) if trajectory else mda.Universe(topology)\n    ref = mda.Universe(topology, trajectory) if trajectory else mda.Universe(topology)\n    nfr = len(u.trajectory)\n    if nfr < 1: raise ValueError(\"trajectory has zero frames\")\n    rf = int(reference_frame)\n    if rf < 0 or rf >= nfr: raise ValueError(f\"reference_frame {rf} is outside 0..{nfr-1}\")\n    ref.trajectory[rf]\n    ag = u.select_atoms(selection)\n    rag = ref.select_atoms(selection)\n    if len(ag) == 0: raise ValueError(f\"selection {selection!r} matched zero atoms\")\n    if len(ag) != len(rag): raise ValueError(\"reference and trajectory selections differ in atom count\")\n    stop_arg = None if int(stop) < 0 else int(stop)\n    progress(30, \"superposing trajectory before RMSF\")\n    align.AlignTraj(u, ref, select=selection, in_memory=True).run()\n    progress(45, \"calculating RMSD and RMSF\")\n    ra = rms.RMSD(u, ref, select=selection, ref_frame=rf)\n    ra.run(start=int(start), stop=stop_arg, step=int(step))\n    arr = np.asarray(ra.results.rmsd)\n    rfcalc = rms.RMSF(ag).run(start=int(start), stop=stop_arg, step=int(step))\n    rows=[]; frames=[]; times=[]\n    for ts in u.trajectory[int(start):stop_arg:int(step)]:\n        frames.append(int(ts.frame)); times.append(float(getattr(ts,\"time\",ts.frame) or 0.0))\n        pos=ag.positions.astype(float); cen=pos.mean(axis=0)\n        try: rg_a=float(ag.radius_of_gyration())\n        except Exception: rg_a=float(np.sqrt(((pos-cen)**2).sum(axis=1).mean()))\n        rows.append(rg_a)\n    n=min(len(frames), arr.shape[0], len(rows))\n    if n == 0: raise ValueError(\"frame slice selected zero frames; adjust start/stop/step\")\n    tsdf=pd.DataFrame({\"frame\":frames[:n],\"time_ps\":times[:n],\"rmsd_nm\":arr[:n,2]/10.0,\"radius_of_gyration_nm\":np.asarray(rows[:n])/10.0})\n    atoms=[]\n    for atom, value in zip(ag, rfcalc.results.rmsf):\n        atoms.append({\"atom_index\":int(atom.index),\"atom_name\":str(atom.name),\"resid\":int(atom.resid),\"resname\":str(atom.resname),\"chain\":str(getattr(atom,\"chainID\",\"\") or getattr(atom,\"segid\",\"\")),\"rmsf_nm\":float(value)/10.0})\n    rmsfdf=pd.DataFrame(atoms)\n    report={\"selection\":selection,\"n_atoms\":int(len(ag)),\"frames_analyzed\":int(n),\"reference_frame\":rf,\"superposition\":\"in-memory least-squares superposition performed before RMSF\",\"length_output_unit\":\"nm\",\"source_unit\":\"MDAnalysis Angstrom\",\"mean_rmsd_nm\":float(tsdf.rmsd_nm.mean()),\"max_rmsd_nm\":float(tsdf.rmsd_nm.max()),\"final_rmsd_nm\":float(tsdf.rmsd_nm.iloc[-1]),\"mean_rmsf_nm\":float(rmsfdf.rmsf_nm.mean()),\"max_rmsf_nm\":float(rmsfdf.rmsf_nm.max()),\"mean_radius_of_gyration_nm\":float(tsdf.radius_of_gyration_nm.mean())}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); p1=os.path.join(wd,out_timeseries); p2=os.path.join(wd,out_rmsf); p3=os.path.join(wd,out_report)\n    tsdf.to_csv(p1,index=False); rmsfdf.to_csv(p2,index=False); json.dump(report,open(p3,\"w\"),indent=2)\n    display(report); progress(90,\"trajectory metrics written\")\n    return {\"timeseries\":p1,\"rmsf_table\":p2,\"report\":p3,\"mean_rmsd_nm\":report[\"mean_rmsd_nm\"],\"mean_rmsf_nm\":report[\"mean_rmsf_nm\"],\"mean_rg_nm\":report[\"mean_radius_of_gyration_nm\"],\"status\":\"ok\"}",
+        "function_name": "md_rmsd_rmsf_rg",
+        "out_report": "~/workspace/data/md-results/md-s0220/rmsd_report.json",
+        "out_rmsf": "~/workspace/data/md-results/md-s0220/rmsf.csv",
+        "out_timeseries": "~/workspace/data/md-results/md-s0220/timeseries.csv",
+        "selection": "protein and name CA"
+      },
+      "ref": "custom:node_md0002",
+      "title": "MD: RMSD RMSF Rg",
+      "kind": "script",
+      "label": "MD: RMSD RMSF Rg",
+      "origin": "custom:node_md0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "topology",
+          "name": "topology",
+          "dtype": "file",
+          "description": "topology file",
+          "role": "data"
+        },
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "optional trajectory",
+          "role": "data"
+        },
+        {
+          "id": "selection",
+          "name": "selection",
+          "dtype": "string",
+          "description": "MDAnalysis selection",
+          "role": "param"
+        },
+        {
+          "id": "reference_frame",
+          "name": "reference_frame",
+          "dtype": "int",
+          "description": "zero-based reference frame",
+          "role": "param"
+        },
+        {
+          "id": "start",
+          "name": "start",
+          "dtype": "int",
+          "description": "first frame",
+          "role": "param"
+        },
+        {
+          "id": "stop",
+          "name": "stop",
+          "dtype": "int",
+          "description": "exclusive stop; -1 means end",
+          "role": "param"
+        },
+        {
+          "id": "step",
+          "name": "step",
+          "dtype": "int",
+          "description": "frame stride",
+          "role": "param"
+        },
+        {
+          "id": "out_timeseries",
+          "name": "out_timeseries",
+          "dtype": "file",
+          "description": "RMSD/Rg CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_rmsf",
+          "name": "out_rmsf",
+          "dtype": "file",
+          "description": "per-atom RMSF CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "timeseries",
+          "name": "timeseries",
+          "dtype": "file",
+          "description": "RMSD/Rg table"
+        },
+        {
+          "id": "rmsf_table",
+          "name": "rmsf_table",
+          "dtype": "table",
+          "description": "RMSF table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "summary report"
+        },
+        {
+          "id": "mean_rmsd_nm",
+          "name": "mean_rmsd_nm",
+          "dtype": "float",
+          "description": "mean RMSD nm"
+        },
+        {
+          "id": "mean_rmsf_nm",
+          "name": "mean_rmsf_nm",
+          "dtype": "float",
+          "description": "mean RMSF nm"
+        },
+        {
+          "id": "mean_rg_nm",
+          "name": "mean_rg_nm",
+          "dtype": "float",
+          "description": "mean Rg nm"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 294
+      }
+    },
+    {
+      "desc": "Block-mean equilibration diagnosis with 8-block resolution",
+      "id": "conv",
+      "params": {
+        "code": "def md_convergence_report(topology=\"\", trajectory=\"\", selection=\"backbone\", start=0, stop=-1, step=1, n_blocks=5, plateau_tolerance=0.02, out_timeseries=\"convergence_timeseries.csv\", out_plot=\"convergence.png\", out_report=\"convergence_report.json\"):\n    \"\"\"Assess RMSD/Rg equilibration by block means, first-half versus second-half drift, and a transparent plateau heuristic.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    import MDAnalysis as mda\n    from MDAnalysis.analysis import rms\n    if not topology or not os.path.isfile(topology): raise ValueError(f\"topology is not a file: {topology!r}\")\n    if trajectory and not os.path.isfile(trajectory): raise ValueError(f\"trajectory is not a file: {trajectory!r}\")\n    if int(n_blocks)<2: raise ValueError(\"n_blocks must be at least 2\")\n    u=mda.Universe(topology,trajectory) if trajectory else mda.Universe(topology)\n    ref=mda.Universe(topology,trajectory) if trajectory else mda.Universe(topology)\n    ag=u.select_atoms(selection)\n    if len(ag)==0: raise ValueError(f\"selection {selection!r} matched zero atoms\")\n    ref.trajectory[0]; stop_arg=None if int(stop)<0 else int(stop)\n    progress(25,\"computing convergence time series\")\n    ra=rms.RMSD(u,ref,select=selection,ref_frame=0); ra.run(start=int(start),stop=stop_arg,step=int(step)); arr=np.asarray(ra.results.rmsd)\n    rows=[]; frames=[]; times=[]\n    for ts in u.trajectory[int(start):stop_arg:int(step)]:\n        frames.append(int(ts.frame)); times.append(float(getattr(ts,\"time\",ts.frame) or 0.0)); pos=ag.positions.astype(float); cen=pos.mean(axis=0)\n        try: rg=float(ag.radius_of_gyration())/10.0\n        except Exception: rg=float(np.sqrt(((pos-cen)**2).sum(axis=1).mean()))/10.0\n        rows.append(rg)\n    n=min(len(frames),arr.shape[0],len(rows))\n    if n<2: raise ValueError(\"fewer than two frames selected; convergence cannot be assessed\")\n    df=pd.DataFrame({\"frame\":frames[:n],\"time_ps\":times[:n],\"rmsd_nm\":arr[:n,2]/10.0,\"rg_nm\":rows[:n]})\n    metrics={}\n    for col in (\"rmsd_nm\",\"rg_nm\"):\n        vals=df[col].to_numpy(float); blocks=np.array_split(vals,int(n_blocks)); means=[float(x.mean()) for x in blocks if len(x)]\n        half=len(vals)//2; first=float(vals[:half].mean()); second=float(vals[half:].mean()); scale=max(abs(first),1e-9)\n        metrics[col]={\"block_means\":means,\"first_half_mean\":first,\"second_half_mean\":second,\"relative_drift\":abs(second-first)/scale,\"slope_per_frame\":float(np.polyfit(np.arange(len(vals)),vals,1)[0]),\"plateau\":abs(second-first)/scale <= float(plateau_tolerance)}\n    plateau=metrics[\"rmsd_nm\"][\"plateau\"] and metrics[\"rg_nm\"][\"plateau\"]\n    verdict=\"plateaued\" if plateau else \"not_converged\"\n    warnings=[]\n    if n < 20: warnings.append(\"short trajectory: plateau diagnostics are unstable with few frames\")\n    if metrics[\"rmsd_nm\"][\"slope_per_frame\"] > 0: warnings.append(\"RMSD still has positive drift\")\n    report={\"selection\":selection,\"frames_analyzed\":int(n),\"n_blocks\":int(n_blocks),\"plateau_tolerance\":float(plateau_tolerance),\"metrics\":metrics,\"verdict\":verdict,\"warnings\":warnings,\"length_unit\":\"nm\"}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pt=os.path.join(wd,out_timeseries); pp=os.path.join(wd,out_plot); pr=os.path.join(wd,out_report)\n    df.to_csv(pt,index=False)\n    fig,ax=plt.subplots(2,1,figsize=(7,5),sharex=True); ax[0].plot(df.time_ps,df.rmsd_nm,marker=\"o\"); ax[0].set_ylabel(\"RMSD (nm)\"); ax[1].plot(df.time_ps,df.rg_nm,marker=\"o\",color=\"darkgreen\"); ax[1].set_ylabel(\"Rg (nm)\"); ax[1].set_xlabel(\"time (ps)\"); fig.suptitle(\"Convergence: \"+verdict); fig.tight_layout(); fig.savefig(pp,dpi=150); plt.close(fig)\n    json.dump(report,open(pr,\"w\"),indent=2); display(report); progress(90,\"convergence report written\")\n    return {\"timeseries\":pt,\"plot\":pp,\"report\":pr,\"verdict\":verdict,\"plateau\":bool(plateau),\"rmsd_relative_drift\":metrics[\"rmsd_nm\"][\"relative_drift\"],\"status\":\"ok\"}",
+        "function_name": "md_convergence_report",
+        "n_blocks": 8,
+        "out_plot": "~/workspace/data/md-results/md-s0220/convergence.png",
+        "out_report": "~/workspace/data/md-results/md-s0220/convergence.json",
+        "out_timeseries": "~/workspace/data/md-results/md-s0220/conv_timeseries.csv",
+        "plateau_tolerance": 0.05,
+        "selection": "protein and name CA"
+      },
+      "ref": "custom:node_md0004",
+      "title": "MD: Convergence Report",
+      "kind": "script",
+      "label": "MD: Convergence Report",
+      "origin": "custom:node_md0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "topology",
+          "name": "topology",
+          "dtype": "file",
+          "description": "topology file",
+          "role": "data"
+        },
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "optional trajectory",
+          "role": "data"
+        },
+        {
+          "id": "selection",
+          "name": "selection",
+          "dtype": "string",
+          "description": "MDAnalysis selection",
+          "role": "param"
+        },
+        {
+          "id": "start",
+          "name": "start",
+          "dtype": "int",
+          "description": "first frame",
+          "role": "param"
+        },
+        {
+          "id": "stop",
+          "name": "stop",
+          "dtype": "int",
+          "description": "exclusive stop; -1 means end",
+          "role": "param"
+        },
+        {
+          "id": "step",
+          "name": "step",
+          "dtype": "int",
+          "description": "stride",
+          "role": "param"
+        },
+        {
+          "id": "n_blocks",
+          "name": "n_blocks",
+          "dtype": "int",
+          "description": "number of contiguous blocks",
+          "role": "param"
+        },
+        {
+          "id": "plateau_tolerance",
+          "name": "plateau_tolerance",
+          "dtype": "float",
+          "description": "relative drift tolerance",
+          "role": "param"
+        },
+        {
+          "id": "out_timeseries",
+          "name": "out_timeseries",
+          "dtype": "file",
+          "description": "time series CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "diagnostic PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "convergence JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "timeseries",
+          "name": "timeseries",
+          "dtype": "file",
+          "description": "time series table"
+        },
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "diagnostic plot"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "convergence report"
+        },
+        {
+          "id": "verdict",
+          "name": "verdict",
+          "dtype": "dict",
+          "description": "plateaued or not_converged"
+        },
+        {
+          "id": "plateau",
+          "name": "plateau",
+          "dtype": "bool",
+          "description": "plateau status"
+        },
+        {
+          "id": "rmsd_relative_drift",
+          "name": "rmsd_relative_drift",
+          "dtype": "float",
+          "description": "half-to-half drift"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 666
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_top.value",
+      "to": "load.topology"
+    },
+    {
+      "from": "in_traj.value",
+      "to": "load.trajectory"
+    },
+    {
+      "from": "in_top.value",
+      "to": "metrics.topology"
+    },
+    {
+      "from": "in_traj.value",
+      "to": "metrics.trajectory"
+    },
+    {
+      "from": "in_top.value",
+      "to": "conv.topology"
+    },
+    {
+      "from": "in_traj.value",
+      "to": "conv.trajectory"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,480 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24beb9e0bd8d47e",
+  "name": "13c-mfa-fit-intervals",
+  "meta": {
+    "created": "2026-12-06T15:14:22.347Z",
+    "modified": "2026-12-06T15:14:22.347Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Native mfapy EMU model definition for 13C MFA",
+      "id": "in_model",
+      "params": {
+        "value": "data/flux/mfa_model.json"
+      },
+      "ref": "sys:data:string",
+      "title": "mfa_model.json",
+      "kind": "tool",
+      "label": "mfa_model.json",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Long-form mass isotopomer distribution measurements from the labeling experiment",
+      "id": "in_mid",
+      "params": {
+        "value": "data/flux/mid_measurements.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "mid_measurements.csv",
+      "kind": "tool",
+      "label": "mid_measurements.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Validate model, MIDs, tracers and initial states into a self-contained setup JSON",
+      "id": "setup",
+      "params": {
+        "code": "def mfa_model_setup(model_file='', mid_csv='', tracer_csv='', state_csv='', correction='no', out_setup='mfa_setup.json', out_report='mfa_setup_report.json'):\n    import os,json\n    import pandas as pd\n    try:\n        import mfapy\n    except ImportError as exc:\n        raise ImportError('mfapy is required; install the mfapy pack environment') from exc\n    for label,path in (('model_file',model_file),('mid_csv',mid_csv),('tracer_csv',tracer_csv),('state_csv',state_csv)):\n        if not path or not os.path.isfile(path): raise ValueError(label+' is not a file: '+str(path))\n    if correction not in ('yes','no'): raise ValueError('correction must be yes or no')\n    reactions,reversible,metabolites,target_fragments=mfapy.mfapyio.load_metabolic_model(model_file,format='text',mode='normal')\n    model=mfapy.metabolicmodel.MetabolicModel(reactions,reversible,metabolites,target_fragments)\n    mid=pd.read_csv(mid_csv); tr=pd.read_csv(tracer_csv); st=pd.read_csv(state_csv)\n    if not {'experiment','Name','Spectrum','Select','MDV','Std'}<=set(mid.columns): raise ValueError('mid_csv requires experiment,Name,Spectrum,Select,MDV,Std columns')\n    if not {'experiment','Name','Isotopomer','Ratio'}<=set(tr.columns): raise ValueError('tracer_csv requires experiment,Name,Isotopomer,Ratio columns')\n    if not {'State','Id','type','value','stdev','lb','ub'}<=set(st.columns): raise ValueError('state_csv requires State,Id,type,value,stdev,lb,ub columns')\n    if mid.empty or tr.empty or st.empty: raise ValueError('mid_csv, tracer_csv, and state_csv must all be nonempty')\n    errors=[]\n    fragset=set(target_fragments)\n    for name in sorted(set(mid['Name'].astype(str))):\n        if name not in fragset: errors.append('unknown target fragment in MID table: '+name)\n    csrc={k for k,v in metabolites.items() if str(v.get('carbonsource','')).lower() in ('carbonsource','yes','true')}\n    for name in sorted(set(tr['Name'].astype(str))):\n        if name not in csrc and name not in metabolites: errors.append('unknown carbon source in tracer table: '+name)\n    for val in pd.to_numeric(mid['MDV'],errors='coerce'):\n        if pd.isna(val) or val<0: errors.append('MID values must be nonnegative numbers'); break\n    if pd.to_numeric(mid['Std'],errors='coerce').le(0).any(): errors.append('MID Std values must be positive')\n    grouped=mid.groupby(['experiment','Name'])['MDV'].sum()\n    badsum=[str(ix)+':'+str(round(v,6)) for ix,v in grouped.items() if abs(float(v)-1.0)>0.02]\n    if badsum: errors.append('MID fractions must sum to 1 within 0.02 per experiment/fragment: '+str(badsum[:3]))\n    for ratio in pd.to_numeric(tr['Ratio'],errors='coerce'):\n        if pd.isna(ratio) or ratio<0 or ratio>1: errors.append('tracer ratios must be in [0,1]'); break\n    if errors: raise ValueError('MFA input validation failed: '+'; '.join(errors))\n    experiments=[]\n    for exp in sorted(set(mid['experiment'].astype(str)).union(set(tr['experiment'].astype(str)))):\n        mrows=mid[mid['experiment'].astype(str)==exp].drop(columns=['experiment']).to_dict('records')\n        trows=tr[tr['experiment'].astype(str)==exp].drop(columns=['experiment']).to_dict('records')\n        if not mrows or not trows: raise ValueError('each experiment needs both MID and tracer rows; incomplete experiment: '+exp)\n        experiments.append({'id':exp,'mdv_rows':mrows,'tracer_rows':trows})\n    setup={'format':'mfapy-nodepack-setup-v1','correction':correction,'model_text':open(model_file).read(),'state_csv_text':open(state_csv).read(),'experiments':experiments,'counts':{'reactions':len(reactions),'metabolites':len(metabolites),'target_fragments':len(target_fragments),'experiments':len(experiments)}}\n    def outpath(p):\n        if not p: raise ValueError('output filename cannot be empty')\n        q=p if os.path.isabs(p) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p)\n        os.makedirs(os.path.dirname(q) or '.',exist_ok=True); return q\n    sp,rp=outpath(out_setup),outpath(out_report)\n    json.dump(setup,open(sp,'w'),indent=2)\n    nmeas=int((pd.to_numeric(mid['Select'],errors='coerce')==1).sum())\n    report={'status':'valid','n_measurements':nmeas,'carbon_sources':sorted(csrc),'target_fragments':sorted(fragset),'mid_sum_tolerance':0.02,**setup['counts']}\n    json.dump(report,open(rp,'w'),indent=2)\n    return {'setup':sp,'report':rp,'status':'valid','n_experiments':len(experiments),'n_reactions':len(reactions),'n_metabolites':len(metabolites),'n_fragments':len(target_fragments),'n_measurements':nmeas}\n",
+        "function_name": "mfa_model_setup",
+        "out_report": "~/workspace/data/flux-results/t0704_setup_report.md",
+        "out_setup": "~/workspace/data/flux-results/t0704_setup.json",
+        "state_csv": "data/flux/initial_states.csv",
+        "tracer_csv": "data/flux/tracers.csv"
+      },
+      "ref": "custom:node_mf0001",
+      "title": "mfapy: Model/Setup",
+      "kind": "script",
+      "label": "mfapy: Model/Setup",
+      "origin": "custom:node_mf0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "model_file",
+          "name": "model_file",
+          "dtype": "file",
+          "description": "native mfapy model definition",
+          "role": "data"
+        },
+        {
+          "id": "mid_csv",
+          "name": "mid_csv",
+          "dtype": "file",
+          "description": "long-form MID measurements CSV",
+          "role": "data"
+        },
+        {
+          "id": "tracer_csv",
+          "name": "tracer_csv",
+          "dtype": "file",
+          "description": "long-form tracer CSV",
+          "role": "data"
+        },
+        {
+          "id": "state_csv",
+          "name": "state_csv",
+          "dtype": "file",
+          "description": "mfapy state CSV",
+          "role": "data"
+        },
+        {
+          "id": "correction",
+          "name": "correction",
+          "dtype": "string",
+          "description": "natural abundance correction yes/no",
+          "role": "param"
+        },
+        {
+          "id": "out_setup",
+          "name": "out_setup",
+          "dtype": "file",
+          "description": "self-contained setup JSON",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "setup validation report",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "setup",
+          "name": "setup",
+          "dtype": "file",
+          "description": "portable MFA setup JSON"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "validation report JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "validation status"
+        },
+        {
+          "id": "n_experiments",
+          "name": "n_experiments",
+          "dtype": "int",
+          "description": "parallel labeling experiments"
+        },
+        {
+          "id": "n_reactions",
+          "name": "n_reactions",
+          "dtype": "int",
+          "description": "model reactions"
+        },
+        {
+          "id": "n_metabolites",
+          "name": "n_metabolites",
+          "dtype": "int",
+          "description": "model metabolites"
+        },
+        {
+          "id": "n_fragments",
+          "name": "n_fragments",
+          "dtype": "int",
+          "description": "target fragments"
+        },
+        {
+          "id": "n_measurements",
+          "name": "n_measurements",
+          "dtype": "int",
+          "description": "selected MDV measurements"
+        },
+        {
+          "id": "q",
+          "name": "q",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Multistart flux fitting from independently sampled initial states, retaining best SSR",
+      "id": "fit",
+      "params": {
+        "code": "def _mfa_build_from_setup(setup_json):\n    import os,json,tempfile\n    try: import mfapy\n    except ImportError as exc: raise ImportError('mfapy is required; install the mfapy pack environment') from exc\n    if not setup_json or not os.path.isfile(setup_json): raise ValueError('setup_json is not a file: '+str(setup_json))\n    setup=json.load(open(setup_json))\n    if setup.get('format')!='mfapy-nodepack-setup-v1': raise ValueError('unsupported MFA setup format')\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    os.makedirs(work,exist_ok=True)\n    mp=os.path.join(work,'mfa_model.txt'); open(mp,'w').write(setup['model_text'])\n    stp=os.path.join(work,'mfa_states.csv'); open(stp,'w').write(setup['state_csv_text'])\n    reactions,reversible,metabolites,target_fragments=mfapy.mfapyio.load_metabolic_model(mp,format='text',mode='normal')\n    model=mfapy.metabolicmodel.MetabolicModel(reactions,reversible,metabolites,target_fragments)\n    model.set_configuration(callbacklevel=0,ncpus=1)\n    state=model.load_states(stp,format='csv')\n    try: model.update_constraints(state)\n    except Exception: pass\n    for exp in setup['experiments']:\n        mdvp=os.path.join(work,'mdv_'+exp['id']+'.txt')\n        with open(mdvp,'w') as f:\n            f.write('Name\\tSpectrum\\tSelect\\tMDV\\tStd\\n')\n            for r in exp['mdv_rows']:\n                spec=str(r['Spectrum']); spec=spec if spec.startswith('m') else 'm'+spec\n                f.write('\\t'.join([str(r['Name']),spec,str(r['Select']),str(r['MDV']),str(r['Std'])])+'\\n')\n        trp=os.path.join(work,'tracers_'+exp['id']+'.txt')\n        with open(trp,'w') as f:\n            f.write('Name\\tIsotopomer\\tRatio\\n')\n            for r in exp['tracer_rows']: f.write('\\t'.join([str(r['Name']),str(r['Isotopomer']),str(r['Ratio'])])+'\\n')\n        mdv=model.load_mdv_data(mdvp,format='text')\n        cs=model.generate_carbon_source_template()\n        cs.set_carbonsources(trp,correction=setup.get('correction','no'),format='text')\n        model.set_experiment(exp['id'],mdv,cs)\n    return model,state,setup\n\ndef mfa_fit_multistart(setup_json='', iterations=8, initial_states=1, method='SLSQP', maxiter=300, seed=1, out_fluxes='fitted_fluxes.csv', out_fit='mfa_fit_result.json'):\n    import os,json,random\n    model,state,setup=_mfa_build_from_setup(setup_json)\n    iterations=int(iterations); initial_states=int(initial_states); maxiter=int(maxiter)\n    if iterations<2: raise ValueError('iterations must be at least 2')\n    if initial_states<1 or initial_states>50: raise ValueError('initial_states must be between 1 and 50')\n    if maxiter<10: raise ValueError('maxiter must be at least 10')\n    if method not in ('SLSQP','COBYLA','deep'): raise ValueError('method must be SLSQP, COBYLA, or deep')\n    random.seed(int(seed))\n    model.set_configuration(iteration_max=maxiter,ncpus=1,callbacklevel=0)\n    progress(30,'generating MFA initial states')\n    tmp=model.generate_initial_states(iterations,initial_states,method='normal')\n    flux=tmp[1]\n    progress(60,'fitting fluxes')\n    endstate,rss,fluxopt=model.fitting_flux(method=method,flux=flux)\n    if isinstance(fluxopt,list):\n        if not fluxopt: raise ValueError('mfapy returned no successful multistart fits')\n        best=fluxopt[0]; states=list(endstate); rsss=list(rss)\n    else:\n        best=fluxopt; states=[endstate]; rsss=[rss]\n    if states[0] not in (0,'0','success','Success') and rsss[0] is False: raise ValueError('mfapy fitting failed with optimizer state '+str(states[0]))\n    def outpath(p):\n        if not p: raise ValueError('output filename cannot be empty')\n        q=p if os.path.isabs(p) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p)\n        os.makedirs(os.path.dirname(q) or '.',exist_ok=True); return q\n    fp,jp=outpath(out_fluxes),outpath(out_fit)\n    model.save_states(best,fp,format='csv')\n    try: fitted_rss=float(model.calc_rss(best))\n    except Exception: fitted_rss=float(rsss[0]) if rsss else None\n    fit={'format':'mfapy-nodepack-fit-v1','status':str(states[0]),'rss':fitted_rss,'optimizer_states':[str(x) for x in states],'initial_rss':[float(x) for x in rsss],'method':method,'initial_states':initial_states,'iterations':iterations,'flux_state':best,'experiments':[e['id'] for e in setup['experiments']]}\n    json.dump(fit,open(jp,'w'),indent=2)\n    nfree=sum(1 for group in best.values() for row in group.values() if row.get('type')=='free')\n    progress(100,'fit complete')\n    return {'fluxes':fp,'fit':jp,'status':str(states[0]),'rss':fitted_rss,'n_reactions':len(best.get('reaction',{})),'n_fitted_parameters':nfree,'n_initial_states':initial_states}\n",
+        "function_name": "mfa_fit_multistart",
+        "initial_states": 8,
+        "iterations": 200,
+        "out_fit": "~/workspace/data/flux-results/t0704_fit.json",
+        "out_fluxes": "~/workspace/data/flux-results/t0704_fluxes.csv",
+        "seed": 42
+      },
+      "ref": "custom:node_mf0002",
+      "title": "mfapy: Multistart Fit",
+      "kind": "script",
+      "label": "mfapy: Multistart Fit",
+      "origin": "custom:node_mf0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "setup_json",
+          "name": "setup_json",
+          "dtype": "file",
+          "description": "setup JSON from mfapy: Model/Setup",
+          "role": "data"
+        },
+        {
+          "id": "iterations",
+          "name": "iterations",
+          "dtype": "int",
+          "description": "initial-state sampling iterations",
+          "role": "param"
+        },
+        {
+          "id": "initial_states",
+          "name": "initial_states",
+          "dtype": "int",
+          "description": "number of multistarts",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "SLSQP, COBYLA, or deep",
+          "role": "param"
+        },
+        {
+          "id": "maxiter",
+          "name": "maxiter",
+          "dtype": "int",
+          "description": "optimizer iteration cap",
+          "role": "param"
+        },
+        {
+          "id": "seed",
+          "name": "seed",
+          "dtype": "int",
+          "description": "random seed",
+          "role": "param"
+        },
+        {
+          "id": "out_fluxes",
+          "name": "out_fluxes",
+          "dtype": "file",
+          "description": "best fitted state CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_fit",
+          "name": "out_fit",
+          "dtype": "file",
+          "description": "fit result JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "fluxes",
+          "name": "fluxes",
+          "dtype": "file",
+          "description": "best fitted state CSV"
+        },
+        {
+          "id": "fit",
+          "name": "fit",
+          "dtype": "file",
+          "description": "fit diagnostics and flux JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "best optimizer state"
+        },
+        {
+          "id": "rss",
+          "name": "rss",
+          "dtype": "float",
+          "description": "best sum of squared residuals"
+        },
+        {
+          "id": "n_reactions",
+          "name": "n_reactions",
+          "dtype": "int",
+          "description": "reactions in state"
+        },
+        {
+          "id": "n_fitted_parameters",
+          "name": "n_fitted_parameters",
+          "dtype": "int",
+          "description": "free fitted parameters"
+        },
+        {
+          "id": "n_initial_states",
+          "name": "n_initial_states",
+          "dtype": "int",
+          "description": "multistart count"
+        },
+        {
+          "id": "q",
+          "name": "q",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Profile-likelihood confidence intervals for the fitted free fluxes",
+      "id": "profiles",
+      "params": {
+        "code": "def _mfa_build_from_setup(setup_json):\n    import os,json,tempfile\n    try: import mfapy\n    except ImportError as exc: raise ImportError('mfapy is required; install the mfapy pack environment') from exc\n    if not setup_json or not os.path.isfile(setup_json): raise ValueError('setup_json is not a file: '+str(setup_json))\n    setup=json.load(open(setup_json))\n    if setup.get('format')!='mfapy-nodepack-setup-v1': raise ValueError('unsupported MFA setup format')\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    os.makedirs(work,exist_ok=True)\n    mp=os.path.join(work,'mfa_model.txt'); open(mp,'w').write(setup['model_text'])\n    stp=os.path.join(work,'mfa_states.csv'); open(stp,'w').write(setup['state_csv_text'])\n    reactions,reversible,metabolites,target_fragments=mfapy.mfapyio.load_metabolic_model(mp,format='text',mode='normal')\n    model=mfapy.metabolicmodel.MetabolicModel(reactions,reversible,metabolites,target_fragments)\n    model.set_configuration(callbacklevel=0,ncpus=1)\n    state=model.load_states(stp,format='csv')\n    try: model.update_constraints(state)\n    except Exception: pass\n    for exp in setup['experiments']:\n        mdvp=os.path.join(work,'mdv_'+exp['id']+'.txt')\n        with open(mdvp,'w') as f:\n            f.write('Name\\tSpectrum\\tSelect\\tMDV\\tStd\\n')\n            for r in exp['mdv_rows']:\n                spec=str(r['Spectrum']); spec=spec if spec.startswith('m') else 'm'+spec\n                f.write('\\t'.join([str(r['Name']),spec,str(r['Select']),str(r['MDV']),str(r['Std'])])+'\\n')\n        trp=os.path.join(work,'tracers_'+exp['id']+'.txt')\n        with open(trp,'w') as f:\n            f.write('Name\\tIsotopomer\\tRatio\\n')\n            for r in exp['tracer_rows']: f.write('\\t'.join([str(r['Name']),str(r['Isotopomer']),str(r['Ratio'])])+'\\n')\n        mdv=model.load_mdv_data(mdvp,format='text')\n        cs=model.generate_carbon_source_template()\n        cs.set_carbonsources(trp,correction=setup.get('correction','no'),format='text')\n        model.set_experiment(exp['id'],mdv,cs)\n    return model,state,setup\n\ndef mfa_flux_profiles(setup_json='', fit_json='', reactions='v3', alpha=0.05, grid_points=9, out_profiles='flux_profiles.csv', out_summary='flux_profile_summary.json'):\n    import os,json\n    import pandas as pd\n    model,state,setup=_mfa_build_from_setup(setup_json)\n    if not fit_json or not os.path.isfile(fit_json): raise ValueError('fit_json is not a file: '+str(fit_json))\n    fit=json.load(open(fit_json))\n    if fit.get('format')!='mfapy-nodepack-fit-v1' or 'flux_state' not in fit: raise ValueError('fit_json is not an mfapy-nodepack-fit-v1 result')\n    flux=fit['flux_state']; alpha=float(alpha); grid_points=int(grid_points)\n    if not (0<alpha<1): raise ValueError('alpha must be between 0 and 1')\n    if grid_points<3 or grid_points>101: raise ValueError('grid_points must be between 3 and 101')\n    free=set(flux.get('reaction',{}))\n    targets=[x.strip() for x in reactions.split(',') if x.strip()]\n    if not targets: targets=sorted(free)[:1]\n    bad=[x for x in targets if x not in free]\n    if bad: raise ValueError('unknown reaction ids for profile likelihood: '+str(bad))\n    model.set_configuration(grid_search_iterations=1, initial_search_repeats_in_grid_search=max(3,min(10,grid_points)), iteration_max=100, ncpus=1, callbacklevel=0)\n    ci=model.generate_ci_template(targets=[('reaction',rid) for rid in targets])\n    progress(45,'running profile likelihood grid')\n    ci=model.search_ci(ci,flux,method='grid',alpha=alpha)\n    rows=[]; summary=[]\n    for rid in targets:\n        dat=ci.get('data',{}).get(('reaction',rid),{})\n        lb=dat.get('lower_boundary'); ub=dat.get('upper_boundary')\n        states=dat.get('state',[]); xs=dat.get('flux_data',[]); ys=dat.get('rss_data',[])\n        resolved=lb is not None and ub is not None\n        rows.append({'reaction':rid,'best':flux['reaction'][rid].get('value'),'lower':lb,'upper':ub,'alpha':alpha,'resolved':resolved,'n_grid_points':len(xs) if hasattr(xs,'__len__') else 0,'states':str(states)[:300]})\n        summary.append({'reaction':rid,'lower':lb,'upper':ub,'resolved':resolved})\n    def outpath(p):\n        if not p: raise ValueError('output filename cannot be empty')\n        q=p if os.path.isabs(p) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p)\n        os.makedirs(os.path.dirname(q) or '.',exist_ok=True); return q\n    pp,sp=outpath(out_profiles),outpath(out_summary)\n    pd.DataFrame(rows).to_csv(pp,index=False)\n    nres=sum(1 for x in summary if x['resolved'])\n    json.dump({'status':'complete','alpha':alpha,'profiles':summary,'n_resolved':nres,'n_unresolved':len(summary)-nres},open(sp,'w'),indent=2)\n    progress(100,'profiles complete')\n    return {'profiles':pp,'summary':sp,'status':'complete','n_profiles':len(summary),'n_resolved':nres,'n_unresolved':len(summary)-nres}\n",
+        "function_name": "mfa_flux_profiles",
+        "alpha": 0.05,
+        "grid_points": 20,
+        "out_profiles": "~/workspace/data/flux-results/t0704_flux_profiles.csv",
+        "out_summary": "~/workspace/data/flux-results/t0704_profiles_summary.json"
+      },
+      "ref": "custom:node_mf0003",
+      "title": "mfapy: Flux Profile Intervals",
+      "kind": "script",
+      "label": "mfapy: Flux Profile Intervals",
+      "origin": "custom:node_mf0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "setup_json",
+          "name": "setup_json",
+          "dtype": "file",
+          "description": "setup JSON from mfapy: Model/Setup",
+          "role": "data"
+        },
+        {
+          "id": "fit_json",
+          "name": "fit_json",
+          "dtype": "file",
+          "description": "fit JSON from mfapy: Multistart Fit",
+          "role": "data"
+        },
+        {
+          "id": "reactions",
+          "name": "reactions",
+          "dtype": "string",
+          "description": "comma-separated reaction ids",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "confidence alpha",
+          "role": "param"
+        },
+        {
+          "id": "grid_points",
+          "name": "grid_points",
+          "dtype": "int",
+          "description": "profile grid density",
+          "role": "param"
+        },
+        {
+          "id": "out_profiles",
+          "name": "out_profiles",
+          "dtype": "file",
+          "description": "profile interval CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "profile summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "profiles",
+          "name": "profiles",
+          "dtype": "file",
+          "description": "flux profile CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "profile summary JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "profile status"
+        },
+        {
+          "id": "n_profiles",
+          "name": "n_profiles",
+          "dtype": "int",
+          "description": "profiled reaction count"
+        },
+        {
+          "id": "n_resolved",
+          "name": "n_resolved",
+          "dtype": "int",
+          "description": "resolved interval count"
+        },
+        {
+          "id": "n_unresolved",
+          "name": "n_unresolved",
+          "dtype": "int",
+          "description": "unresolved interval count"
+        },
+        {
+          "id": "q",
+          "name": "q",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_model.value",
+      "to": "setup.model_file"
+    },
+    {
+      "from": "in_mid.value",
+      "to": "setup.mid_csv"
+    },
+    {
+      "from": "setup.setup",
+      "to": "fit.setup_json"
+    },
+    {
+      "from": "fit.fit",
+      "to": "profiles.fit_json"
+    },
+    {
+      "from": "setup.setup",
+      "to": "profiles.setup_json"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

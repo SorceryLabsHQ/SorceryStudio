@@ -1,0 +1,544 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf10e3f125da2",
+  "name": "peptide-binder-design-validation-loop",
+  "meta": {
+    "created": "2026-12-06T15:20:18.751Z",
+    "modified": "2026-12-06T15:20:18.751Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Peptide binder candidate sequence to validate (placeholder \u2014 replace with your design)",
+      "id": "pep_seq",
+      "params": {
+        "value": "Ac-RWIMYFLLSGGT"
+      },
+      "ref": "sys:data:string",
+      "title": "input_peptide_sequence",
+      "kind": "tool",
+      "label": "input_peptide_sequence",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Build the Boltz YAML for the peptide\u2013target complex prediction",
+      "id": "to_yaml",
+      "params": {
+        "code": "def peptide_to_boltz_yaml(peptide_id=\"peptide\", sequence=\"ACDEK\", cyclic=False, cyclic_bond_type=\"head_to_tail\", crosslink_residue1=1, crosslink_residue2=0, output_path=\"\"):\n    import os, json\n\n    RESIDUE_DB = {\n    \"A\": {\n        \"name\": \"Alanine\",\n        \"residue_smiles\": \"NC(C)C(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": 1.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ALA\"\n    },\n    \"C\": {\n        \"name\": \"Cysteine\",\n        \"residue_smiles\": \"NC(CS)C(=O)\",\n        \"mw\": 103.0092,\n        \"gravy\": 2.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"CYS\",\n        \"side_chain_atom\": \"SG\"\n    },\n    \"D\": {\n        \"name\": \"Aspartic acid\",\n        \"residue_smiles\": \"NC(CC(=O)O)C(=O)\",\n        \"mw\": 115.0269,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASP\"\n    },\n    \"E\": {\n        \"name\": \"Glutamic acid\",\n        \"residue_smiles\": \"NC(CCC(=O)O)C(=O)\",\n        \"mw\": 129.0426,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLU\"\n    },\n    \"F\": {\n        \"name\": \"Phenylalanine\",\n        \"residue_smiles\": \"NC(Cc1ccccc1)C(=O)\",\n        \"mw\": 147.0684,\n        \"gravy\": 2.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"PHE\"\n    },\n    \"G\": {\n        \"name\": \"Glycine\",\n        \"residue_smiles\": \"NCC(=O)\",\n        \"mw\": 57.0215,\n        \"gravy\": -0.4,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLY\"\n    },\n    \"H\": {\n        \"name\": \"Histidine\",\n        \"residue_smiles\": \"NC(Cc1cnc[nH]1)C(=O)\",\n        \"mw\": 137.0589,\n        \"gravy\": -3.2,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"HIS\"\n    },\n    \"I\": {\n        \"name\": \"Isoleucine\",\n        \"residue_smiles\": \"NC(C(CC)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 4.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ILE\"\n    },\n    \"K\": {\n        \"name\": \"Lysine\",\n        \"residue_smiles\": \"NC(CCCCN)C(=O)\",\n        \"mw\": 128.095,\n        \"gravy\": -3.9,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"LYS\"\n    },\n    \"L\": {\n        \"name\": \"Leucine\",\n        \"residue_smiles\": \"NC(CC(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"LEU\"\n    },\n    \"M\": {\n        \"name\": \"Methionine\",\n        \"residue_smiles\": \"NC(CCSC)C(=O)\",\n        \"mw\": 131.0405,\n        \"gravy\": 1.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"MET\"\n    },\n    \"N\": {\n        \"name\": \"Asparagine\",\n        \"residue_smiles\": \"NC(CC(=O)N)C(=O)\",\n        \"mw\": 114.0429,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASN\"\n    },\n    \"P\": {\n        \"name\": \"Proline\",\n        \"residue_smiles\": \"N1CCC(C1)C(=O)\",\n        \"mw\": 97.0528,\n        \"gravy\": -1.6,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"PRO\"\n    },\n    \"Q\": {\n        \"name\": \"Glutamine\",\n        \"residue_smiles\": \"NC(CCC(=O)N)C(=O)\",\n        \"mw\": 128.0586,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLN\"\n    },\n    \"R\": {\n        \"name\": \"Arginine\",\n        \"residue_smiles\": \"NC(CCCNC(=N)N)C(=O)\",\n        \"mw\": 156.1011,\n        \"gravy\": -4.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ARG\"\n    },\n    \"S\": {\n        \"name\": \"Serine\",\n        \"residue_smiles\": \"NC(CO)C(=O)\",\n        \"mw\": 87.032,\n        \"gravy\": -0.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SER\"\n    },\n    \"T\": {\n        \"name\": \"Threonine\",\n        \"residue_smiles\": \"NC(C(C)O)C(=O)\",\n        \"mw\": 101.0477,\n        \"gravy\": -0.7,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"THR\"\n    },\n    \"V\": {\n        \"name\": \"Valine\",\n        \"residue_smiles\": \"NC(C(C)C)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 4.2,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"VAL\"\n    },\n    \"W\": {\n        \"name\": \"Tryptophan\",\n        \"residue_smiles\": \"NC(Cc1c[nH]c2ccccc12)C(=O)\",\n        \"mw\": 186.0793,\n        \"gravy\": -0.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TRP\"\n    },\n    \"Y\": {\n        \"name\": \"Tyrosine\",\n        \"residue_smiles\": \"NC(Cc1ccc(O)cc1)C(=O)\",\n        \"mw\": 163.0633,\n        \"gravy\": -1.3,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TYR\"\n    },\n    \"B\": {\n        \"name\": \"Sarcosine (N-methylglycine)\",\n        \"parent_canonical\": \"G\",\n        \"residue_smiles\": \"N(C)CC(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": -0.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SAR\"\n    },\n    \"J\": {\n        \"name\": \"tert-Butylglycine\",\n        \"parent_canonical\": \"A\",\n        \"residue_smiles\": \"NC(C(C)(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TBG\"\n    },\n    \"Z\": {\n        \"name\": \"Norvaline\",\n        \"parent_canonical\": \"V\",\n        \"residue_smiles\": \"NC(CCC)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 2.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"NVA\"\n    }\n}\n\n    sequence = (sequence or \"\").strip().upper()\n    if not sequence:\n        raise ValueError(\"sequence is empty\")\n\n    parent_seq = []\n    modifications = []\n    unknown = []\n    for i, code in enumerate(sequence, start=1):\n        r = RESIDUE_DB.get(code)\n        if r is None:\n            unknown.append(code)\n            parent_seq.append(\"X\")\n            continue\n        parent = r.get(\"parent_canonical\") or code\n        ccd = r.get(\"ccd_code\")\n        if parent != code and ccd:\n            modifications.append({\"position\": i, \"ccd\": ccd})\n            parent_seq.append(parent)\n        else:\n            parent_seq.append(code)\n    parent_sequence = \"\".join(parent_seq)\n\n    protein = {\"id\": \"A\", \"sequence\": parent_sequence, \"msa\": \"empty\"}\n    if modifications:\n        protein[\"modifications\"] = modifications\n    yaml_dict = {\"version\": 1, \"sequences\": [{\"protein\": protein}]}\n\n    constraints = []\n    if cyclic and len(sequence) >= 2:\n        if cyclic_bond_type == \"head_to_tail\":\n            constraints.append({\"bond\": {\n                \"atom1\": [\"A\", 1, \"N\"],\n                \"atom2\": [\"A\", len(sequence), \"C\"],\n                \"bond_type\": \"covalent\",\n            }})\n        elif cyclic_bond_type == \"thioether\":\n            pos1 = int(crosslink_residue1) if crosslink_residue1 else 1\n            pos2 = int(crosslink_residue2) if crosslink_residue2 else len(sequence)\n            for p in (pos1, pos2):\n                if not (1 <= p <= len(sequence)):\n                    raise ValueError(f\"crosslink position {p} out of range 1..{len(sequence)}\")\n                if RESIDUE_DB.get(sequence[p-1], {}).get(\"side_chain_atom\") not in (\"SG\", \"S\"):\n                    raise ValueError(f\"Residue {sequence[p-1]} at position {p} cannot form a thioether bond (needs Cys)\")\n            constraints.append({\"bond\": {\n                \"atom1\": [\"A\", pos1, \"SG\"],\n                \"atom2\": [\"A\", pos2, \"SG\"],\n                \"bond_type\": \"covalent\",\n            }})\n        else:\n            raise ValueError(f\"Unknown cyclic_bond_type: {cyclic_bond_type} (use head_to_tail or thioether)\")\n    if constraints:\n        yaml_dict[\"constraints\"] = constraints\n\n    try:\n        import yaml as _yaml\n        yaml_text = _yaml.dump(yaml_dict, default_flow_style=False, sort_keys=False)\n    except ImportError:\n        yaml_text = json.dumps(yaml_dict, indent=2)\n\n    yaml_path = \"\"\n    if output_path:\n        d = os.path.dirname(output_path)\n        if d:\n            os.makedirs(d, exist_ok=True)\n        with open(output_path, \"w\") as f:\n            f.write(yaml_text)\n        yaml_path = output_path\n\n    result = {\n        \"peptide_id\": peptide_id,\n        \"sequence\": sequence,\n        \"parent_sequence\": parent_sequence,\n        \"modifications\": modifications,\n        \"unknown_residues\": unknown,\n        \"cyclic\": bool(cyclic),\n        \"cyclic_bond_type\": cyclic_bond_type if cyclic else \"\",\n        \"yaml_text\": yaml_text,\n        \"yaml_path\": yaml_path,\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "peptide_to_boltz_yaml",
+        "cyclic": false,
+        "output_path": "~/workspace/results/cst-s0895/boltz_yaml/binder_02.yaml",
+        "peptide_id": "binder_02"
+      },
+      "ref": "custom:node_f6163dc1",
+      "title": "Peptide: Sequence to Boltz YAML",
+      "kind": "script",
+      "label": "Peptide: Sequence to Boltz YAML",
+      "origin": "custom:node_f6163dc1",
+      "language": "python",
+      "in": [
+        {
+          "id": "peptide_id",
+          "name": "peptide_id",
+          "dtype": "string",
+          "description": "peptide1 \u2014 unique identifier used in filenames and result parsing",
+          "role": "param"
+        },
+        {
+          "id": "sequence",
+          "name": "sequence",
+          "dtype": "string",
+          "description": "ACDEKB \u2014 one-letter sequence; canonical 20 + non-canonical B (sarcosine), J (tert-butylglycine), Z (norvaline)",
+          "role": "param"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "bool",
+          "description": "true \u2014 apply a cyclisation/crosslink covalent constraint",
+          "role": "param"
+        },
+        {
+          "id": "cyclic_bond_type",
+          "name": "cyclic_bond_type",
+          "dtype": "string",
+          "description": "head_to_tail \u2014 head_to_tail | thioether (thioether bonds two Cys side-chain sulfurs)",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue1",
+          "name": "crosslink_residue1",
+          "dtype": "int",
+          "description": "1 \u2014 first crosslinked position, 1-based (thioether only; 0 = first residue)",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue2",
+          "name": "crosslink_residue2",
+          "dtype": "int",
+          "description": "0 \u2014 second crosslinked position, 1-based (thioether only; 0 = last residue)",
+          "role": "param"
+        },
+        {
+          "id": "output_path",
+          "name": "output_path",
+          "dtype": "file",
+          "description": "out/peptides/boltz_yaml/peptide.yaml \u2014 optional YAML write path (empty = don't write)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "peptide_id",
+          "name": "peptide_id",
+          "dtype": "string",
+          "description": ""
+        },
+        {
+          "id": "sequence",
+          "name": "sequence",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "parent_sequence",
+          "name": "parent_sequence",
+          "dtype": "string",
+          "description": "ACDEKG \u2014 sequence with non-canonicals replaced by canonical parents"
+        },
+        {
+          "id": "modifications",
+          "name": "modifications",
+          "dtype": "list",
+          "description": "[{\"position\": 6, \"ccd\": \"SAR\"}] \u2014 Boltz modification records for non-canonical residues"
+        },
+        {
+          "id": "unknown_residues",
+          "name": "unknown_residues",
+          "dtype": "list",
+          "description": "[] \u2014 residue codes not in the database (sent to Boltz as X)"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "cyclic_bond_type",
+          "name": "cyclic_bond_type",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "yaml_text",
+          "name": "yaml_text",
+          "dtype": "string",
+          "description": "version: 1; sequences: [...] \u2014 Boltz input YAML content (JSON if PyYAML is missing; JSON is valid YAML)"
+        },
+        {
+          "id": "yaml_path",
+          "name": "yaml_path",
+          "dtype": "file",
+          "description": "out/peptides/boltz_yaml/peptide.yaml \u2014 path the YAML was written to (empty when output_path is empty)"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Predict the binder\u2013target complex structure with Boltz (run real passes on the GPU machine)",
+      "id": "boltz",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-peptide-biostudio}\"\nYAML_PATH=\"out/peptides/boltz_yaml/peptide.yaml\"\nOUTPUT_DIR=\"out/peptides/structures\"\nBOLTZ_BIN=\"boltz\"\nCACHE_DIR=\"$HOME/.boltz\"\nMODEL=\"boltz2\"\nACCELERATOR=\"gpu\"\nDEVICES=1\nSAMPLING_STEPS=200\nRECYCLING_STEPS=3\nOUTPUT_FORMAT=\"mmcif\"\nOVERRIDE=\"false\"\nEXTRA_ARGS=\"\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\nif [ ! -e \"$YAML_PATH\" ]; then\n    echo \"ERROR: YAML input not found: $YAML_PATH\" >&2\n    exit 1\nfi\n\nif ! command -v \"$BOLTZ_BIN\" &>/dev/null; then\n    echo \"ERROR: boltz executable not found: $BOLTZ_BIN\" >&2\n    exit 1\nfi\n\nmkdir -p \"$OUTPUT_DIR\" \"$CACHE_DIR\"\n\n# Build the boltz predict command\npredict_args=(predict \"$YAML_PATH\"\n    --out_dir \"$OUTPUT_DIR\"\n    --cache \"$CACHE_DIR\"\n    --accelerator \"$ACCELERATOR\"\n    --devices \"$DEVICES\"\n    --sampling_steps \"$SAMPLING_STEPS\"\n    --recycling_steps \"$RECYCLING_STEPS\"\n    --model \"$MODEL\"\n    --output_format \"$OUTPUT_FORMAT\")\nif [ \"$OVERRIDE\" = \"true\" ]; then\n    predict_args+=(--override)\nfi\nif [ -n \"${EXTRA_ARGS:-}\" ]; then\n    # shellcheck disable=SC2206\n    predict_args+=($EXTRA_ARGS)\nfi\n\necho \"Running Boltz prediction (${MODEL}, ${ACCELERATOR}, ${SAMPLING_STEPS} steps)...\"\n\"$BOLTZ_BIN\" \"${predict_args[@]}\"\n\n# Collect predicted structure files\nstructure_files=$(find \"$OUTPUT_DIR\" -type f \\( -name \"*.cif\" -o -name \"*.pdb\" \\) 2>/dev/null || true)\nnum_structures=$(echo \"$structure_files\" | grep -c . || true)\nif [ \"$num_structures\" -eq 0 ]; then\n    echo \"ERROR: no structure files produced \u2014 check the Boltz log above\" >&2\n    exit 1\nfi\n\necho \"Predicted $num_structures structure(s):\"\necho \"$structure_files\" | sed 's/^/  /'\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ num_structures=$num_structures\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "boltz_predict_structure",
+        "ACCELERATOR": "cpu",
+        "CONDA_ENV": "peptide-biostudio",
+        "DEVICES": 1,
+        "MODEL": "boltz2",
+        "OUTPUT_DIR": "~/workspace/results/cst-s0895/structures"
+      },
+      "ref": "custom:node_dae5b55d",
+      "title": "Boltz: Predict Structure",
+      "kind": "script",
+      "label": "Boltz: Predict Structure",
+      "origin": "custom:node_dae5b55d",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "peptide-biostudio \u2014 conda env with boltz installed",
+          "role": "data"
+        },
+        {
+          "id": "YAML_PATH",
+          "name": "YAML_PATH",
+          "dtype": "file",
+          "description": "out/peptides/boltz_yaml/peptide.yaml \u2014 single YAML or directory of YAMLs",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/peptides/structures \u2014 Boltz writes boltz_results_*/predictions/ under it",
+          "role": "sink"
+        },
+        {
+          "id": "BOLTZ_BIN",
+          "name": "BOLTZ_BIN",
+          "dtype": "any",
+          "description": "boltz \u2014 boltz executable path (full path if not on PATH)",
+          "role": "data"
+        },
+        {
+          "id": "CACHE_DIR",
+          "name": "CACHE_DIR",
+          "dtype": "file",
+          "description": "$HOME/.boltz \u2014 weights cache (populated by the Model Setup node)",
+          "role": "data"
+        },
+        {
+          "id": "MODEL",
+          "name": "MODEL",
+          "dtype": "any",
+          "description": "boltz2 \u2014 boltz1 | boltz2",
+          "role": "data"
+        },
+        {
+          "id": "ACCELERATOR",
+          "name": "ACCELERATOR",
+          "dtype": "any",
+          "description": "gpu \u2014 gpu | cpu | tpu",
+          "role": "data"
+        },
+        {
+          "id": "DEVICES",
+          "name": "DEVICES",
+          "dtype": "int",
+          "description": "1 \u2014 number of GPUs/accelerators",
+          "role": "param"
+        },
+        {
+          "id": "SAMPLING_STEPS",
+          "name": "SAMPLING_STEPS",
+          "dtype": "int",
+          "description": "200 \u2014 diffusion sampling steps (more = slower, higher quality)",
+          "role": "param"
+        },
+        {
+          "id": "RECYCLING_STEPS",
+          "name": "RECYCLING_STEPS",
+          "dtype": "int",
+          "description": "3 \u2014 structure recycling iterations",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_FORMAT",
+          "name": "OUTPUT_FORMAT",
+          "dtype": "any",
+          "description": "mmcif \u2014 mmcif | pdb",
+          "role": "sink"
+        },
+        {
+          "id": "OVERRIDE",
+          "name": "OVERRIDE",
+          "dtype": "any",
+          "description": "false \u2014 true = overwrite existing predictions",
+          "role": "data"
+        },
+        {
+          "id": "EXTRA_ARGS",
+          "name": "EXTRA_ARGS",
+          "dtype": "any",
+          "description": "--full_logging \u2014 extra boltz predict CLI flags",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/peptides/structures \u2014 prediction output directory"
+        },
+        {
+          "id": "num_structures",
+          "name": "num_structures",
+          "dtype": "int",
+          "description": "5 \u2014 number of structure files produced"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed \u2014 prediction status"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Parse Boltz predictions across the candidate set for geometry ranking; output_dir points at the Boltz results tree after the run",
+      "id": "parse",
+      "params": {
+        "code": "def parse_boltz_results(output_dir=\"\", peptide_id=\"\"):\n    import os, json\n\n    if not output_dir or not os.path.isdir(output_dir):\n        raise ValueError(f\"Boltz output directory not found: {output_dir}\")\n\n    results_dirs = [d for d in os.listdir(output_dir)\n                    if d.startswith(\"boltz_results_\") and os.path.isdir(os.path.join(output_dir, d))]\n    results_root = os.path.join(output_dir, results_dirs[0]) if results_dirs else output_dir\n\n    predictions_dir = os.path.join(results_root, \"predictions\")\n    if not os.path.isdir(predictions_dir):\n        raise ValueError(f\"No predictions directory under {results_root}\")\n\n    pred_dirs = sorted(d for d in os.listdir(predictions_dir)\n                       if os.path.isdir(os.path.join(predictions_dir, d)))\n    if peptide_id:\n        pred_dirs = [d for d in pred_dirs if d == peptide_id or d.startswith(peptide_id)]\n        if not pred_dirs:\n            raise ValueError(f\"No prediction found for peptide_id={peptide_id}\")\n\n    results = {}\n    for pred_id in pred_dirs:\n        pred_path = os.path.join(predictions_dir, pred_id)\n        confidence = {}\n        for f in os.listdir(pred_path):\n            if f.startswith(\"confidence_\") and f.endswith(\".json\"):\n                with open(os.path.join(pred_path, f)) as fh:\n                    confidence = json.load(fh)\n                break\n        struct_files = sorted(f for f in os.listdir(pred_path) if f.endswith((\".cif\", \".pdb\")))\n        pae_files = sorted(f for f in os.listdir(pred_path) if \"pae\" in f.lower() and f.endswith(\".npz\"))\n        plddt_files = sorted(f for f in os.listdir(pred_path) if \"plddt\" in f.lower() and f.endswith(\".npz\"))\n        results[pred_id] = {\n            \"confidence_score\": confidence.get(\"confidence_score\"),\n            \"ptm\": confidence.get(\"ptm\"),\n            \"iptm\": confidence.get(\"iptm\"),\n            \"complex_plddt\": confidence.get(\"complex_plddt\"),\n            \"structure_path\": os.path.join(pred_path, struct_files[0]) if struct_files else None,\n            \"pae_path\": os.path.join(pred_path, pae_files[0]) if pae_files else None,\n            \"plddt_path\": os.path.join(pred_path, plddt_files[0]) if plddt_files else None,\n            \"prediction_dir\": pred_path,\n        }\n\n    result = {\"results\": results, \"num_predictions\": len(results)}\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "parse_boltz_results",
+        "output_dir": "~/workspace/results/cst-s0895/structures",
+        "peptide_id": "binder_02"
+      },
+      "ref": "custom:node_b5733e92",
+      "title": "Peptide: Parse Boltz Results",
+      "kind": "script",
+      "label": "Peptide: Parse Boltz Results",
+      "origin": "custom:node_b5733e92",
+      "language": "python",
+      "in": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/peptides/structures \u2014 the Boltz Predict node output directory",
+          "role": "sink"
+        },
+        {
+          "id": "peptide_id",
+          "name": "peptide_id",
+          "dtype": "string",
+          "description": "pep1 \u2014 parse only this prediction (prefix match); empty = all",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "results",
+          "name": "results",
+          "dtype": "dict",
+          "description": "{\"pep1\": {\"confidence_score\": 0.85}} \u2014 per-prediction: confidence_score, ptm, iptm, complex_plddt, structure_path, pae_path, plddt_path"
+        },
+        {
+          "id": "num_predictions",
+          "name": "num_predictions",
+          "dtype": "int",
+          "description": "1 \u2014 number of predictions parsed"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Path to the ipSAE scoring script (provide your local copy)",
+      "id": "ipsae_script",
+      "params": {
+        "value": "~/workspace/scripts/ipsae.py"
+      },
+      "ref": "sys:data:string",
+      "title": "input_ipsae_script",
+      "kind": "tool",
+      "label": "input_ipsae_script",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 328
+      }
+    },
+    {
+      "desc": "Score interface quality to rank the 10 candidates; point structure/pae at the Boltz prediction outputs after the run",
+      "id": "ipsae",
+      "params": {
+        "code": "def pdesign_ipsae_score_interface(structure_file=\"\", pae_file=\"\", ipsae_script=\"\", pae_cutoff=10.0, dist_cutoff=10.0, output_dir=\"ipsae_out\", dry_run=False, out_table=\"ipsae_scores.csv\", out_report=\"ipsae_report.json\"):\n    \"\"\"Score interchain interfaces with Dunbrack ipSAE by running ipsae.py on copied local inputs and parsing the chain-pair score file.\"\"\"\n    import os, json, shutil, subprocess\n    import pandas as pd\n    if not structure_file or not os.path.isfile(structure_file): raise ValueError(f\"structure_file is not a file: {structure_file!r}\")\n    if not pae_file or not os.path.isfile(pae_file): raise ValueError(f\"pae_file is not a file: {pae_file!r}\")\n    if not structure_file.lower().endswith((\".pdb\",\".cif\")): raise ValueError(\"structure_file must be PDB or mmCIF\")\n    if not pae_file.lower().endswith((\".json\",\".npz\")): raise ValueError(\"pae_file must be AF JSON or Boltz NPZ\")\n    if float(pae_cutoff)<=0 or float(dist_cutoff)<=0: raise ValueError(\"PAE and distance cutoffs must be positive\")\n    if not ipsae_script or not os.path.isfile(ipsae_script):\n        if not dry_run: raise RuntimeError(\"ipsae_script is missing. Download ipsae.py from DunbrackLab/IPSAE and pass its path; AF2 commonly uses 15/15 cutoffs while AF3/Boltz examples use 10/10.\")\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); outdir=os.path.join(wd,output_dir) if not os.path.isabs(output_dir) else output_dir; os.makedirs(outdir,exist_ok=True)\n    ls=os.path.join(outdir,os.path.basename(structure_file)); lp=os.path.join(outdir,os.path.basename(pae_file))\n    shutil.copyfile(structure_file,ls); shutil.copyfile(pae_file,lp)\n    cmd=[\"python\",ipsae_script or \"ipsae.py\",lp,ls,str(float(pae_cutoff)),str(float(dist_cutoff))]\n    stem=os.path.splitext(ls)[0]+\"_\"+str(int(float(pae_cutoff))).zfill(2)+\"_\"+str(int(float(dist_cutoff))).zfill(2)+\".txt\"\n    report={\"tool\":\"ipSAE\",\"command\":cmd,\"structure_file\":os.path.abspath(structure_file),\"pae_file\":os.path.abspath(pae_file),\"pae_cutoff\":float(pae_cutoff),\"dist_cutoff\":float(dist_cutoff),\"expected_chain_table\":stem,\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_columns\":[\"ipSAE\",\"ipSAE_d0chn\",\"ipSAE_d0dom\",\"ipTM_af\",\"ipTM_d0chn\",\"pDockQ\",\"pDockQ2\",\"LIS\"],\"triage_contract\":\"ipSAE_min >0.61 is a stringent in-silico binder triage gate, not proof of experimental binding.\"}\n    rows=[]; minv=None\n    if not dry_run:\n        progress(20,\"running ipSAE\")\n        proc=subprocess.run(cmd,cwd=outdir,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0 or not os.path.isfile(stem):\n            json.dump(report,open(os.path.join(wd,out_report),\"w\"),indent=2); raise RuntimeError(\"ipSAE failed or did not produce its chain-pair TSV. Check chain count, matching PAE dimension, structure format, and cutoff choices.\")\n        df=pd.read_csv(stem,sep=r\"\\s+\",engine=\"python\")\n        if \"ipSAE\" not in df.columns: raise RuntimeError(f\"ipSAE output lacks ipSAE column; got {list(df.columns)}\")\n        df=df[df.get(\"Type\",\"max\")==\"max\"] if \"Type\" in df.columns else df\n        rows=df.to_dict(\"records\"); minv=float(pd.to_numeric(df[\"ipSAE\"],errors=\"coerce\").min()) if len(df) else None\n    pt=os.path.join(wd,out_table); pd.DataFrame(rows).to_csv(pt,index=False)\n    report[\"n_chain_pair_rows\"]=len(rows); report[\"ipsae_min\"]=minv; report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(wd,out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"ipsae_min\":minv}); progress(90,\"ipSAE report written\")\n    return {\"score_table\":pt,\"report\":pr,\"ipsae_min\":minv,\"n_rows\":len(rows),\"status\":report[\"status\"]}",
+        "function_name": "pdesign_ipsae_score_interface",
+        "dist_cutoff": 10,
+        "dry_run": true,
+        "out_report": "~/workspace/results/cst-s0895/ipsae_report.md",
+        "out_table": "~/workspace/results/cst-s0895/ipsae_scores.csv",
+        "output_dir": "~/workspace/results/cst-s0895/ipsae",
+        "pae_cutoff": 5
+      },
+      "ref": "custom:node_pd0007",
+      "title": "Design: ipSAE Interface Score",
+      "kind": "script",
+      "label": "Design: ipSAE Interface Score",
+      "origin": "custom:node_pd0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "structure_file",
+          "name": "structure_file",
+          "dtype": "file",
+          "description": "PDB/mmCIF structure",
+          "role": "data"
+        },
+        {
+          "id": "pae_file",
+          "name": "pae_file",
+          "dtype": "file",
+          "description": "PAE JSON/NPZ",
+          "role": "data"
+        },
+        {
+          "id": "ipsae_script",
+          "name": "ipsae_script",
+          "dtype": "file",
+          "description": "ipsae.py path",
+          "role": "data"
+        },
+        {
+          "id": "pae_cutoff",
+          "name": "pae_cutoff",
+          "dtype": "float",
+          "description": "PAE cutoff \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "dist_cutoff",
+          "name": "dist_cutoff",
+          "dtype": "float",
+          "description": "CA distance cutoff \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "working output directory",
+          "role": "sink"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command without running",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "score CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "score_table",
+          "name": "score_table",
+          "dtype": "table",
+          "description": "chain-pair score table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "ipsae_min",
+          "name": "ipsae_min",
+          "dtype": "float",
+          "description": "minimum max-direction ipSAE"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "chain-pair rows"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 372
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "pep_seq.value",
+      "to": "to_yaml.sequence"
+    },
+    {
+      "from": "to_yaml.yaml_path",
+      "to": "boltz.YAML_PATH"
+    },
+    {
+      "from": "ipsae_script.value",
+      "to": "ipsae.ipsae_script"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

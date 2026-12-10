@@ -1,0 +1,379 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_f29c9071ad824703",
+  "name": "fine-mapping-and-colocalization-of-a-gwas-lo",
+  "meta": {
+    "created": "2026-12-06T02:37:04.000Z",
+    "modified": "2026-12-06T02:37:04.000Z",
+    "author": "",
+    "tags": [
+      "gwas",
+      "ldsc",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_a1",
+      "ref": "sys:data:string",
+      "title": "ldsc_sumstats_A.csv",
+      "desc": "Input: trait-A summary statistics for heritability (SNP,A1,A2,Z,N)",
+      "kind": "tool",
+      "label": "ldsc_sumstats_A.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/ldsc_sumstats_A.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_a2",
+      "ref": "sys:data:string",
+      "title": "ldsc_sumstats_A.csv",
+      "desc": "Input: trait-A summary statistics for genetic correlation",
+      "kind": "tool",
+      "label": "ldsc_sumstats_A.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/ldsc_sumstats_A.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_b",
+      "ref": "sys:data:string",
+      "title": "ldsc_sumstats_B.csv",
+      "desc": "Input: trait-B summary statistics for genetic correlation",
+      "kind": "tool",
+      "label": "ldsc_sumstats_B.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/ldsc_sumstats_B.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_ldref",
+      "ref": "sys:data:string",
+      "title": "ldsc_ref_ld_dir",
+      "desc": "Input: LDSC reference LD-score directory (PLACEHOLDER - user-managed)",
+      "kind": "tool",
+      "label": "ldsc_ref_ld_dir",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/ldsc_ref/ld"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_wref",
+      "ref": "sys:data:string",
+      "title": "ldsc_w_ld_dir",
+      "desc": "Input: LDSC regression-weight directory (PLACEHOLDER - user-managed)",
+      "kind": "tool",
+      "label": "ldsc_w_ld_dir",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/ldsc_ref/w"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "h2",
+      "ref": "custom:node_fm0004",
+      "kind": "script",
+      "title": "LDSC: Heritability",
+      "label": "LDSC: Heritability",
+      "origin": "custom:node_fm0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "sumstats",
+          "name": "sumstats",
+          "dtype": "file",
+          "description": "munged .sumstats.gz file",
+          "role": "data"
+        },
+        {
+          "id": "ref_ld_chr",
+          "name": "ref_ld_chr",
+          "dtype": "string",
+          "description": "directory/prefix of reference LD scores",
+          "role": "param"
+        },
+        {
+          "id": "w_ld_chr",
+          "name": "w_ld_chr",
+          "dtype": "string",
+          "description": "directory/prefix of regression weight LD scores",
+          "role": "param"
+        },
+        {
+          "id": "ldsc_script",
+          "name": "ldsc_script",
+          "dtype": "file",
+          "description": "optional ldsc.py path",
+          "role": "data"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "execution status"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "LDSC log"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "parsed summary CSV"
+        },
+        {
+          "id": "h2",
+          "name": "h2",
+          "dtype": "float",
+          "description": "total SNP heritability"
+        },
+        {
+          "id": "h2_se",
+          "name": "h2_se",
+          "dtype": "float",
+          "description": "h2 standard error"
+        },
+        {
+          "id": "intercept",
+          "name": "intercept",
+          "dtype": "float",
+          "description": "LDSC intercept"
+        }
+      ],
+      "params": {
+        "code": "def ldsc_heritability(sumstats='', ref_ld_chr='', w_ld_chr='', ldsc_script='', out_prefix='ldsc_h2'):\n    import os, sys, shutil, subprocess, re\n    import pandas as pd\n    if not sumstats or not os.path.isfile(sumstats): raise ValueError('sumstats is not a file: '+str(sumstats)+'; run munge_sumstats.py first')\n    if not ref_ld_chr or not os.path.isdir(ref_ld_chr): raise ValueError('ref_ld_chr is not a directory of LD score files: '+str(ref_ld_chr))\n    if w_ld_chr and not os.path.isdir(w_ld_chr): raise ValueError('w_ld_chr is not a directory: '+str(w_ld_chr))\n    if ldsc_script and not os.path.isfile(ldsc_script): raise ValueError('ldsc_script is not a file: '+str(ldsc_script))\n    exe=ldsc_script or shutil.which('ldsc.py') or shutil.which('ldsc')\n    if not exe: raise ValueError('ldsc.py executable not found; install LDSC or pass ldsc_script')\n    cmd=[sys.executable,exe] if exe.endswith('.py') else [exe]\n    work=os.environ.get('SORCERY_WORK_DIR','.'); prefix=os.path.join(work,out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(prefix)),exist_ok=True)\n    cmd += ['--h2',sumstats,'--ref-ld-chr',ref_ld_chr,'--w-ld-chr',w_ld_chr or ref_ld_chr,'--out',prefix]\n    progress(20,'running LDSC heritability')\n    try: subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n        raise RuntimeError('LDSC h2 failed: '+blob)\n    log=prefix+'.log'\n    if not os.path.isfile(log): raise RuntimeError('LDSC completed but did not write '+log)\n    txt=open(log,errors='replace').read()\n    m=re.search(r'Total\\s+(?:Observed|Liability)\\s+scale\\s+h2:\\s+([^\\s]+)\\s+\\(([^\\s\\)]+)\\)',txt)\n    im=re.search(r'^Intercept:\\s+([^\\s]+)\\s+\\(([^\\s\\)]+)\\)',txt,re.M)\n    rows=[{'metric':'h2','value':m.group(1) if m else ''},{'metric':'h2_se','value':m.group(2) if m else ''},{'metric':'intercept','value':im.group(1) if im else ''},{'metric':'intercept_se','value':im.group(2) if im else ''}]\n    table=prefix+'_summary.csv'; pd.DataFrame(rows).to_csv(table,index=False)\n    return {'status':'ok','log':log,'summary_table':table,'h2':float(m.group(1)) if m else float('nan'),'h2_se':float(m.group(2)) if m else float('nan'),'intercept':float(im.group(1)) if im else float('nan')}\n",
+        "function_name": "ldsc_heritability",
+        "out_prefix": "~/workspace/data/gwas-demo/results/short/T0560/ldsc_h2"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "LDSC: Heritability",
+      "env": {
+        "python": "~/envs/finemapping-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "rg",
+      "ref": "custom:node_fm0005",
+      "kind": "script",
+      "title": "LDSC: Genetic Correlation",
+      "label": "LDSC: Genetic Correlation",
+      "origin": "custom:node_fm0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "sumstats1",
+          "name": "sumstats1",
+          "dtype": "file",
+          "description": "first munged summary statistics file",
+          "role": "data"
+        },
+        {
+          "id": "sumstats2",
+          "name": "sumstats2",
+          "dtype": "file",
+          "description": "second munged summary statistics file",
+          "role": "data"
+        },
+        {
+          "id": "ref_ld_chr",
+          "name": "ref_ld_chr",
+          "dtype": "string",
+          "description": "directory/prefix of reference LD scores",
+          "role": "param"
+        },
+        {
+          "id": "w_ld_chr",
+          "name": "w_ld_chr",
+          "dtype": "string",
+          "description": "directory/prefix of regression weight LD scores",
+          "role": "param"
+        },
+        {
+          "id": "ldsc_script",
+          "name": "ldsc_script",
+          "dtype": "file",
+          "description": "optional ldsc.py path",
+          "role": "data"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "execution status"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "LDSC log"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "parsed summary CSV"
+        },
+        {
+          "id": "rg",
+          "name": "rg",
+          "dtype": "float",
+          "description": "genetic correlation"
+        },
+        {
+          "id": "rg_se",
+          "name": "rg_se",
+          "dtype": "float",
+          "description": "rg standard error"
+        },
+        {
+          "id": "p",
+          "name": "p",
+          "dtype": "float",
+          "description": "rg p-value"
+        }
+      ],
+      "params": {
+        "code": "def ldsc_genetic_correlation(sumstats1='', sumstats2='', ref_ld_chr='', w_ld_chr='', ldsc_script='', out_prefix='ldsc_rg'):\n    import os, sys, shutil, subprocess, re\n    import pandas as pd\n    for label,path in [('sumstats1',sumstats1),('sumstats2',sumstats2)]:\n        if not path or not os.path.isfile(path): raise ValueError(label+' is not a file: '+str(path))\n    if not ref_ld_chr or not os.path.isdir(ref_ld_chr): raise ValueError('ref_ld_chr is not a directory of LD score files: '+str(ref_ld_chr))\n    if w_ld_chr and not os.path.isdir(w_ld_chr): raise ValueError('w_ld_chr is not a directory: '+str(w_ld_chr))\n    if ldsc_script and not os.path.isfile(ldsc_script): raise ValueError('ldsc_script is not a file: '+str(ldsc_script))\n    exe=ldsc_script or shutil.which('ldsc.py') or shutil.which('ldsc')\n    if not exe: raise ValueError('ldsc.py executable not found; install LDSC or pass ldsc_script')\n    cmd=[sys.executable,exe] if exe.endswith('.py') else [exe]\n    work=os.environ.get('SORCERY_WORK_DIR','.'); prefix=os.path.join(work,out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(prefix)),exist_ok=True)\n    cmd += ['--rg',sumstats1+','+sumstats2,'--ref-ld-chr',ref_ld_chr,'--w-ld-chr',w_ld_chr or ref_ld_chr,'--out',prefix]\n    progress(20,'running LDSC genetic correlation')\n    try: subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n        raise RuntimeError('LDSC rg failed: '+blob)\n    log=prefix+'.log'\n    if not os.path.isfile(log): raise RuntimeError('LDSC completed but did not write '+log)\n    txt=open(log,errors='replace').read()\n    m=re.search(r'Genetic\\s+Correlation:\\s+([^\\s]+)\\s+\\(([^\\s\\)]+)\\)',txt)\n    pm=re.search(r'^P:\\s+([^\\s]+)',txt,re.M)\n    rows=[{'metric':'rg','value':m.group(1) if m else ''},{'metric':'rg_se','value':m.group(2) if m else ''},{'metric':'p','value':pm.group(1) if pm else ''}]\n    table=prefix+'_summary.csv'; pd.DataFrame(rows).to_csv(table,index=False)\n    try: rg=float(m.group(1)) if m else float('nan'); se=float(m.group(2)) if m else float('nan'); pv=float(pm.group(1)) if pm else float('nan')\n    except Exception: rg=se=pv=float('nan')\n    return {'status':'ok','log':log,'summary_table':table,'rg':rg,'rg_se':se,'p':pv}\n",
+        "function_name": "ldsc_genetic_correlation",
+        "out_prefix": "~/workspace/data/gwas-demo/results/short/T0560/ldsc_rg"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "LDSC: Genetic Correlation",
+      "env": {
+        "python": "~/envs/finemapping-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_a1.value",
+      "to": "h2.sumstats"
+    },
+    {
+      "from": "in_ldref.value",
+      "to": "h2.ref_ld_chr"
+    },
+    {
+      "from": "in_wref.value",
+      "to": "h2.w_ld_chr"
+    },
+    {
+      "from": "in_a2.value",
+      "to": "rg.sumstats1"
+    },
+    {
+      "from": "in_b.value",
+      "to": "rg.sumstats2"
+    },
+    {
+      "from": "in_ldref.value",
+      "to": "rg.ref_ld_chr"
+    },
+    {
+      "from": "in_wref.value",
+      "to": "rg.w_ld_chr"
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_f32d5e11c01e42ef",
+  "name": "proteomics-qc-only-assessment",
+  "meta": {
+    "created": "2026-12-06T02:04:48.000Z",
+    "modified": "2026-12-06T02:04:48.000Z",
+    "author": "",
+    "tags": [
+      "proteomics",
+      "qc",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "pg_in",
+      "ref": "sys:data:string",
+      "title": "proteinGroups.txt",
+      "desc": "Input: MaxQuant-style proteinGroups table for QC audit",
+      "kind": "tool",
+      "label": "proteinGroups.txt",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/proteomics-demo/proteinGroups.txt"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "lfq",
+      "ref": "custom:node_pr0008",
+      "kind": "script",
+      "title": "Proteomics: ID-free Quant Convert",
+      "label": "Proteomics: ID-free Quant Convert",
+      "origin": "custom:node_pr0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "raw or log2 intensity table",
+          "role": "data"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "protein identifier column",
+          "role": "param"
+        },
+        {
+          "id": "value_cols",
+          "name": "value_cols",
+          "dtype": "string",
+          "description": "auto, comma-separated sample columns, or regex",
+          "role": "param"
+        },
+        {
+          "id": "intensity_scale",
+          "name": "intensity_scale",
+          "dtype": "string",
+          "description": "raw or log2",
+          "role": "param"
+        },
+        {
+          "id": "missing_zero",
+          "name": "missing_zero",
+          "dtype": "bool",
+          "description": "treat raw zeros as missing before log2",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "converted quant table CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "LFQ-style converted CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "protein rows written"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns converted"
+        },
+        {
+          "id": "n_missing",
+          "name": "n_missing",
+          "dtype": "int",
+          "description": "missing quant cells"
+        }
+      ],
+      "params": {
+        "code": "def prot_lfq_convert(table='', id_col='protein', value_cols='auto', intensity_scale='raw', missing_zero=True, out_file='lfq_table.csv'):\n    '''Convert label-free intensity columns to log2 LFQ-style quant values with provenance columns.'''\n    import os\n    import numpy as np\n    import pandas as pd\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    intensity_scale = str(intensity_scale or '').lower()\n    if intensity_scale not in ('raw', 'log2'):\n        raise ValueError('intensity_scale must be raw or log2')\n    df = pd.read_csv(table, sep=None, engine='python')\n    if id_col not in df.columns:\n        raise ValueError('id_col not found in table: ' + str(id_col))\n    if str(value_cols or '').strip().lower() not in ('', 'auto'):\n        requested = [c.strip() for c in str(value_cols).split(',') if c.strip()]\n        if requested and all(c in df.columns for c in requested):\n            cols = requested\n        else:\n            import re\n            try:\n                rx = re.compile(str(value_cols))\n            except Exception as exc:\n                raise ValueError('value_cols is neither exact comma-separated columns nor a valid regex') from exc\n            cols = [c for c in df.columns if c != id_col and rx.search(str(c))]\n    else:\n        cols = [c for c in df.columns if c != id_col and pd.api.types.is_numeric_dtype(df[c])]\n    if not cols:\n        raise ValueError('no numeric intensity columns selected')\n    x = df[cols].apply(pd.to_numeric, errors='coerce')\n    bad = [c for c in cols if int(x[c].notna().sum()) == 0]\n    if bad:\n        raise ValueError('selected intensity column has no numeric values: ' + str(bad[0]))\n\n    if intensity_scale == 'raw':\n        if bool((x < 0).any().any()):\n            raise ValueError('raw intensities contain negative values')\n        if missing_zero:\n            x = x.mask(x == 0, np.nan)\n        elif bool((x == 0).any().any()):\n            raise ValueError('raw intensities contain zero while missing_zero is false')\n        converted = np.log2(x)\n        transform = 'log2 raw intensity; zero treated as missing' if missing_zero else 'log2 raw intensity'\n    else:\n        converted = x.copy()\n        transform = 'input declared already log2; values unchanged'\n    out = df.copy()\n    out[cols] = converted\n    out['lfq_transform'] = transform\n    out['lfq_input_scale'] = intensity_scale\n    out['lfq_note'] = 'LFQ-style label-free quant values; normalize before differential expression'\n    if not out_file:\n        raise ValueError('out_file is required')\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)\n    out.to_csv(out_path, index=False)\n    n_missing = int(converted.isna().sum().sum())\n    progress(100, 'done')\n    return {'table': out_path, 'n_rows': int(len(out)), 'n_samples': int(len(cols)), 'n_missing': n_missing}\n",
+        "function_name": "prot_lfq_convert",
+        "id_col": "Majority protein IDs",
+        "value_cols": "auto",
+        "intensity_scale": "raw",
+        "missing_zero": true,
+        "out_file": "~/workspace/data/proteomics-demo/results/short/T0684/lfq_table.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Proteomics: ID-free Quant Convert",
+      "env": {
+        "python": "~/envs/proteomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "qc",
+      "ref": "custom:node_pr0005",
+      "kind": "script",
+      "title": "Proteomics: QC Report",
+      "label": "Proteomics: QC Report",
+      "origin": "custom:node_pr0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "protein intensity table",
+          "role": "data"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "protein identifier column",
+          "role": "param"
+        },
+        {
+          "id": "value_cols",
+          "name": "value_cols",
+          "dtype": "string",
+          "description": "auto, comma-separated sample columns, or regex",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "QC output file prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "correlation",
+          "name": "correlation",
+          "dtype": "file",
+          "description": "sample correlation heatmap PNG"
+        },
+        {
+          "id": "missingness",
+          "name": "missingness",
+          "dtype": "file",
+          "description": "missingness curves PNG"
+        },
+        {
+          "id": "pca",
+          "name": "pca",
+          "dtype": "file",
+          "description": "sample PCA PNG"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "plain-text QC digest"
+        },
+        {
+          "id": "n_proteins",
+          "name": "n_proteins",
+          "dtype": "int",
+          "description": "proteins in table"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns used"
+        },
+        {
+          "id": "missingness_pct",
+          "name": "missingness_pct",
+          "dtype": "float",
+          "description": "overall missing matrix percentage"
+        }
+      ],
+      "params": {
+        "code": "def prot_qc(table='', id_col='protein', value_cols='auto', out_prefix='qc'):\n    '''Write correlation, missingness, PCA, and digest files for quantitative proteomics QC.'''\n    import os\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use('Agg', force=True)\n    import matplotlib.pyplot as plt\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    df = pd.read_csv(table, sep=None, engine='python')\n    if id_col not in df.columns:\n        raise ValueError('id_col not found in table: ' + str(id_col))\n    if str(value_cols or '').strip().lower() not in ('', 'auto'):\n        requested = [c.strip() for c in str(value_cols).split(',') if c.strip()]\n        if requested and all(c in df.columns for c in requested):\n            cols = requested\n        else:\n            import re\n            try:\n                rx = re.compile(str(value_cols))\n            except Exception as exc:\n                raise ValueError('value_cols is neither exact comma-separated columns nor a valid regex') from exc\n            cols = [c for c in df.columns if c != id_col and rx.search(str(c))]\n    else:\n        cols = [c for c in df.columns if c != id_col and pd.api.types.is_numeric_dtype(df[c])]\n    if len(cols) < 2:\n        raise ValueError('QC needs at least two numeric sample columns')\n    x = df[cols].apply(pd.to_numeric, errors='coerce')\n    bad = [c for c in cols if int(x[c].notna().sum()) == 0]\n    if bad:\n        raise ValueError('selected value column has no numeric values: ' + str(bad[0]))\n\n    work = os.environ.get('SORCERY_WORK_DIR', '.')\n    prefix = out_prefix or 'qc'\n    root = prefix if os.path.isabs(prefix) else os.path.join(work, prefix)\n    os.makedirs(os.path.dirname(root) or '.', exist_ok=True)\n    corr_path = root + '_correlation.png'\n    miss_path = root + '_missingness.png'\n    pca_path = root + '_pca.png'\n    summary_path = root + '_summary.txt'\n\n    progress(25, 'correlation heatmap')\n    corr = x.corr()\n    fig, ax = plt.subplots(figsize=(1.8 + len(cols), 1.5 + len(cols)))\n    im = ax.imshow(corr.to_numpy(dtype=float), vmin=-1, vmax=1, cmap='coolwarm')\n    ax.set_xticks(range(len(cols)))\n    ax.set_xticklabels(cols, rotation=45, ha='right')\n    ax.set_yticks(range(len(cols)))\n    ax.set_yticklabels(cols)\n    ax.set_title('sample correlation')\n    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)\n    fig.tight_layout()\n    fig.savefig(corr_path, dpi=170)\n    plt.close(fig)\n\n    progress(45, 'missingness curves')\n    sample_missing = x.isna().mean(axis=0) * 100.0\n    protein_missing = x.isna().mean(axis=1) * 100.0\n    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))\n    axes[0].bar(range(len(cols)), sample_missing.to_numpy(dtype=float), color='#2563eb')\n    axes[0].set_xticks(range(len(cols)))\n    axes[0].set_xticklabels(cols, rotation=45, ha='right')\n    axes[0].set_ylabel('missingness %')\n    axes[0].set_title('per-sample missingness')\n    ordered = np.sort(protein_missing.to_numpy(dtype=float))\n    axes[1].plot(np.arange(1, len(ordered) + 1), ordered, color='#dc2626')\n    axes[1].set_xlabel('protein rank')\n    axes[1].set_ylabel('missingness %')\n    axes[1].set_title('per-protein missingness curve')\n    fig.tight_layout()\n    fig.savefig(miss_path, dpi=170)\n    plt.close(fig)\n\n    progress(65, 'PCA')\n    z = x.copy()\n    for i in range(len(z)):\n        row_mean = z.iloc[i].mean(skipna=True)\n        z.iloc[i] = z.iloc[i].fillna(row_mean)\n    z = z.dropna(axis=0, how='any')\n    if len(z) < 2:\n        raise ValueError('PCA needs at least two proteins with imputable values')\n    mat = z.to_numpy(dtype=float).T\n    mat = mat - mat.mean(axis=0, keepdims=True)\n    u, s, vt = np.linalg.svd(mat, full_matrices=False)\n    scores = u[:, :2] * s[:2]\n    var = s ** 2\n    denom = float(np.sum(var))\n    ratio = var / denom if denom > 0 else np.zeros_like(var)\n    fig, ax = plt.subplots(figsize=(6.5, 5.2))\n    ax.scatter(scores[:, 0], scores[:, 1], s=55, color='#2563eb')\n    for i, sample in enumerate(cols):\n        ax.annotate(sample, (scores[i, 0], scores[i, 1]), xytext=(4, 4), textcoords='offset points', fontsize=8)\n    pc1 = float(ratio[0] * 100) if len(ratio) else 0.0\n    pc2 = float(ratio[1] * 100) if len(ratio) > 1 else 0.0\n    ax.set_xlabel('PC1 ' + format(pc1, '.1f') + '%')\n    ax.set_ylabel('PC2 ' + format(pc2, '.1f') + '%')\n    ax.set_title('sample PCA')\n    ax.axhline(0, color='#cccccc', linewidth=0.7)\n    ax.axvline(0, color='#cccccc', linewidth=0.7)\n    fig.tight_layout()\n    fig.savefig(pca_path, dpi=170)\n    plt.close(fig)\n\n    corr_vals = corr.to_numpy(dtype=float).copy()\n    if len(cols) > 1:\n        offdiag = corr_vals[np.triu_indices(len(cols), k=1)]\n        offdiag = offdiag[np.isfinite(offdiag)]\n    else:\n        offdiag = np.asarray([])\n    total_missing = float(x.isna().sum().sum() / max(x.size, 1) * 100.0)\n    lines = [\n        'proteomics QC digest',\n        'proteins: ' + str(len(df)),\n        'samples: ' + str(len(cols)),\n        'overall missingness_pct: ' + format(total_missing, '.3f'),\n        'sample medians: ' + '; '.join(str(c) + '=' + format(float(x[c].median()), '.4g') for c in cols),\n        'correlation_min: ' + (format(float(np.min(offdiag)), '.4f') if len(offdiag) else 'na'),\n        'correlation_max: ' + (format(float(np.max(offdiag)), '.4f') if len(offdiag) else 'na'),\n        'max_sample_missingness_pct: ' + format(float(sample_missing.max()), '.3f'),\n        'pca_rows_used: ' + str(len(z))\n    ]\n    with open(summary_path, 'w', encoding='utf-8') as handle:\n        handle.write(chr(10).join(lines) + chr(10))\n    progress(100, 'done')\n    return {'correlation': corr_path, 'missingness': miss_path, 'pca': pca_path, 'summary': summary_path, 'n_proteins': int(len(df)), 'n_samples': int(len(cols)), 'missingness_pct': total_missing}\n",
+        "function_name": "prot_qc",
+        "id_col": "Majority protein IDs",
+        "value_cols": "auto",
+        "out_prefix": "~/workspace/data/proteomics-demo/results/short/T0684/qc/proteomics_qc"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Proteomics: QC Report",
+      "env": {
+        "python": "~/envs/proteomics-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "pg_in.value",
+      "to": "lfq.table"
+    },
+    {
+      "from": "lfq.table",
+      "to": "qc.table"
+    }
+  ]
+}

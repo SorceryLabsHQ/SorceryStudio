@@ -1,0 +1,319 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf84297038076",
+  "name": "grnboost2-tf-target-singlecell",
+  "meta": {
+    "created": "2026-12-06T15:28:10.903Z",
+    "modified": "2026-12-06T15:28:10.903Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_expression",
+      "params": {
+        "value": "data/grn/sample_expression.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "input_expression_matrix",
+      "desc": "Single-cell expression matrix (genes x cells) for TF-target reconstruction",
+      "kind": "tool",
+      "label": "input_expression_matrix",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "grnboost2",
+      "ref": "custom:node_ar0001",
+      "title": "Arboreto: GRNBoost2 Infer GRN",
+      "desc": "Reconstruct TF-target relationships with GRNBoost2 over explicit seeds",
+      "kind": "script",
+      "label": "Arboreto: GRNBoost2 Infer GRN",
+      "origin": "custom:node_ar0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "expression_csv",
+          "name": "expression_csv",
+          "dtype": "file",
+          "description": "expression/count matrix CSV",
+          "role": "data"
+        },
+        {
+          "id": "tf_names",
+          "name": "tf_names",
+          "dtype": "string",
+          "description": "comma-separated explicit TF list",
+          "role": "param"
+        },
+        {
+          "id": "orientation",
+          "name": "orientation",
+          "dtype": "string",
+          "description": "auto, observations_rows, or genes_rows",
+          "role": "param"
+        },
+        {
+          "id": "normalize",
+          "name": "normalize",
+          "dtype": "bool",
+          "description": "library-size normalize and log1p counts",
+          "role": "param"
+        },
+        {
+          "id": "top_n_genes",
+          "name": "top_n_genes",
+          "dtype": "int",
+          "description": "variable genes retained before inference",
+          "role": "param"
+        },
+        {
+          "id": "n_seeds",
+          "name": "n_seeds",
+          "dtype": "int",
+          "description": "independent seed runs",
+          "role": "param"
+        },
+        {
+          "id": "limit",
+          "name": "limit",
+          "dtype": "int",
+          "description": "maximum target genes per TF",
+          "role": "param"
+        },
+        {
+          "id": "n_workers",
+          "name": "n_workers",
+          "dtype": "int",
+          "description": "local distributed workers",
+          "role": "param"
+        },
+        {
+          "id": "seed_start",
+          "name": "seed_start",
+          "dtype": "int",
+          "description": "first random seed",
+          "role": "param"
+        },
+        {
+          "id": "out_edges",
+          "name": "out_edges",
+          "dtype": "file",
+          "description": "aggregated edge CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "inference summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "edges",
+          "name": "edges",
+          "dtype": "file",
+          "description": "aggregated GRN edges CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "inference summary JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "inference status"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "aggregated edge count"
+        },
+        {
+          "id": "n_tfs",
+          "name": "n_tfs",
+          "dtype": "int",
+          "description": "TF count"
+        },
+        {
+          "id": "n_targets",
+          "name": "n_targets",
+          "dtype": "int",
+          "description": "unique target count"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes used"
+        },
+        {
+          "id": "n_observations",
+          "name": "n_observations",
+          "dtype": "int",
+          "description": "observations used"
+        },
+        {
+          "id": "mean_consensus",
+          "name": "mean_consensus",
+          "dtype": "float",
+          "description": "mean seed retention"
+        }
+      ],
+      "params": {
+        "code": "def _ar_prepare_expression(expression_csv, tf_names, orientation, normalize, top_n_genes):\n    import os\n    import numpy as np\n    import pandas as pd\n    if not expression_csv or not os.path.isfile(expression_csv): raise ValueError('expression_csv is not a file: '+str(expression_csv))\n    if not tf_names: raise ValueError('tf_names is required; pass a comma-separated explicit transcription-factor list')\n    tfs=[x.strip() for x in str(tf_names).split(',') if x.strip()]\n    if len(set(tfs))!=len(tfs): raise ValueError('tf_names contains duplicates')\n    df=pd.read_csv(expression_csv,sep=None,engine='python')\n    if df.empty: raise ValueError('expression table is empty')\n    orientation=str(orientation).lower()\n    if orientation not in ('auto','observations_rows','genes_rows'): raise ValueError('orientation must be auto, observations_rows, or genes_rows')\n    first=df.columns[0]\n    genes_rows=(orientation=='genes_rows') or (orientation=='auto' and (str(first).lower() in ('gene','genes','gene_id') or not pd.api.types.is_numeric_dtype(df[first])))\n    if orientation=='observations_rows': genes_rows=False\n    if genes_rows:\n        X=df.set_index(first).T\n    else:\n        X=df.copy()\n    X.columns=[str(c) for c in X.columns]\n    if len(set(X.columns))!=len(X.columns): raise ValueError('gene names must be unique after orientation resolution')\n    for c in X.columns: X[c]=pd.to_numeric(X[c],errors='coerce')\n    X=X.dropna(axis=0,how='any')\n    if X.shape[0]<3: raise ValueError('need at least three observations (rows) after orientation resolution')\n    if X.shape[1]<2: raise ValueError('need at least two genes (columns)')\n    if (X<0).any().any(): raise ValueError('expression values must be nonnegative for count normalization/inference')\n    variances=X.var(axis=0)\n    zero=list(variances[variances<=0].index)\n    X=X.loc[:,variances>0]\n    if X.shape[1]<2: raise ValueError('fewer than two nonzero-variance genes remain')\n    top_n_genes=int(top_n_genes)\n    if top_n_genes<2 or top_n_genes>X.shape[1]: raise ValueError('top_n_genes must be between 2 and the nonzero-variance gene count')\n    if normalize:\n        lib=X.sum(axis=1)\n        if (lib<=0).any(): raise ValueError('at least one observation has zero library size')\n        X=np.log1p(X.div(lib,axis=0)*1e6)\n    order=X.var(axis=0).sort_values(ascending=False).index.tolist()\n    selected=order[:top_n_genes]\n    missing=[x for x in tfs if x not in X.columns]\n    if missing: raise ValueError('TF names absent from expression matrix: '+str(missing))\n    for tf in tfs:\n        if tf not in selected: selected.append(tf)\n    X=X.loc[:,selected].astype(float)\n    if X.shape[0]<3 or X.shape[1]<2: raise ValueError('prepared matrix is too small')\n    return X,tfs,zero\n\ndef _ar_client(n_workers):\n    try:\n        from distributed import Client, LocalCluster\n        cluster=LocalCluster(n_workers=max(1,int(n_workers)),threads_per_worker=1,processes=False,dashboard_address=None)\n        return Client(cluster),cluster\n    except Exception:\n        return 'local',None\n\ndef _ar_combine(runs, algo):\n    import pandas as pd\n    if not runs: raise ValueError(algo+' returned no seed runs')\n    parts=[]\n    for seed,df in runs:\n        x=df.copy(); x.columns=[str(c).lower() for c in x.columns]\n        if not {'tf','target','importance'}<=set(x.columns): raise ValueError(algo+' output lacks TF/target/importance columns')\n        x['seed']=seed; parts.append(x)\n    allruns=pd.concat(parts,ignore_index=True)\n    nseeds=len(runs)\n    g=allruns.groupby(['tf','target'])['importance']\n    out=g.agg(importance_mean='mean',importance_max='max',seeds_present='count').reset_index()\n    out['consensus']=out['seeds_present']/float(nseeds)\n    out=out.sort_values(['importance_mean','consensus'],ascending=False)\n    out.columns=['TF','target','importance_mean','importance_max','seeds_present','consensus']\n    return out\n\ndef _ar_write_outputs(out, algo, X, tfs, zero, nseeds, seed_start, out_edges, out_summary):\n    import os,json\n    def outpath(p):\n        if not p: raise ValueError('output filename cannot be empty')\n        q=p if os.path.isabs(p) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),p)\n        os.makedirs(os.path.dirname(q) or '.',exist_ok=True); return q\n    ep,sp=outpath(out_edges),outpath(out_summary)\n    out.to_csv(ep,index=False)\n    summary={'algorithm':algo,'n_edges':int(len(out)),'n_observations':int(X.shape[0]),'n_genes':int(X.shape[1]),'n_tfs':len(tfs),'n_seeds':nseeds,'seed_start':seed_start,'mean_consensus':float(out['consensus'].mean()) if len(out) else 0.0,'dropped_zero_variance_genes':len(zero),'note':'edge importance is not a p-value; consensus is fraction of seed runs retaining the edge'}\n    json.dump(summary,open(sp,'w'),indent=2)\n    return ep,sp,summary\n\ndef ar_grnboost2_infer(expression_csv='', tf_names='', orientation='auto', normalize=True, top_n_genes=25, n_seeds=2, limit=100, n_workers=1, seed_start=1, out_edges='grnboost2_edges.csv', out_summary='grnboost2_summary.json'):\n    try: from arboreto.algo import grnboost2\n    except ImportError as exc: raise ImportError('arboreto is required; install the arboreto pack environment') from exc\n    X,tfs,zero=_ar_prepare_expression(expression_csv,tf_names,orientation,normalize,top_n_genes)\n    n_seeds=int(n_seeds); limit=int(limit)\n    if n_seeds<1 or n_seeds>20: raise ValueError('n_seeds must be between 1 and 20')\n    if limit<1: raise ValueError('limit must be positive')\n    client,cluster=_ar_client(n_workers)\n    runs=[]\n    try:\n        for j in range(n_seeds):\n            progress(20+int(70*j/max(n_seeds,1)),'GRNBoost2 seed '+str(j+1))\n            df=grnboost2(expression_data=X,tf_names=tfs,client_or_address=client,seed=int(seed_start)+j,limit=limit,verbose=False)\n            runs.append((int(seed_start)+j,df))\n    finally:\n        try:\n            if client!='local': client.close()\n            if cluster is not None: cluster.close()\n        except Exception: pass\n    out=_ar_combine(runs,'GRNBoost2')\n    ep,sp,summary=_ar_write_outputs(out,'GRNBoost2',X,tfs,zero,n_seeds,int(seed_start),out_edges,out_summary)\n    return {'edges':ep,'summary':sp,'status':'ok','n_edges':int(len(out)),'n_tfs':len(tfs),'n_targets':int(out['target'].nunique()) if len(out) else 0,'n_genes':int(X.shape[1]),'n_observations':int(X.shape[0]),'mean_consensus':summary['mean_consensus']}\n",
+        "function_name": "ar_grnboost2_infer",
+        "tf_names": "MYC,STAT3,JUN,TP53",
+        "top_n_genes": 10,
+        "n_seeds": 3,
+        "out_edges": "data/grn-results/grn-s847-grnboost2-edges.csv",
+        "out_summary": "data/grn-results/grn-s847-grnboost2-summary.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "centrality",
+      "ref": "custom:node_na0002",
+      "title": "Network: Centrality Suite",
+      "desc": "Rank key regulators by degree, betweenness, PageRank and eigenvector centrality",
+      "kind": "script",
+      "label": "Network: Centrality Suite",
+      "origin": "custom:node_na0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "graph",
+          "name": "graph",
+          "dtype": "file",
+          "description": "GraphML artifact or csv/tsv edge table",
+          "role": "data"
+        },
+        {
+          "id": "metrics",
+          "name": "metrics",
+          "dtype": "string",
+          "description": "comma-separated degree,betweenness,pagerank,eigenvector",
+          "role": "param"
+        },
+        {
+          "id": "weight_col",
+          "name": "weight_col",
+          "dtype": "string",
+          "description": "edge weight attribute; blank means unweighted",
+          "role": "param"
+        },
+        {
+          "id": "invert_betweenness_weight",
+          "name": "invert_betweenness_weight",
+          "dtype": "bool",
+          "description": "invert positive strength weights because networkx betweenness treats weight as distance",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "centrality table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "centrality report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "node centrality table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "centrality report JSON"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "nodes scored"
+        },
+        {
+          "id": "top_node",
+          "name": "top_node",
+          "dtype": "string",
+          "description": "top node by first requested metric"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok or partial"
+        }
+      ],
+      "params": {
+        "code": "def network_centrality_suite(graph=\"\", metrics=\"degree,betweenness,pagerank,eigenvector\", weight_col=\"weight\", invert_betweenness_weight=True, out_table=\"centrality.csv\", out_report=\"centrality_report.json\"):\n    \"\"\"Compute explicit degree, betweenness, PageRank, and/or eigenvector centralities with edge-weight handling and convergence status recorded.\"\"\"\n    import os\n    import json\n    import math\n    import pandas as pd\n    import networkx as nx\n\n    if not graph or not os.path.isfile(graph):\n        raise ValueError(f\"graph is not a file: {graph!r}; wire a graphml artifact or csv/tsv edge table\")\n    ext = os.path.splitext(str(graph))[1].lower()\n    if ext in (\".graphml\", \".xml\"):\n        G = nx.read_graphml(graph)\n    elif ext in (\".csv\", \".tsv\", \".txt\"):\n        edf = pd.read_csv(graph, sep=None, engine=\"python\")\n        if \"source\" not in edf.columns or \"target\" not in edf.columns:\n            raise ValueError(\"edge-table input must contain source and target columns\")\n        G = nx.from_pandas_edgelist(edf, source=\"source\", target=\"target\", edge_attr=True)\n    else:\n        raise ValueError(f\"unsupported graph input extension {ext!r}; use GraphML or a csv/tsv edge table\")\n    if G.number_of_nodes() == 0:\n        raise ValueError(\"graph contains zero nodes\")\n\n    requested = [m.strip().lower() for m in str(metrics or \"\").split(\",\") if m.strip()]\n    if not requested:\n        raise ValueError(\"metrics must name at least one of degree, betweenness, pagerank, eigenvector\")\n    valid = {\"degree\", \"betweenness\", \"pagerank\", \"eigenvector\"}\n    bad = [m for m in requested if m not in valid]\n    if bad:\n        raise ValueError(f\"unknown centrality metrics {bad}; valid choices are {sorted(valid)}\")\n\n    edge_has_weight = bool(weight_col) and any(weight_col in data for _, _, data in G.edges(data=True))\n    weight_arg = weight_col if edge_has_weight else None\n    warnings = []\n    results = {}\n    progress(25, \"computing centralities\")\n    for metric in requested:\n        if metric == \"degree\":\n            results[metric] = nx.degree_centrality(G)\n        elif metric == \"betweenness\":\n            use_weight = weight_arg\n            H = G\n            if weight_arg and invert_betweenness_weight:\n                H = G.copy()\n                positive = True\n                for _, _, data in H.edges(data=True):\n                    w = float(data.get(weight_arg, 1.0))\n                    if w <= 0:\n                        positive = False\n                    data[\"_distance_weight\"] = (1.0 / w) if w > 0 else 0.0\n                if positive:\n                    use_weight = \"_distance_weight\"\n                else:\n                    warnings.append(\"betweenness weight inversion skipped because at least one weight is nonpositive; raw weights were treated as distances\")\n            results[metric] = nx.betweenness_centrality(H, weight=use_weight, normalized=True)\n        elif metric == \"pagerank\":\n            results[metric] = nx.pagerank(G, weight=weight_arg)\n        else:\n            try:\n                results[metric] = nx.eigenvector_centrality(G, max_iter=1000, weight=weight_arg)\n            except Exception as exc:\n                warnings.append(f\"eigenvector centrality did not converge or is undefined for this graph: {exc}\")\n                results[metric] = {n: float(\"nan\") for n in G.nodes()}\n\n    rows = []\n    for node in G.nodes():\n        row = {\"node\": str(node), \"degree\": int(G.degree(node))}\n        for metric in requested:\n            row[metric] = float(results[metric].get(node, float(\"nan\")))\n        rows.append(row)\n    out = pd.DataFrame(rows)\n    sort_col = requested[0]\n    out = out.sort_values(sort_col, ascending=False, na_position=\"last\").reset_index(drop=True)\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_table)\n    report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_path, report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n    out.to_csv(out_path, index=False)\n    status = \"ok\" if not warnings else \"partial\"\n    top_node = str(out.iloc[0][\"node\"]) if len(out) else \"\"\n    report = {\n        \"status\": status,\n        \"warnings\": warnings,\n        \"metrics\": requested,\n        \"weight_col\": weight_arg or \"\",\n        \"betweenness_contract\": \"networkx interprets weight as distance; positive strength weights are inverted when invert_betweenness_weight=true\",\n        \"n_nodes\": int(G.number_of_nodes()),\n        \"n_edges\": int(G.number_of_edges()),\n        \"top_node_by_first_metric\": top_node,\n    }\n    with open(report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"table\": out_path, \"report\": report_path, \"n_nodes\": int(len(out)), \"top_node\": top_node, \"status\": status}\n",
+        "function_name": "network_centrality_suite",
+        "metrics": "degree,betweenness,pagerank,eigenvector",
+        "out_table": "data/grn-results/grn-s847-regulator-centrality.csv",
+        "out_report": "data/grn-results/grn-s847-regulator-centrality-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_expression.value",
+      "to": "grnboost2.expression_csv"
+    },
+    {
+      "from": "grnboost2.edges",
+      "to": "centrality.graph"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

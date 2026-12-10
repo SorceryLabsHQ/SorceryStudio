@@ -1,0 +1,280 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499b1f3108e3aa",
+  "name": "bedtools-merge-intersect",
+  "meta": {
+    "created": "2026-12-06T04:27:12.561Z",
+    "modified": "2026-12-06T04:27:12.561Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Conda env id shared by all genomics-utils bash nodes (intentional shared control)",
+      "id": "env",
+      "params": {
+        "value": "genomics-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "genomics-biostudio",
+      "kind": "tool",
+      "label": "genomics-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Regions of interest to merge",
+      "id": "bed_in",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/demo_peaks.bed"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_peaks.bed",
+      "kind": "tool",
+      "label": "demo_peaks.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Repeat/annotation intervals for the intersection",
+      "id": "repeats_bed",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/enhancers.bed"
+      },
+      "ref": "sys:data:string",
+      "title": "enhancers.bed",
+      "kind": "tool",
+      "label": "enhancers.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Merge overlapping regions of interest within 100 bp",
+      "id": "merge",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"a.bed\"\nOUTPUT=\"merged.bed\"\nDISTANCE=\"0\"\nOPERATION=\"\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nargs=(-d \"$DISTANCE\")\n[ -n \"$OPERATION\" ] && args+=(-c 5 -o \"$OPERATION\")\n\nsort -k1,1 -k2,2n \"$INPUT\" | bedtools merge \"${args[@]}\" > \"$OUTPUT\"\nbefore=$(wc -l < \"$INPUT\"); after=$(wc -l < \"$OUTPUT\")\necho \"Merged $before -> $after intervals\"\n\necho \"__BASH_OUTPUT__ output_bed=$OUTPUT\"\necho \"__BASH_OUTPUT__ merged_count=$after\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bedtools_merge_intervals",
+        "DISTANCE": 100,
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1061/regions_merged.bed"
+      },
+      "ref": "custom:bedtools_merge_intervals",
+      "title": "bedtools: Merge Intervals",
+      "kind": "script",
+      "label": "bedtools: Merge Intervals",
+      "origin": "custom:bedtools_merge_intervals",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "file",
+          "description": "Input BED (will be sorted first)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output BED",
+          "role": "sink"
+        },
+        {
+          "id": "DISTANCE",
+          "name": "DISTANCE",
+          "dtype": "int",
+          "description": "Max distance to merge (-d)",
+          "role": "param"
+        },
+        {
+          "id": "OPERATION",
+          "name": "OPERATION",
+          "dtype": "float",
+          "description": "e.g. 'count' or 'mean' on score column \u2014 adds -c 5 -o",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bed",
+          "name": "output_bed",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "merged_count",
+          "name": "merged_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Intersect merged regions with repeat annotation",
+      "id": "intersect",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nFILE_A=\"a.bed\"\nFILE_B=\"b.bed\"\nMODE=\"default\"\nOUTPUT=\"intersect.bed\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\na_flag=\"-a\"; [[ \"$FILE_A\" == *.bam ]] && a_flag=\"-abam\"\ncase \"$MODE\" in\n    v)      bedtools intersect $a_flag \"$FILE_A\" -b \"$FILE_B\" -v > \"$OUTPUT\" ;;\n    u)      bedtools intersect $a_flag \"$FILE_A\" -b \"$FILE_B\" -u > \"$OUTPUT\" ;;\n    c)      bedtools intersect $a_flag \"$FILE_A\" -b \"$FILE_B\" -c > \"$OUTPUT\" ;;\n    wa_wb)  bedtools intersect $a_flag \"$FILE_A\" -b \"$FILE_B\" -wa -wb > \"$OUTPUT\" ;;\n    *)      bedtools intersect $a_flag \"$FILE_A\" -b \"$FILE_B\" > \"$OUTPUT\" ;;\nesac\nn=$(wc -l < \"$OUTPUT\")\necho \"Intersect ($MODE): $n records -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ output_file=$OUTPUT\"\necho \"__BASH_OUTPUT__ record_count=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bedtools_intersect",
+        "MODE": "wa",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1061/regions_in_repeats.bed"
+      },
+      "ref": "custom:bedtools_intersect",
+      "title": "bedtools: Intersect",
+      "kind": "script",
+      "label": "bedtools: Intersect",
+      "origin": "custom:bedtools_intersect",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "FILE_A",
+          "name": "FILE_A",
+          "dtype": "file",
+          "description": "Intervals A (BED/narrowPeak/GTF; BAM also supported)",
+          "role": "data"
+        },
+        {
+          "id": "FILE_B",
+          "name": "FILE_B",
+          "dtype": "file",
+          "description": "Intervals B",
+          "role": "data"
+        },
+        {
+          "id": "MODE",
+          "name": "MODE",
+          "dtype": "any",
+          "description": "default | v (exclude overlaps) | u (report A once) | c (count B hits) | wa -wb",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output file",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_file",
+          "name": "output_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "record_count",
+          "name": "record_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "env.value",
+      "to": "merge.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "intersect.CONDA_ENV"
+    },
+    {
+      "from": "bed_in.value",
+      "to": "merge.INPUT"
+    },
+    {
+      "from": "merge.output_bed",
+      "to": "intersect.FILE_A"
+    },
+    {
+      "from": "repeats_bed.value",
+      "to": "intersect.FILE_B"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

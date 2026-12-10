@@ -1,0 +1,245 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bfb59ee14e8f5",
+  "name": "sensitivity-curve-sample-sizes",
+  "meta": {
+    "created": "2026-12-06T15:31:33.486Z",
+    "modified": "2026-12-06T15:31:33.486Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_design_spec",
+      "params": {
+        "value": "two_sample_t"
+      },
+      "ref": "sys:data:string",
+      "title": "input_design_spec",
+      "desc": "Two-sample t-test design for the sensitivity curve",
+      "kind": "tool",
+      "label": "input_design_spec",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "curve",
+      "ref": "custom:node_pw0003",
+      "title": "Power: Sensitivity Curve",
+      "desc": "Power curve across sample sizes at fixed effect d=2.0 (2-fold change), alpha 0.05, as CSV and PNG",
+      "kind": "script",
+      "label": "Power: Sensitivity Curve",
+      "origin": "custom:node_pw0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "two_sample_t, one_sample_t, paired_t, anova, proportions, or correlation",
+          "role": "param"
+        },
+        {
+          "id": "vary",
+          "name": "vary",
+          "dtype": "string",
+          "description": "effect_size or n",
+          "role": "param"
+        },
+        {
+          "id": "start",
+          "name": "start",
+          "dtype": "float",
+          "description": "positive range start",
+          "role": "param"
+        },
+        {
+          "id": "stop",
+          "name": "stop",
+          "dtype": "float",
+          "description": "range stop greater than start",
+          "role": "param"
+        },
+        {
+          "id": "n_points",
+          "name": "n_points",
+          "dtype": "int",
+          "description": "number of grid points",
+          "role": "param"
+        },
+        {
+          "id": "effect_size",
+          "name": "effect_size",
+          "dtype": "float",
+          "description": "fixed effect magnitude when varying n",
+          "role": "param"
+        },
+        {
+          "id": "n",
+          "name": "n",
+          "dtype": "float",
+          "description": "fixed n when varying effect_size",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "significance level",
+          "role": "param"
+        },
+        {
+          "id": "ratio",
+          "name": "ratio",
+          "dtype": "float",
+          "description": "n2/n1 ratio for two-sample methods",
+          "role": "param"
+        },
+        {
+          "id": "k_groups",
+          "name": "k_groups",
+          "dtype": "int",
+          "description": "ANOVA group count",
+          "role": "param"
+        },
+        {
+          "id": "alternative",
+          "name": "alternative",
+          "dtype": "string",
+          "description": "two-sided, larger, or smaller",
+          "role": "param"
+        },
+        {
+          "id": "prop1",
+          "name": "prop1",
+          "dtype": "float",
+          "description": "optional first proportion for Cohen h",
+          "role": "param"
+        },
+        {
+          "id": "prop2",
+          "name": "prop2",
+          "dtype": "float",
+          "description": "optional second proportion for Cohen h",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "curve csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "curve PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "curve report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "power curve csv"
+        },
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "power curve PNG"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "curve report JSON"
+        },
+        {
+          "id": "n_points",
+          "name": "n_points",
+          "dtype": "int",
+          "description": "valid curve points"
+        },
+        {
+          "id": "power_min",
+          "name": "power_min",
+          "dtype": "float",
+          "description": "minimum curve power"
+        },
+        {
+          "id": "power_max",
+          "name": "power_max",
+          "dtype": "float",
+          "description": "maximum curve power"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok when curve completes"
+        }
+      ],
+      "params": {
+        "code": "def power_sensitivity_curve(method=\"two_sample_t\", vary=\"effect_size\", start=0.2, stop=1.0, n_points=10, effect_size=0.5, n=30.0, alpha=0.05, ratio=1.0, k_groups=2, alternative=\"two-sided\", prop1=0.0, prop2=0.0, out_file=\"power_sensitivity.csv\", out_plot=\"power_sensitivity.png\", out_report=\"power_sensitivity_report.json\"):\n    \"\"\"Compute the design deliverable-shaped sensitivity curve: power across a range of effect sizes or sample sizes for a closed-form test.\"\"\"\n    import os\n    import json\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use(\"Agg\", force=True)\n    import matplotlib.pyplot as plt\n    from statsmodels.stats.power import TTestIndPower, TTestPower, FTestAnovaPower, NormalIndPower\n    from statsmodels.stats.proportion import proportion_effectsize\n\n    method = str(method or \"\").strip().lower()\n    aliases = {\"ttest\": \"two_sample_t\", \"t\": \"two_sample_t\", \"paired\": \"paired_t\", \"proportion\": \"proportions\", \"two_proportions\": \"proportions\", \"corr\": \"correlation\"}\n    method = aliases.get(method, method)\n    if method not in (\"two_sample_t\", \"one_sample_t\", \"paired_t\", \"anova\", \"proportions\", \"correlation\"):\n        raise ValueError(\"method must be two_sample_t, one_sample_t, paired_t, anova, proportions, or correlation\")\n    vary = str(vary or \"\").strip().lower()\n    if vary not in (\"effect_size\", \"n\"):\n        raise ValueError(\"vary must be effect_size or n\")\n    start = float(start)\n    stop = float(stop)\n    n_points = int(n_points)\n    if not (0 < start < stop):\n        raise ValueError(\"start must be positive and less than stop\")\n    if not (2 <= n_points <= 500):\n        raise ValueError(\"n_points must be between 2 and 500\")\n    alpha = float(alpha)\n    if not (0 < alpha < 1):\n        raise ValueError(\"alpha must be in (0,1)\")\n    ratio = float(ratio)\n    if ratio <= 0:\n        raise ValueError(\"ratio must be positive\")\n    k_groups = int(k_groups)\n    if k_groups < 2:\n        raise ValueError(\"k_groups must be at least 2\")\n    alternative = str(alternative or \"two-sided\").strip().lower()\n    if alternative not in (\"two-sided\", \"larger\", \"smaller\"):\n        raise ValueError(\"alternative must be two-sided, larger, or smaller\")\n    effect_size = float(effect_size)\n    n = float(n)\n\n    fixed_effect = abs(effect_size)\n    prop_text = \"\"\n    if method == \"proportions\":\n        prop1 = float(prop1)\n        prop2 = float(prop2)\n        supplied = (prop1 > 0) + (prop2 > 0)\n        if supplied == 1:\n            raise ValueError(\"prop1 and prop2 must either both be supplied or both be zero\")\n        if supplied == 2:\n            if not (0 < prop1 < 1 and 0 < prop2 < 1) or prop1 == prop2:\n                raise ValueError(\"prop1/prop2 must be distinct values in (0,1)\")\n            fixed_effect = abs(float(proportion_effectsize(prop1, prop2)))\n            prop_text = f\"Cohen h derived from prop1={prop1}, prop2={prop2}\"\n    if method == \"correlation\" and vary != \"effect_size\":\n        if not (0 < abs(effect_size) < 0.999):\n            raise ValueError(\"correlation fixed effect_size must be inside (-0.999,0.999) and nonzero\")\n    if method != \"correlation\" and vary != \"effect_size\" and fixed_effect <= 0:\n        raise ValueError(\"fixed effect_size must be nonzero when varying n\")\n    if vary == \"effect_size\" and n <= 0:\n        raise ValueError(\"fixed n must be positive when varying effect_size\")\n    if method == \"correlation\" and vary == \"effect_size\" and n <= 3:\n        raise ValueError(\"correlation power requires fixed n > 3\")\n    if method == \"anova\" and vary == \"effect_size\" and n <= k_groups:\n        raise ValueError(\"fixed total n must exceed k_groups\")\n\n    progress(20, \"computing power grid\")\n    x_values = np.linspace(start, stop, n_points)\n    rows = []\n    for x in x_values:\n        n_use = float(x) if vary == \"n\" else n\n        raw_effect = float(x) if vary == \"effect_size\" else abs(effect_size)\n        if method == \"correlation\":\n            if not (0 < abs(raw_effect) < 0.999):\n                continue\n            es = abs(float(np.arctanh(raw_effect)))\n        elif method == \"proportions\" and prop1 > 0 and prop2 > 0 and vary != \"effect_size\":\n            es = fixed_effect\n        else:\n            es = abs(raw_effect)\n        try:\n            if method == \"two_sample_t\":\n                calc = TTestIndPower()\n                pow_value = calc.power(effect_size=es, nobs1=n_use, alpha=alpha, ratio=ratio, alternative=alternative)\n            elif method in (\"one_sample_t\", \"paired_t\"):\n                calc = TTestPower()\n                pow_value = calc.power(effect_size=es, nobs=n_use, alpha=alpha, alternative=alternative)\n            elif method == \"anova\":\n                if n_use <= k_groups:\n                    continue\n                calc = FTestAnovaPower()\n                pow_value = calc.power(effect_size=es, nobs=n_use, alpha=alpha, k_groups=k_groups)\n            elif method == \"proportions\":\n                calc = NormalIndPower()\n                pow_value = calc.power(effect_size=es, nobs1=n_use, alpha=alpha, ratio=ratio, alternative=alternative)\n            else:\n                if n_use <= 3:\n                    continue\n                calc = NormalIndPower()\n                pow_value = calc.power(effect_size=es, nobs1=n_use - 3.0, alpha=alpha, ratio=0, alternative=alternative)\n            pow_value = float(np.asarray(pow_value, dtype=float).reshape(-1)[0])\n            if np.isfinite(pow_value):\n                rows.append({\"x\": float(x), \"power\": float(min(max(pow_value, 0.0), 1.0)), \"effect_size\": float(raw_effect if method != \"correlation\" else raw_effect), \"n\": float(n_use), \"method\": method, \"vary\": vary})\n        except Exception:\n            continue\n    if not rows:\n        raise ValueError(\"no valid power points could be computed; check ranges and fixed design inputs\")\n    out_df = pd.DataFrame(rows)\n\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_file)\n    out_plot_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_plot)\n    report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_path, out_plot_path, report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n    out_df.to_csv(out_path, index=False)\n    fig, ax = plt.subplots(figsize=(7, 5))\n    ax.plot(out_df[\"x\"], out_df[\"power\"], marker=\"o\", linewidth=1.8)\n    ax.axhline(0.8, color=\"gray\", linestyle=\"--\", linewidth=1.0, label=\"0.8 power\")\n    ax.set_xlabel(\"effect size magnitude\" if vary == \"effect_size\" else \"sample size n\")\n    ax.set_ylabel(\"power\")\n    ax.set_ylim(0, 1.02)\n    ax.set_title(f\"Power sensitivity: {method}\")\n    ax.legend(loc=\"best\")\n    fig.tight_layout()\n    fig.savefig(out_plot_path, dpi=150)\n    plt.close(fig)\n    report = {\n        \"status\": \"ok\",\n        \"method\": method,\n        \"vary\": vary,\n        \"start\": start,\n        \"stop\": stop,\n        \"n_points\": int(len(out_df)),\n        \"alpha\": alpha,\n        \"alternative\": alternative,\n        \"ratio\": ratio,\n        \"k_groups\": k_groups if method == \"anova\" else \"\",\n        \"fixed_effect_size\": effect_size,\n        \"fixed_n\": n,\n        \"proportion_effect\": prop_text,\n        \"power_min\": float(out_df[\"power\"].min()),\n        \"power_max\": float(out_df[\"power\"].max()),\n        \"design_warning\": \"the curve is the deliverable \u2014 do not collapse design uncertainty to one n; effect sizes need SESOI/pilot/domain justification\",\n    }\n    with open(report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"table\": out_path, \"plot\": out_plot_path, \"report\": report_path, \"n_points\": int(len(out_df)), \"power_min\": float(out_df[\"power\"].min()), \"power_max\": float(out_df[\"power\"].max()), \"status\": \"ok\"}\n",
+        "function_name": "power_sensitivity_curve",
+        "vary": "n",
+        "start": 2,
+        "stop": 20,
+        "n_points": 19,
+        "effect_size": 2,
+        "alpha": 0.05,
+        "ratio": 1,
+        "alternative": "two-sided",
+        "out_file": "data/statistics-results/pow-s823-sensitivity-curve.csv",
+        "out_plot": "data/statistics-results/pow-s823-sensitivity-curve.png",
+        "out_report": "data/statistics-results/pow-s823-sensitivity-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_design_spec.value",
+      "to": "curve.method"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

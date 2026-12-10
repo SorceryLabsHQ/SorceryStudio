@@ -1,0 +1,286 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bfbe6d75d8cb6",
+  "name": "ppi-affinity-mutant-comparison",
+  "meta": {
+    "created": "2026-12-06T15:32:09.559Z",
+    "modified": "2026-12-06T15:32:09.559Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_complex",
+      "params": {
+        "value": "data/prodigy/sample_complex.pdb"
+      },
+      "ref": "sys:data:string",
+      "title": "input_complex_pdb",
+      "desc": "Designed protein complex structure (multi-chain PDB) for binding-affinity prediction",
+      "kind": "tool",
+      "label": "input_complex_pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "predict",
+      "ref": "custom:node_pr0001",
+      "title": "PRODIGY: Predict PPI \u0394G",
+      "desc": "Predict protein-protein binding \u0394G and Kd from the designed complex with prodigy-prot",
+      "kind": "script",
+      "label": "PRODIGY: Predict PPI \u0394G",
+      "origin": "custom:node_pr0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "complex_file",
+          "name": "complex_file",
+          "dtype": "file",
+          "description": "multi-chain protein-protein complex PDB/mmCIF",
+          "role": "data"
+        },
+        {
+          "id": "selection",
+          "name": "selection",
+          "dtype": "string",
+          "description": "optional chain selection such as \"A B\" or comma-grouped PRODIGY selections",
+          "role": "param"
+        },
+        {
+          "id": "distance_cutoff",
+          "name": "distance_cutoff",
+          "dtype": "float",
+          "description": "intermolecular contact cutoff in Angstrom",
+          "role": "param"
+        },
+        {
+          "id": "acc_threshold",
+          "name": "acc_threshold",
+          "dtype": "float",
+          "description": "relative solvent-accessibility threshold",
+          "role": "param"
+        },
+        {
+          "id": "temperature",
+          "name": "temperature",
+          "dtype": "float",
+          "description": "temperature in Celsius",
+          "role": "param"
+        },
+        {
+          "id": "write_contacts",
+          "name": "write_contacts",
+          "dtype": "bool",
+          "description": "write intermolecular contact list",
+          "role": "sink"
+        },
+        {
+          "id": "out_json",
+          "name": "out_json",
+          "dtype": "file",
+          "description": "prediction JSON destination",
+          "role": "sink"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "prediction CSV destination",
+          "role": "sink"
+        },
+        {
+          "id": "out_contacts",
+          "name": "out_contacts",
+          "dtype": "string",
+          "description": "contact-list destination",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "prediction_json",
+          "name": "prediction_json",
+          "dtype": "file",
+          "description": "full prediction JSON"
+        },
+        {
+          "id": "prediction_csv",
+          "name": "prediction_csv",
+          "dtype": "file",
+          "description": "flat prediction CSV"
+        },
+        {
+          "id": "contacts_file",
+          "name": "contacts_file",
+          "dtype": "file",
+          "description": "intermolecular contacts file"
+        },
+        {
+          "id": "delta_g_kcal_mol",
+          "name": "delta_g_kcal_mol",
+          "dtype": "float",
+          "description": "first-model predicted binding free energy"
+        },
+        {
+          "id": "kd_molar",
+          "name": "kd_molar",
+          "dtype": "float",
+          "description": "first-model predicted dissociation constant in molar units"
+        },
+        {
+          "id": "n_contacts",
+          "name": "n_contacts",
+          "dtype": "int",
+          "description": "number of interface contacts"
+        },
+        {
+          "id": "n_models",
+          "name": "n_models",
+          "dtype": "int",
+          "description": "number of structural models predicted"
+        }
+      ],
+      "params": {
+        "code": "def prodigy_predict_ppi(complex_file='', selection='', distance_cutoff=5.5, acc_threshold=0.05, temperature=25.0, write_contacts=True, out_json='prodigy_prediction.json', out_csv='prodigy_prediction.csv', out_contacts='prodigy_contacts.ic'):\n    \"\"\"Predict protein-protein binding affinity for a multi-chain complex with the prodigy-prot Python API.\"\"\"\n    import os, csv, json\n    if not complex_file or not os.path.isfile(complex_file): raise ValueError('complex_file is required and must be an existing multi-chain protein complex PDB/mmCIF file: '+str(complex_file))\n    if not str(complex_file).lower().endswith(('.pdb','.ent','.cif')): raise ValueError('complex_file must be a PDB/mmCIF structure (.pdb, .ent, .cif)')\n    distance_cutoff=float(distance_cutoff); acc_threshold=float(acc_threshold); temperature=float(temperature)\n    if not (2.0 < distance_cutoff < 15.0): raise ValueError('distance_cutoff must be between 2 and 15 Angstrom')\n    if not (0.0 < acc_threshold < 1.0): raise ValueError('acc_threshold must be between 0 and 1')\n    if not (-50.0 < temperature < 100.0): raise ValueError('temperature must be in Celsius between -50 and 100')\n    sel=[x for x in str(selection or '').split() if x] or None\n    try:\n        from prodigy_prot.modules.parsers import parse_structure\n        from prodigy_prot.modules.prodigy import Prodigy\n    except ImportError as exc:\n        raise ImportError('prodigy-prot is not installed; run the prodigy install.sh installer') from exc\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    json_path=out_json if os.path.isabs(str(out_json)) else os.path.join(work,out_json)\n    csv_path=out_csv if os.path.isabs(str(out_csv)) else os.path.join(work,out_csv)\n    contacts_path=out_contacts if os.path.isabs(str(out_contacts)) else os.path.join(work,out_contacts)\n    for p in (json_path,csv_path,contacts_path): os.makedirs(os.path.dirname(p) or '.',exist_ok=True)\n    if 'progress' in globals(): progress(20,'parsing complex and calculating contacts')\n    try:\n        structure,n_chains,n_res=parse_structure(complex_file)\n    except SystemExit as exc:\n        raise ValueError('PRODIGY rejected the structure; this node is only for multi-chain protein-protein complexes and does not support protein-ligand/nonstandard-residue input') from exc\n    if not structure or len(structure) < 1: raise RuntimeError('PRODIGY parsed no models from the structure')\n    rows=[]\n    prod_objects=[]\n    complex_name=os.path.splitext(os.path.basename(complex_file))[0]\n    for model in structure:\n        try:\n            prod=Prodigy(model,selection=sel,temp=temperature)\n            prod.predict(distance_cutoff=distance_cutoff,acc_threshold=acc_threshold)\n            rec=prod.as_dict(); rec['model']=int(model.id); rec['name']=complex_name\n            prod_objects.append(prod)\n        except Exception as exc:\n            raise RuntimeError('PRODIGY interface/affinity calculation failed for model '+str(model.id)+': '+str(exc)) from exc\n        rows.append(rec)\n    if not rows: raise RuntimeError('PRODIGY produced no predictions')\n    if write_contacts and prod_objects:\n        prod_objects[0].print_contacts(contacts_path)\n    with open(json_path,'w') as fh: json.dump({'structure':complex_file,'n_chains':int(n_chains),'n_residues':int(n_res),'predictions':rows,'warning':'PRODIGY is only for protein-protein complexes; predicted binding affinity is an empirical model estimate'},fh,indent=2)\n    fields=['model','name','selection','temp','ICs','nis_a','nis_c','nis_p','ba_val','kd_val','CC','CP','AC','PP','AP','AA','LL','BL','BB']\n    with open(csv_path,'w',newline='') as fh:\n        w=csv.DictWriter(fh,fieldnames=fields,extrasaction='ignore'); w.writeheader(); w.writerows(rows)\n    first=rows[0]\n    if 'display' in globals(): display({'delta_g_kcal_mol':first.get('ba_val'),'kd_molar':first.get('kd_val'),'n_contacts':first.get('ICs')})\n    if 'progress' in globals(): progress(100,'PRODIGY prediction complete')\n    return {'prediction_json':json_path,'prediction_csv':csv_path,'contacts_file':contacts_path if write_contacts else '', 'delta_g_kcal_mol':float(first.get('ba_val')),'kd_molar':float(first.get('kd_val')),'n_contacts':int(first.get('ICs')),'n_models':len(rows)}\n",
+        "function_name": "prodigy_predict_ppi",
+        "distance_cutoff": 5,
+        "acc_threshold": 0.25,
+        "temperature": 25,
+        "write_contacts": true,
+        "out_json": "data/prodigy-results/prd-s1082-wt-prediction.json",
+        "out_csv": "data/prodigy-results/prd-s1082-wt-prediction.csv",
+        "out_contacts": "data/prodigy-results/prd-s1082-wt-contacts.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "compare",
+      "ref": "custom:node_pr0002",
+      "title": "PRODIGY: Parse/Compare",
+      "desc": "Parse PRODIGY outputs and rank wildtype vs mutant complexes by predicted \u0394G with \u0394\u0394G and Kd fold-change",
+      "kind": "script",
+      "label": "PRODIGY: Parse/Compare",
+      "origin": "custom:node_pr0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_files",
+          "name": "input_files",
+          "dtype": "string",
+          "description": "comma-separated PRODIGY JSON/CSV files or a directory",
+          "role": "param"
+        },
+        {
+          "id": "labels",
+          "name": "labels",
+          "dtype": "string",
+          "description": "optional comma-separated display labels matching parsed rows",
+          "role": "param"
+        },
+        {
+          "id": "reference_id",
+          "name": "reference_id",
+          "dtype": "string",
+          "description": "optional result id to use as comparison reference",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "comparison CSV destination",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "comparison summary JSON destination",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "compare_csv",
+          "name": "compare_csv",
+          "dtype": "file",
+          "description": "ranked comparison table"
+        },
+        {
+          "id": "summary_json",
+          "name": "summary_json",
+          "dtype": "file",
+          "description": "comparison summary"
+        },
+        {
+          "id": "n_results",
+          "name": "n_results",
+          "dtype": "int",
+          "description": "number of parsed results"
+        },
+        {
+          "id": "strongest_result",
+          "name": "strongest_result",
+          "dtype": "string",
+          "description": "result with the most favorable predicted \u0394G"
+        },
+        {
+          "id": "ddg_range_kcal_mol",
+          "name": "ddg_range_kcal_mol",
+          "dtype": "float",
+          "description": "spread between weakest and strongest predictions"
+        }
+      ],
+      "params": {
+        "code": "def prodigy_parse_compare(input_files='', labels='', reference_id='', out_csv='prodigy_compare.csv', out_summary='prodigy_compare_summary.json'):\n    \"\"\"Parse PRODIGY CSV/JSON/quiet-text outputs and compare predicted \u0394G and Kd across complexes or models.\"\"\"\n    import os, csv, json, math\n    if not input_files: raise ValueError('input_files is required: comma-separated PRODIGY JSON/CSV/quiet-text files or a directory')\n    tokens=[x.strip() for x in str(input_files).split(',') if x.strip()]\n    files=[]\n    for token in tokens:\n        if os.path.isdir(token):\n            for root,_d,fs in os.walk(token):\n                for fn in fs:\n                    if fn.lower().endswith(('.json','.csv','.txt','.out','.log')): files.append(os.path.join(root,fn))\n        elif os.path.isfile(token): files.append(token)\n        else: raise ValueError('input file does not exist: '+token)\n    if not files: raise ValueError('no PRODIGY result files found')\n    rows=[]\n    def add_row(rec,source):\n        dg=rec.get('ba_val',rec.get('delta_g_kcal_mol',rec.get('delta_g')))\n        kd=rec.get('kd_val',rec.get('kd_molar',rec.get('kd')))\n        if dg is None or kd is None: return\n        try: dg=float(dg); kd=float(kd)\n        except Exception: return\n        rows.append({'result_id':str(rec.get('name') or rec.get('result_id') or os.path.splitext(os.path.basename(source))[0]),'model':int(rec.get('model',0) or 0),'delta_g_kcal_mol':dg,'kd_molar':kd,'n_contacts':int(float(rec.get('ICs',rec.get('n_contacts',0)) or 0)),'source_file':source})\n    for path in sorted(set(files)):\n        ext=os.path.splitext(path)[1].lower()\n        try:\n            if ext=='.json':\n                obj=json.load(open(path)); data=obj.get('predictions',obj if isinstance(obj,list) else [obj])\n                for rec in data: add_row(rec,path)\n            elif ext=='.csv':\n                for rec in csv.DictReader(open(path,newline='')): add_row(rec,path)\n            else:\n                for line in open(path):\n                    parts=line.split()\n                    if len(parts)>=2:\n                        try: dg=float(parts[-1])\n                        except Exception: continue\n                        # quiet mode is kcal/mol; Kd is not printed, so skip rather than inventing it\n                continue\n        except Exception as exc:\n            raise ValueError('failed to parse PRODIGY result file '+path+': '+str(exc)) from exc\n    if not rows: raise ValueError('no rows with both delta-G/ba_val and Kd/kd_val were parsed; quiet text lacks Kd and is not sufficient for comparison')\n    lab=[x.strip() for x in str(labels or '').split(',') if x.strip()]\n    if lab:\n        if len(lab) != len(rows): raise ValueError('labels must be empty or match the number of parsed result rows')\n        for r,x in zip(rows,lab): r['result_id']=x\n    rows.sort(key=lambda r: r['delta_g_kcal_mol'])\n    if reference_id:\n        refs=[r for r in rows if r['result_id']==reference_id]\n        if not refs: raise ValueError('reference_id was not found among parsed result ids: '+reference_id)\n        ref=refs[0]\n    else: ref=rows[0]\n    for i,r in enumerate(rows,1):\n        r['rank']=i; r['reference_id']=ref['result_id']; r['ddg_kcal_mol']=r['delta_g_kcal_mol']-ref['delta_g_kcal_mol']; r['kd_fold_vs_reference']=r['kd_molar']/ref['kd_molar'] if ref['kd_molar'] else float('nan'); r['interpretation']='lower ddG means predicted stronger binding relative to reference'\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    csv_path=out_csv if os.path.isabs(str(out_csv)) else os.path.join(work,out_csv)\n    summary_path=out_summary if os.path.isabs(str(out_summary)) else os.path.join(work,out_summary)\n    for p in (csv_path,summary_path): os.makedirs(os.path.dirname(p) or '.',exist_ok=True)\n    fields=['rank','result_id','model','delta_g_kcal_mol','ddg_kcal_mol','kd_molar','kd_fold_vs_reference','n_contacts','reference_id','source_file','interpretation']\n    with open(csv_path,'w',newline='') as fh:\n        w=csv.DictWriter(fh,fieldnames=fields,extrasaction='ignore'); w.writeheader(); w.writerows(rows)\n    summary={'n_results':len(rows),'reference_id':ref['result_id'],'strongest_result':rows[0]['result_id'],'strongest_delta_g':rows[0]['delta_g_kcal_mol'],'weakest_delta_g':rows[-1]['delta_g_kcal_mol'],'warning':'comparisons use empirical PPI affinity estimates, not measured affinities'}\n    with open(summary_path,'w') as fh: json.dump(summary,fh,indent=2)\n    if 'display' in globals(): display({'n_results':len(rows),'strongest_result':rows[0]['result_id']})\n    return {'compare_csv':csv_path,'summary_json':summary_path,'n_results':len(rows),'strongest_result':rows[0]['result_id'],'ddg_range_kcal_mol':float(rows[-1]['delta_g_kcal_mol']-rows[0]['delta_g_kcal_mol'])}\n",
+        "function_name": "prodigy_parse_compare",
+        "input_files": "data/prodigy-results/prd-s1082-wt-prediction.csv",
+        "labels": "wildtype",
+        "reference_id": "wildtype",
+        "out_csv": "data/prodigy-results/prd-s1082-mutant-comparison.csv",
+        "out_summary": "data/prodigy-results/prd-s1082-mutant-comparison-summary.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_complex.value",
+      "to": "predict.complex_file"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

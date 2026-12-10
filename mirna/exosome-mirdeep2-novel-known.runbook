@@ -1,0 +1,440 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249eb4b669329e6",
+  "name": "exosome-mirdeep2-novel-known",
+  "meta": {
+    "created": "2026-12-06T05:54:46.758Z",
+    "modified": "2026-12-06T05:54:46.758Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: collapsed small-RNA reads for miRDeep2 (exosome scenario, FASTA)",
+      "id": "in_reads",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/smallrna.fasta"
+      },
+      "ref": "sys:data:string",
+      "title": "smallrna.fasta",
+      "kind": "tool",
+      "label": "smallrna.fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: reference genome with embedded miRNA precursors",
+      "id": "in_genome",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/genome.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "genome.fa",
+      "kind": "tool",
+      "label": "genome.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: known mature miRNA reference",
+      "id": "in_mature",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/mature.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "mature.fa",
+      "kind": "tool",
+      "label": "mature.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: other-species mature miRNAs for conservation filtering",
+      "id": "in_other",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/other_species.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "other_species.fa",
+      "kind": "tool",
+      "label": "other_species.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "Input: miRNA precursor (hairpin) reference",
+      "id": "in_hairpin",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/hairpin.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "hairpin.fa",
+      "kind": "tool",
+      "label": "hairpin.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "desc": "Input: 3'UTR target sequences for seed lookup",
+      "id": "in_utrs",
+      "params": {
+        "value": "~/workspace/data/mirna-demo/utrs.fa"
+      },
+      "ref": "sys:data:string",
+      "title": "utrs.fa",
+      "kind": "tool",
+      "label": "utrs.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 690
+      }
+    },
+    {
+      "desc": "miRDeep2 novel + known miRNA identification, exosome scenario",
+      "id": "mirdeep",
+      "params": {
+        "code": "def mirdeep_identify_mirnas(reads_fasta=\"\", genome_fasta=\"\", mature_ref=\"\", other_species=\"\", precursor_ref=\"\", adapter=\"\", min_length=18, species=\"\", out_dir=\"mirdeep_out\", out_result_csv=\"miRDeep2_result.csv\"):\n    \"\"\"Run the source-verified miRDeep2 chain: bowtie-build, mapper.pl collapse/map, then miRDeep2.pl.\"\"\"\n    import os, shutil, subprocess, glob, shutil as sh\n    import os as _os\n    _envbin='~/envs/mirna-biostudio/bin'\n    if _os.path.isdir(_envbin) and _envbin not in _os.environ.get('PATH',''):\n        _os.environ['PATH']=_envbin+_os.pathsep+_os.environ.get('PATH','')\n    if not reads_fasta or not os.path.isfile(reads_fasta):\n        raise ValueError(f\"reads_fasta is not a file: {reads_fasta}\")\n    if not genome_fasta or not os.path.isfile(genome_fasta):\n        raise ValueError(f\"genome_fasta is not a file: {genome_fasta}\")\n    for label,p in (('mature_ref',mature_ref),('other_species',other_species),('precursor_ref',precursor_ref)):\n        if p and not os.path.isfile(p): raise ValueError(f'{label} is not a file: {p}')\n    if int(min_length) < 10:\n        raise ValueError('min_length must be >=10')\n    bb=shutil.which('bowtie-build'); mapper=shutil.which('mapper.pl'); core=shutil.which('miRDeep2.pl')\n    missing=[x for x,v in [('bowtie-build',bb),('mapper.pl',mapper),('miRDeep2.pl',core)] if not v]\n    if missing:\n        raise ValueError('missing miRDeep2 executables: '+','.join(missing)+'; install mirna environment first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir) if not os.path.isabs(out_dir) else out_dir\n    os.makedirs(outdir,exist_ok=True)\n    idxdir=os.path.join(outdir,'index'); os.makedirs(idxdir,exist_ok=True)\n    prefix=os.path.join(idxdir,'genome')\n    def run(cmd,wd):\n        progress(35,' '.join(os.path.basename(str(x)) for x in cmd[:2]))\n        p=subprocess.run([str(x) for x in cmd],cwd=wd,text=True,capture_output=True)\n        if p.returncode != 0:\n            raise RuntimeError('command failed (%s): %s\\n%s%s' % (p.returncode,' '.join(map(str,cmd)),p.stdout[-1500:],p.stderr[-1500:]))\n    run([bb,os.path.abspath(genome_fasta),prefix],outdir)\n    collapsed=os.path.join(outdir,'reads_collapsed.fa'); arf=os.path.join(outdir,'reads_collapsed_vs_genome.arf')\n    cmd=[mapper,os.path.abspath(reads_fasta),'-c','-i','-j','-l',str(int(min_length)),'-m','-p',prefix,'-s',collapsed,'-t',arf,'-v']\n    if adapter: cmd += ['-k',str(adapter)]\n    run(cmd,outdir)\n    cmd=[core,collapsed,os.path.abspath(genome_fasta),arf,mature_ref or 'none',other_species or 'none',precursor_ref or 'none']\n    if species: cmd += ['-t',str(species)]\n    run(cmd,outdir)\n    hits=sorted(glob.glob(os.path.join(outdir,'result*.csv'))+glob.glob(os.path.join(outdir,'results*.csv')),key=os.path.getmtime)\n    if not hits:\n        raise RuntimeError('miRDeep2.pl completed but no parseable result*.csv was produced')\n    outcsv=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_result_csv) if not os.path.isabs(out_result_csv) else out_result_csv\n    os.makedirs(os.path.dirname(os.path.abspath(outcsv)),exist_ok=True)\n    sh.copyfile(hits[-1],outcsv)\n    nlines=sum(1 for _ in open(outcsv,errors='ignore'))\n    result={'out_dir':os.path.abspath(outdir),'out_result_csv':os.path.abspath(outcsv),'n_rows':int(nlines),'summary':{'engine':'miRDeep2','mapper':'mapper.pl','result_source':os.path.basename(hits[-1]),'adapter':bool(adapter)}}\n    print(result)\n    return result\n",
+        "function_name": "mirdeep_identify_mirnas",
+        "adapter": "TGTAGAGCCTCT",
+        "min_length": 18,
+        "out_dir": "~/workspace/data/mirna-results/mi-s0309/mirdeep_out",
+        "out_result_csv": "~/workspace/data/mirna-results/mi-s0309/mirdeep_results.csv",
+        "species": "hsa"
+      },
+      "ref": "custom:node_mi0002",
+      "title": "miRDeep2: Identify Novel + Known",
+      "kind": "script",
+      "label": "miRDeep2: Identify Novel + Known",
+      "origin": "custom:node_mi0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "reads_fasta",
+          "name": "reads_fasta",
+          "dtype": "file",
+          "description": "small-RNA reads FASTA (with adapters if adapter supplied)",
+          "role": "data"
+        },
+        {
+          "id": "genome_fasta",
+          "name": "genome_fasta",
+          "dtype": "file",
+          "description": "genome or cluster FASTA",
+          "role": "data"
+        },
+        {
+          "id": "mature_ref",
+          "name": "mature_ref",
+          "dtype": "file",
+          "description": "mature miRNAs this species; blank passes none",
+          "role": "data"
+        },
+        {
+          "id": "other_species",
+          "name": "other_species",
+          "dtype": "file",
+          "description": "mature miRNAs other species; blank passes none",
+          "role": "data"
+        },
+        {
+          "id": "precursor_ref",
+          "name": "precursor_ref",
+          "dtype": "file",
+          "description": "precursor miRNAs this species; blank passes none",
+          "role": "data"
+        },
+        {
+          "id": "adapter",
+          "name": "adapter",
+          "dtype": "string",
+          "description": "optional 3p adapter to clip",
+          "role": "param"
+        },
+        {
+          "id": "min_length",
+          "name": "min_length",
+          "dtype": "int",
+          "description": "minimum read length after clipping",
+          "role": "param"
+        },
+        {
+          "id": "species",
+          "name": "species",
+          "dtype": "string",
+          "description": "optional species label",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "working/output directory",
+          "role": "sink"
+        },
+        {
+          "id": "out_result_csv",
+          "name": "out_result_csv",
+          "dtype": "file",
+          "description": "copied parseable result CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "file",
+          "description": "miRDeep2 output directory"
+        },
+        {
+          "id": "out_result_csv",
+          "name": "out_result_csv",
+          "dtype": "file",
+          "description": "parseable miRDeep2 result CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "lines in result CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "CLI provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Seed-match target lookup of the mature miRNA set against the UTRs",
+      "id": "targets",
+      "params": {
+        "code": "def mirna_target_lookup(mirna_fasta=\"\", target_fasta=\"\", seed_length=7, min_targets=1, out_csv=\"mirna_targets.csv\", out_summary_csv=\"mirna_target_summary.csv\"):\n    \"\"\"Find exact reverse-complement mature miRNA seed matches in user-supplied target/UTR FASTA sequences.\"\"\"\n    import os\n    import pandas as pd\n    if not mirna_fasta or not os.path.isfile(mirna_fasta): raise ValueError(f'mirna_fasta is not a file: {mirna_fasta}')\n    if not target_fasta or not os.path.isfile(target_fasta): raise ValueError(f'target_fasta is not a file: {target_fasta}')\n    if int(seed_length) < 6 or int(seed_length) > 8: raise ValueError('seed_length must be 6, 7, or 8')\n    def fasta(path,label):\n        records=[]; name=None; seq=[]\n        for line in open(path):\n            line=line.strip()\n            if not line: continue\n            if line.startswith('>'):\n                if name is not None: records.append((name,''.join(seq).upper().replace('U','T')))\n                name=line[1:].split()[0]; seq=[]\n            else: seq.append(line)\n        if name is not None: records.append((name,''.join(seq).upper().replace('U','T')))\n        if not records: raise ValueError(f'{label} contains no FASTA records')\n        bad=[n for n,s in records if any(c not in 'ACGTN' for c in s)]\n        if bad: raise ValueError(f'{label} has non-ACGTN sequence in '+','.join(bad[:3]))\n        return records\n    def rc(s):\n        return s.translate(str.maketrans('ACGT','TGCA'))[::-1]\n    mir=fasta(mirna_fasta,'mirna_fasta'); targets=fasta(target_fasta,'target_fasta')\n    rows=[]\n    L=int(seed_length)\n    for mn,ms in mir:\n        if len(ms) < L+1: continue\n        seed=ms[1:1+L]\n        motif=rc(seed)\n        for tn,ts in targets:\n            start=ts.find(motif)\n            while start >= 0:\n                rows.append({'mirna':mn,'target':tn,'start':start+1,'end':start+L,'site_type':f'{L}mer-seed','site_sequence':ts[start:start+L],'mirna_seed':seed,'method':'exact reverse-complement seed lookup'})\n                start=ts.find(motif,start+1)\n    df=pd.DataFrame(rows)\n    out=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_csv) if not os.path.isabs(out_csv) else out_csv\n    outsum=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_summary_csv) if not os.path.isabs(out_summary_csv) else out_summary_csv\n    for p in (out,outsum): os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n    df.to_csv(out,index=False)\n    if len(df):\n        summ=df.groupby(['mirna','target']).size().reset_index(name='n_sites')\n    else:\n        summ=pd.DataFrame(columns=['mirna','target','n_sites'])\n    summ.to_csv(outsum,index=False)\n    if int(min_targets) > 0 and len(df) == 0:\n        raise RuntimeError('no exact seed matches found; check orientation/species or provide experimentally predicted targets')\n    result={'out_csv':os.path.abspath(out),'out_summary_csv':os.path.abspath(outsum),'n_sites':int(len(df)),'summary':{'engine':'pure-python seed lookup','n_mirnas':len(mir),'n_targets':len(targets),'warning':'heuristic exact seed lookup, not a TargetScan/miRDB replacement'}}\n    print(result)\n    return result\n",
+        "function_name": "mirna_target_lookup",
+        "min_targets": 1,
+        "out_csv": "~/workspace/data/mirna-results/mi-s0309/target_sites.csv",
+        "out_summary_csv": "~/workspace/data/mirna-results/mi-s0309/target_summary.csv",
+        "seed_length": 7
+      },
+      "ref": "custom:node_mi0003",
+      "title": "miRNA: Target Prediction Lookup",
+      "kind": "script",
+      "label": "miRNA: Target Prediction Lookup",
+      "origin": "custom:node_mi0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "mirna_fasta",
+          "name": "mirna_fasta",
+          "dtype": "file",
+          "description": "mature miRNA FASTA",
+          "role": "data"
+        },
+        {
+          "id": "target_fasta",
+          "name": "target_fasta",
+          "dtype": "file",
+          "description": "target/UTR FASTA",
+          "role": "data"
+        },
+        {
+          "id": "seed_length",
+          "name": "seed_length",
+          "dtype": "int",
+          "description": "seed length 6-8",
+          "role": "param"
+        },
+        {
+          "id": "min_targets",
+          "name": "min_targets",
+          "dtype": "int",
+          "description": "require at least one site when positive",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "site table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary_csv",
+          "name": "out_summary_csv",
+          "dtype": "file",
+          "description": "summary CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "per-site table"
+        },
+        {
+          "id": "out_summary_csv",
+          "name": "out_summary_csv",
+          "dtype": "file",
+          "description": "sites per miRNA/target"
+        },
+        {
+          "id": "n_sites",
+          "name": "n_sites",
+          "dtype": "int",
+          "description": "exact seed sites"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "lookup provenance and warning"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "records",
+          "name": "records",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 372
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_reads.value",
+      "to": "mirdeep.reads_fasta"
+    },
+    {
+      "from": "in_genome.value",
+      "to": "mirdeep.genome_fasta"
+    },
+    {
+      "from": "in_mature.value",
+      "to": "mirdeep.mature_ref"
+    },
+    {
+      "from": "in_other.value",
+      "to": "mirdeep.other_species"
+    },
+    {
+      "from": "in_hairpin.value",
+      "to": "mirdeep.precursor_ref"
+    },
+    {
+      "from": "in_mature.value",
+      "to": "targets.mirna_fasta"
+    },
+    {
+      "from": "in_utrs.value",
+      "to": "targets.target_fasta"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

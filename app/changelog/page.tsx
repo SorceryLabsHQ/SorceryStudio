@@ -6,6 +6,7 @@ import { Download } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
 import { listReleases } from "@/lib/releases";
+import { pageMetadata } from "@/lib/seo";
 
 /* real OS marks (simple-icons paths) — fill=currentColor so they ride
  * the same text color the lucide glyphs used */
@@ -32,10 +33,12 @@ const LinuxIcon = (p: { className?: string }) => (
  * prerendering rather than stream a Suspense shell */
 export const instant = false;
 
-export const metadata = {
-  title: "Changelog — Sorcery",
+export const metadata = pageMetadata({
+  title: "Changelog",
   description: "Sorcery Studio desktop releases, newest first.",
-};
+  path: "/changelog",
+  keywords: ["changelog", "releases", "download"],
+});
 
 const PLATFORM_META: Record<
   string,
