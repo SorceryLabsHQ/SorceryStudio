@@ -1,0 +1,56 @@
+---
+title: Platform Backend
+description: The AWS-hosted callable service behind Sorcery Labs.
+---
+
+Sorcery's cloud features — accounts, plans, spells, releases, admin tooling —
+are served by a containerized callable API running on **AWS ECS Fargate**. It
+implements the same callable surface as the original Firebase Functions tree,
+so every client speaks the identical wire format either way.
+
+## What it is
+
+- A **Hono** HTTP server (`functions-aws/`) that exposes the platform
+  callables over the Firebase callable protocol.
+- Backed by **Firebase Admin SDK** services — Auth, Firestore, and Storage —
+  so identity and data semantics match the Firebase deployment exactly.
+- Deployed as a **Docker container** on ECS Fargate (see
+  `functions-aws/deploy/ecs-task-definition.json`).
+
+## Callable surface
+
+The service groups its callables by domain:
+
+| Area | Examples |
+|---|---|
+| Account | profile docs, entitlements, plans, account deletion, gateway keys |
+| Avatar | upload / fetch / delete Labs avatars (Storage-backed) |
+| Corpus | spells, comments, votes, profiles, spell files |
+| Admin | user management, plans, billing overview, audit log, feature matrix |
+| Admin deep | per-user deep access, gateway usage, remote overview, Firestore browser |
+| Remote | relay device list, session journal, plan gate for remote access |
+| Feedback & reviews | user feedback, in-app review prompts |
+| Releases | public release catalog, download reporting, admin release management |
+| Hub | package registry mirror — user/package upsert, push records |
+
+## Configuration
+
+Runtime configuration is env-driven — there are no code fallbacks, so an unset
+variable is a deployment bug:
+
+- `SORCERY_INGEST_KEY` — shared service-to-service key (Studio ingest, Labs
+  callbacks)
+- `SORCERY_LABS_INTERNAL_URL` — Labs base URL for internal HTTP callbacks
+- `SORCERY_STORAGE_BUCKET` — Storage bucket override (default: project bucket)
+- `STRIPE_SECRET_KEY` — Stripe secret for billing ops and the credit ledger
+- `ADMIN_EMAILS` — dev admin allowlist (emulator path; prod uses custom claims)
+- `SORCERY_GW_URL` + `SORCERY_GW_ADMIN_KEY` — gateway HTTP base and admin
+  bearer for billing/reporting routes
+- `SORCERY_GW_DATABASE_URL` — Postgres DSN for read-only billing reporting
+  (fallback when the gateway URL isn't reachable)
+
+<Callout>
+  Locally, the service runs against the **Firebase emulators** (Auth,
+  Firestore, Storage) — the same callables work unchanged, so dev and prod
+  share one code path.
+</Callout>

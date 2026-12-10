@@ -146,7 +146,7 @@ export default function HomePage() {
 
       <footer className="flex flex-wrap items-center justify-between gap-4 border-x border-b border-fd-border px-6 py-5 sm:px-10">
         <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-fd-muted-foreground">
-          © {new Date().getFullYear()} Sorcery Labs, Inc.
+          © 2026 Sorcery Labs, Inc.
         </span>
         <nav className="flex flex-wrap gap-x-6 gap-y-2">
           {[
