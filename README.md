@@ -12,12 +12,12 @@
 </p>
 
 ```bash
-git clone https://github.com/SorceryLabsHQ/sorcery-docs.git
+git clone https://github.com/SorceryLabsHQ/SorceryStudio.git
 ```
 
 <p align="center">
   Then open a runbook in Sorcery Studio:
-  <code>sorcery-docs/rna-seq/qc-only-triage-of-incoming-sequencing-data.runbook</code>
+  <code>SorceryStudio/rna-seq/qc-only-triage-of-incoming-sequencing-data.runbook</code>
 </p>
 
 <p align="center">

@@ -17,7 +17,7 @@ export const posthogConfig = {
   /** PostHog app UI host (toolbar, shared dashboards) */
   uiHost: "https://us.posthog.com",
   /** service tag registered on every event — breakdown dimension in PostHog */
-  app: "sorcery-docs",
+  app: "sorcery-studio",
   /** never emit from localhost / loopback / .local preview hosts */
   disableOnLocalhost: true,
 } as const;
