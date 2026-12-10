@@ -1,0 +1,664 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249e96c99f778ce",
+  "name": "tumor-normal-leafcutter-introns",
+  "meta": {
+    "created": "2026-12-06T05:52:44.185Z",
+    "modified": "2026-12-06T05:52:44.185Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: conda env name for the self-activating bash nodes",
+      "id": "in_env",
+      "params": {
+        "value": "rna-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "rna-biostudio",
+      "kind": "tool",
+      "label": "rna-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: normal-tissue replicate, mate 1 (simulated splicing reads)",
+      "id": "in_r1_n",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/wt_2_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "wt_2_R1.fastq",
+      "kind": "tool",
+      "label": "wt_2_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: normal-tissue replicate, mate 2",
+      "id": "in_r2_n",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/wt_2_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "wt_2_R2.fastq",
+      "kind": "tool",
+      "label": "wt_2_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: tumor-tissue replicate, mate 1",
+      "id": "in_r1_t",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/ko_2_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "ko_2_R1.fastq",
+      "kind": "tool",
+      "label": "ko_2_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "Input: tumor-tissue replicate, mate 2",
+      "id": "in_r2_t",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/ko_2_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "ko_2_R2.fastq",
+      "kind": "tool",
+      "label": "ko_2_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "desc": "Input: leafcutter group assignments for the two samples",
+      "id": "in_groups",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/groups_wt2ko2.txt"
+      },
+      "ref": "sys:data:string",
+      "title": "groups_wt2ko2.txt",
+      "kind": "tool",
+      "label": "groups_wt2ko2.txt",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 690
+      }
+    },
+    {
+      "desc": "Align normal-tissue replicate to the splicing-demo genome",
+      "id": "hisat2_n",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "~/workspace/data/splicing-demo/index/splicing",
+        "OUTPUT_BAM": "~/workspace/data/splicing-results/sp-s0301/aligned/normal.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "ref": "custom:hisat2_alignment",
+      "title": "HISAT2 Alignment (normal)",
+      "kind": "script",
+      "label": "HISAT2 Alignment (normal)",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Align tumor-tissue replicate to the splicing-demo genome",
+      "id": "hisat2_t",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "~/workspace/data/splicing-demo/index/splicing",
+        "OUTPUT_BAM": "~/workspace/data/splicing-results/sp-s0301/aligned/tumor.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "ref": "custom:hisat2_alignment",
+      "title": "HISAT2 Alignment (tumor)",
+      "kind": "script",
+      "label": "HISAT2 Alignment (tumor)",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 294
+      }
+    },
+    {
+      "desc": "Input: pre-extracted junctions for the normal sample (regtools-equivalent stand-in)",
+      "id": "in_junc_n",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/wt_2.junc"
+      },
+      "ref": "sys:data:string",
+      "title": "normal.junc",
+      "kind": "tool",
+      "label": "normal.junc",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1380
+      }
+    },
+    {
+      "desc": "Input: pre-extracted junctions for the tumor sample",
+      "id": "in_junc_t",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/ko_2.junc"
+      },
+      "ref": "sys:data:string",
+      "title": "tumor.junc",
+      "kind": "tool",
+      "label": "tumor.junc",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1518
+      }
+    },
+    {
+      "id": "bam_ad",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "Splicing X: Junction List",
+      "params": {
+        "code": "def bam_paths_to_list(bam1='', bam2=''):\n    import os\n    files=[]\n    for p in (bam1, bam2):\n        p=str(p or '').strip()\n        if not p:\n            continue\n        if not os.path.isfile(p):\n            raise ValueError('input is not a file: '+p)\n        files.append(p)\n    if len(files)<2:\n        raise ValueError('need two input paths, got %d' % len(files))\n    print('junction file list for leafcutter:', files)\n    return {'files': files, 'n_bams': len(files)}",
+        "function_name": "bam_paths_to_list"
+      },
+      "tags": [],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "bam1",
+          "name": "bam1",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "bam2",
+          "name": "bam2",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "files",
+          "name": "files",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_bams",
+          "name": "n_bams",
+          "dtype": "int",
+          "description": ""
+        }
+      ],
+      "description": "Format adapter: collect the two junction files into the list Leafcutter expects",
+      "title": "Splicing X: Junction List",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1720
+      }
+    },
+    {
+      "desc": "Leafcutter intron clustering and differential excision, normal vs tumor (junction-file inputs)",
+      "id": "leafcutter",
+      "params": {
+        "code": "def leafcutter_quant_diff(input_files='', groups_file='', min_cluster_reads=30, min_cluster_ratio=0.001, max_intron_length=100000, anchor_length=8, min_samples_per_intron=5, min_samples_per_group=3, min_coverage=20, threads=1, no_chrom_check=False, output_dir='leafcutter_out'):\n    import os, subprocess, shutil, sys, json, gzip\n    import pandas as pd\n    import os as _os\n    _envbin='~/envs/splicing-biostudio/bin'\n    if _os.path.isdir(_envbin) and _envbin not in _os.environ.get('PATH',''):\n        _os.environ['PATH']=_envbin+_os.pathsep+_os.environ.get('PATH','')\n    # macOS conda: leafcutter-ds (R/rstan) aborts with OMP Error #15 when libiomp and\n    # libomp are both loaded; KMP_DUPLICATE_LIB_OK is the upstream-documented workaround.\n    _os.environ.setdefault('KMP_DUPLICATE_LIB_OK','TRUE')\n\n    if isinstance(input_files,(list,tuple)):\n        inputs=[str(x).strip() for x in input_files if str(x).strip()]\n    else:\n        inputs=[x.strip() for x in str(input_files).replace(';',',').split(',') if x.strip()]\n    if not inputs:\n        raise ValueError('input_files must contain BAM files or regtools .junc files as a list or comma-separated string')\n    for p in inputs:\n        if not os.path.isfile(p):\n            raise ValueError('input file does not exist: '+p)\n    if not groups_file or not os.path.isfile(groups_file):\n        raise ValueError('groups_file is not a file: '+str(groups_file))\n    for name,val in (('min_cluster_reads',min_cluster_reads),('max_intron_length',max_intron_length),('anchor_length',anchor_length),('min_samples_per_intron',min_samples_per_intron),('min_samples_per_group',min_samples_per_group),('min_coverage',min_coverage),('threads',threads)):\n        if int(val) < 1:\n            raise ValueError(name+' must be a positive integer')\n    if not (0 < float(min_cluster_ratio) <= 1):\n        raise ValueError('min_cluster_ratio must be in (0,1]')\n\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    outdir=os.path.join(work, output_dir)\n    os.makedirs(outdir, exist_ok=True)\n    regtools=shutil.which('regtools')\n    samtools=shutil.which('samtools')\n    juncs=[]\n    progress(8, 'preparing junction files')\n    for p in inputs:\n        low=p.lower()\n        if low.endswith(('.junc','.junc.gz','.bed','.bed.gz')):\n            juncs.append(os.path.abspath(p))\n        elif low.endswith('.bam'):\n            if not regtools:\n                raise ValueError('regtools executable not found; required for BAM inputs. Run the splicing pack install.sh first or provide .junc files')\n            target=os.path.join(outdir, os.path.basename(p)+'.junc')\n            if samtools and not (os.path.isfile(p+'.bai') or os.path.isfile(os.path.splitext(p)[0]+'.bai')):\n                subprocess.run([samtools,'index',p], check=False, capture_output=True, text=True)\n            try:\n                subprocess.run([regtools,'junctions','extract','-a',str(int(anchor_length)),'-m','50','-M',str(int(max_intron_length)),p,'-o',target], check=True, capture_output=True, text=True)\n            except subprocess.CalledProcessError as e:\n                blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1200:]\n                raise RuntimeError('regtools junctions extract failed for '+p+': '+blob)\n            juncs.append(target)\n        else:\n            raise ValueError('unsupported input type (expected .bam or regtools .junc/.bed): '+p)\n\n    cluster_script=shutil.which('leafcutter_cluster_regtools.py') or os.path.join(sys.prefix,'share','leafcutter','clustering','leafcutter_cluster_regtools.py')\n    cluster_exe=shutil.which('leafcutter-cluster')\n    ds_script=shutil.which('leafcutter_ds.R') or os.path.join(sys.prefix,'share','leafcutter','scripts','leafcutter_ds.R')\n    python_ds=shutil.which('leafcutter-ds')\n    if not os.path.isfile(cluster_script) and not cluster_exe:\n        raise ValueError('leafcutter clustering executable/script not found; run the splicing pack install.sh first')\n    rscript=shutil.which('Rscript')\n    use_r_ds=False\n    if rscript and os.path.isfile(ds_script):\n        # Prefer the original R implementation when its package is genuinely installed.\n        # The scripts are copied even when the legacy rstan package compilation failed.\n        probe=subprocess.run([rscript,'-e','quit(status=ifelse(requireNamespace(\"leafcutter\", quietly=TRUE) && requireNamespace(\"optparse\", quietly=TRUE),0,1))'],capture_output=True,text=True)\n        use_r_ds=(probe.returncode==0)\n    if not use_r_ds and not python_ds:\n        raise ValueError('LeafCutter differential splicing implementation not found; install either the R leafcutter package or the Python leafcutter-ds fallback')\n\n    listfile=os.path.join(outdir,'juncfiles.txt')\n    with open(listfile,'w') as fh:\n        for p in juncs: fh.write(p+'\\n')\n    if os.path.isfile(cluster_script):\n        cmd=[sys.executable,cluster_script,'-j',listfile,'-o','leafcutter','-r',outdir,'-m',str(int(min_cluster_reads)),'-p',str(float(min_cluster_ratio)),'-l',str(int(max_intron_length))]\n    else:\n        cmd=[cluster_exe,'-j',listfile,'-o','leafcutter','-r',outdir,'-m',str(int(min_cluster_reads)),'-p',str(float(min_cluster_ratio)),'-l',str(int(max_intron_length))]\n    if no_chrom_check:\n        # upstream defines -k without action='store_true'; optparse therefore expects a value\n        cmd += ['-k','1']\n    progress(25, 'clustering introns')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=outdir)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('leafcutter_cluster_regtools.py failed: '+blob)\n    counts=os.path.join(outdir,'leafcutter_perind_numers.counts.gz')\n    if not os.path.isfile(counts):\n        raise RuntimeError('LeafCutter clustering did not produce '+counts)\n\n    prefix=os.path.join(outdir,'leafcutter_ds')\n    progress(55, 'running LeafCutter differential splicing')\n    ds_args=['--num_threads',str(int(threads)),'-o',prefix,'-i',str(int(min_samples_per_intron)),'-g',str(int(min_samples_per_group)),'-c',str(int(min_coverage)),counts,groups_file]\n    if use_r_ds:\n        cmd=[rscript,ds_script]+ds_args\n        ds_label='leafcutter_ds.R'\n        ds_implementation='r'\n    else:\n        # leafcutter-ds defines its Pool worker initializer as a local function,\n        # which cannot be pickled under the default 'spawn' start method (macOS\n        # default since 3.8). Bootstrap the script under 'fork' so worker\n        # processes inherit state instead of pickling it.\n        bootstrap=(\"import multiprocessing as mp, runpy, sys;\"\n                   \"mp.set_start_method('fork', force=True);\"\n                   \"sys.argv=['leafcutter-ds']+sys.argv[1:];\"\n                   \"runpy.run_path(r'\" + python_ds + \"', run_name='__main__')\")\n        cmd=[sys.executable,'-c',bootstrap]+ds_args\n        ds_label='leafcutter-ds'\n        ds_implementation='python'\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=outdir)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError(ds_label+' failed: '+blob)\n    cluster_file=prefix+'_cluster_significance.txt'\n    effect_file=prefix+'_effect_sizes.txt'\n    if not os.path.isfile(cluster_file) or not os.path.isfile(effect_file):\n        raise RuntimeError(ds_label+' completed but expected output tables were not found')\n    try:\n        with gzip.open(counts,'rt') as fh:\n            n_introns=max(0,sum(1 for _ in fh)-1)\n    except Exception:\n        n_introns=0\n    try:\n        cdf=pd.read_csv(cluster_file,sep='\\t')\n        n_tested=int(cdf.shape[0])\n        status_counts={str(k):int(v) for k,v in cdf.iloc[:,1].value_counts(dropna=False).to_dict().items()} if cdf.shape[1] > 1 else {}\n    except Exception:\n        n_tested=0; status_counts={}\n    stats={'engine':'LeafCutter','status':'completed','n_junction_files':len(juncs),'n_introns':int(n_introns),'n_clusters_reported':n_tested,'cluster_status_counts':status_counts,'implementation':ds_implementation}\n    progress(100, 'LeafCutter complete')\n    result={'cluster_significance':cluster_file,'effect_sizes':effect_file,'counts_file':counts,'n_introns':int(n_introns),'n_clusters':n_tested,'stats':stats}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "leafcutter_quant_diff",
+        "anchor_length": 8,
+        "max_intron_length": 100000,
+        "min_cluster_reads": 20,
+        "min_cluster_ratio": 0.1,
+        "min_coverage": 5,
+        "min_samples_per_group": 1,
+        "min_samples_per_intron": 1,
+        "no_chrom_check": true,
+        "output_dir": "~/workspace/data/splicing-results/sp-s0301/leafcutter_out",
+        "threads": 1
+      },
+      "ref": "custom:node_sp0004",
+      "title": "Leafcutter: Quantify Intron Clusters + Diff",
+      "kind": "script",
+      "label": "Leafcutter: Quantify Intron Clusters + Diff",
+      "origin": "custom:node_sp0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_files",
+          "name": "input_files",
+          "dtype": "list",
+          "description": "BAMs or regtools .junc/.bed files, list or comma-separated",
+          "role": "data"
+        },
+        {
+          "id": "groups_file",
+          "name": "groups_file",
+          "dtype": "file",
+          "description": "two-column sample/group TSV",
+          "role": "data"
+        },
+        {
+          "id": "min_cluster_reads",
+          "name": "min_cluster_reads",
+          "dtype": "int",
+          "description": "minimum reads supporting a cluster",
+          "role": "param"
+        },
+        {
+          "id": "min_cluster_ratio",
+          "name": "min_cluster_ratio",
+          "dtype": "float",
+          "description": "minimum intron fraction within cluster",
+          "role": "param"
+        },
+        {
+          "id": "max_intron_length",
+          "name": "max_intron_length",
+          "dtype": "int",
+          "description": "maximum intron length bp",
+          "role": "param"
+        },
+        {
+          "id": "anchor_length",
+          "name": "anchor_length",
+          "dtype": "int",
+          "description": "junction overhang for regtools",
+          "role": "param"
+        },
+        {
+          "id": "min_samples_per_intron",
+          "name": "min_samples_per_intron",
+          "dtype": "int",
+          "description": "minimum samples using each intron",
+          "role": "param"
+        },
+        {
+          "id": "min_samples_per_group",
+          "name": "min_samples_per_group",
+          "dtype": "int",
+          "description": "minimum samples per group at coverage",
+          "role": "param"
+        },
+        {
+          "id": "min_coverage",
+          "name": "min_coverage",
+          "dtype": "int",
+          "description": "minimum reads per retained sample",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "R parallel threads",
+          "role": "param"
+        },
+        {
+          "id": "no_chrom_check",
+          "name": "no_chrom_check",
+          "dtype": "bool",
+          "description": "disable chr1/1-style chromosome filter",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "LeafCutter output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "cluster_significance",
+          "name": "cluster_significance",
+          "dtype": "file",
+          "description": "cluster-level significance table"
+        },
+        {
+          "id": "effect_sizes",
+          "name": "effect_sizes",
+          "dtype": "file",
+          "description": "intron effect-size table"
+        },
+        {
+          "id": "counts_file",
+          "name": "counts_file",
+          "dtype": "file",
+          "description": "per-individual numerator counts gzip"
+        },
+        {
+          "id": "n_introns",
+          "name": "n_introns",
+          "dtype": "int",
+          "description": "introns quantified"
+        },
+        {
+          "id": "n_clusters",
+          "name": "n_clusters",
+          "dtype": "int",
+          "description": "clusters reported"
+        },
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "dict",
+          "description": "run status and test counts",
+          "fields": [
+            "engine",
+            "status",
+            "n_introns",
+            "n_clusters_reported",
+            "cluster_status_counts"
+          ]
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1948
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_env.value",
+      "to": "hisat2_n.CONDA_ENV"
+    },
+    {
+      "from": "in_env.value",
+      "to": "hisat2_t.CONDA_ENV"
+    },
+    {
+      "from": "in_r1_n.value",
+      "to": "hisat2_n.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "in_r2_n.value",
+      "to": "hisat2_n.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "in_r1_t.value",
+      "to": "hisat2_t.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "in_r2_t.value",
+      "to": "hisat2_t.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "in_junc_n.value",
+      "to": "bam_ad.bam1"
+    },
+    {
+      "from": "in_junc_t.value",
+      "to": "bam_ad.bam2"
+    },
+    {
+      "from": "bam_ad.files",
+      "to": "leafcutter.input_files"
+    },
+    {
+      "from": "in_groups.value",
+      "to": "leafcutter.groups_file"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

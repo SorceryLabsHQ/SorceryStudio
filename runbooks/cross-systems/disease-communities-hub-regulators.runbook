@@ -1,0 +1,545 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf97a32f0fb62",
+  "name": "disease-communities-hub-regulators",
+  "meta": {
+    "created": "2026-12-06T15:29:30.674Z",
+    "modified": "2026-12-06T15:29:30.674Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_disease",
+      "params": {
+        "value": "EFO_0000246"
+      },
+      "ref": "sys:data:string",
+      "title": "input_disease_id",
+      "desc": "Disease of interest for the OpenTargets association query (EFO id)",
+      "kind": "tool",
+      "label": "input_disease_id",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "opentargets",
+      "ref": "custom:node_07b65af9",
+      "title": "OpenTargets \u2014 Get Associations",
+      "desc": "Pull disease-associated targets from OpenTargets for the disease of interest",
+      "kind": "script",
+      "label": "OpenTargets \u2014 Get Associations",
+      "origin": "custom:node_07b65af9",
+      "language": "python",
+      "in": [
+        {
+          "id": "target_id",
+          "name": "target_id",
+          "dtype": "string",
+          "description": "target_id parameter",
+          "role": "param"
+        },
+        {
+          "id": "disease_id",
+          "name": "disease_id",
+          "dtype": "string",
+          "description": "disease_id parameter",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from OpenTargets.get_associations"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "params": {
+        "code": "def opentarget_get_associations(target_id='', disease_id=''):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n\n    kwargs = {}\n    kwargs[\"target_id\"] = target_id\n    if disease_id not in (None, \"\"): kwargs[\"disease_id\"] = disease_id\n\n    res = execute_database_operation(\"opentarget\", \"get_associations\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('target_id', 'disease_id') if k in globals()}\n_res = opentarget_get_associations(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "opentarget_get_associations",
+        "target_id": ""
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "ot_adapter",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "OpenTargets: Associations to Edge Table",
+      "params": {
+        "code": "def ot_associations_to_edges(associations, out_csv=\"ot_association_edges.csv\"):\n    \"\"\"Flatten OpenTargets association payloads (dict/list shapes) into an edge CSV.\"\"\"\n    import json\n    import csv\n    import os\n    if isinstance(associations, str):\n        try:\n            associations = json.loads(associations)\n        except Exception:\n            pass\n    data = associations\n    if isinstance(data, dict):\n        for key in (\"associations\", \"rows\", \"data\", \"results\"):\n            if key in data and isinstance(data[key], list):\n                data = data[key]\n                break\n    rows = []\n    if isinstance(data, list):\n        for item in data:\n            if not isinstance(item, dict):\n                continue\n            src = item.get(\"target_id\") or item.get(\"targetId\") or item.get(\"source\") or item.get(\"id\")\n            dst = item.get(\"disease_id\") or item.get(\"diseaseId\") or item.get(\"target\") or item.get(\"disease\")\n            score = item.get(\"score\") or item.get(\"associationScore\") or item.get(\"overallScore\") or 1.0\n            if src and dst:\n                try:\n                    score = float(score)\n                except Exception:\n                    score = 1.0\n                rows.append((str(src), str(dst), score))\n    out_dir = os.path.dirname(out_csv)\n    if out_dir:\n        os.makedirs(out_dir, exist_ok=True)\n    with open(out_csv, \"w\", newline=\"\") as fh:\n        writer = csv.writer(fh)\n        writer.writerow([\"source\", \"target\", \"score\"])\n        writer.writerows(rows)\n    print(f\"wrote {len(rows)} association edges -> {out_csv}\")\n    return {\"out_csv\": out_csv, \"n_edges\": len(rows)}",
+        "function_name": "ot_associations_to_edges"
+      },
+      "tags": [],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "associations",
+          "name": "associations",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": ""
+        }
+      ],
+      "description": "Convert the OpenTargets association payload into a source-target-score edge CSV for the network builder",
+      "title": "OpenTargets: Associations to Edge Table",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "build",
+      "ref": "custom:node_na0001",
+      "title": "Network: Build from Edges",
+      "desc": "Build the disease-gene association network from the flattened edge table",
+      "kind": "script",
+      "label": "Network: Build from Edges",
+      "origin": "custom:node_na0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "file",
+          "description": "csv/tsv edge table",
+          "role": "data"
+        },
+        {
+          "id": "node_table",
+          "name": "node_table",
+          "dtype": "file",
+          "description": "optional csv/tsv node attribute table",
+          "role": "data"
+        },
+        {
+          "id": "source_col",
+          "name": "source_col",
+          "dtype": "string",
+          "description": "source endpoint column",
+          "role": "param"
+        },
+        {
+          "id": "target_col",
+          "name": "target_col",
+          "dtype": "string",
+          "description": "target endpoint column",
+          "role": "param"
+        },
+        {
+          "id": "weight_col",
+          "name": "weight_col",
+          "dtype": "string",
+          "description": "optional nonnegative edge-weight column",
+          "role": "param"
+        },
+        {
+          "id": "edge_type_col",
+          "name": "edge_type_col",
+          "dtype": "string",
+          "description": "optional edge type column",
+          "role": "param"
+        },
+        {
+          "id": "directed",
+          "name": "directed",
+          "dtype": "bool",
+          "description": "build a directed graph",
+          "role": "param"
+        },
+        {
+          "id": "node_id_col",
+          "name": "node_id_col",
+          "dtype": "string",
+          "description": "node identifier column in node_table",
+          "role": "param"
+        },
+        {
+          "id": "out_graph",
+          "name": "out_graph",
+          "dtype": "string",
+          "description": "GraphML graph artifact",
+          "role": "sink"
+        },
+        {
+          "id": "out_nodes",
+          "name": "out_nodes",
+          "dtype": "file",
+          "description": "node table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_edges",
+          "name": "out_edges",
+          "dtype": "file",
+          "description": "edge table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "build report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "graph",
+          "name": "graph",
+          "dtype": "file",
+          "description": "GraphML graph artifact"
+        },
+        {
+          "id": "node_table",
+          "name": "node_table",
+          "dtype": "table",
+          "description": "nodes with degree and attributes"
+        },
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "table",
+          "description": "deduplicated typed edges"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "build report JSON"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "node count"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "edge count"
+        },
+        {
+          "id": "density",
+          "name": "density",
+          "dtype": "float",
+          "description": "graph density"
+        }
+      ],
+      "params": {
+        "code": "def network_build_from_edges(edge_table=\"\", node_table=\"\", source_col=\"source\", target_col=\"target\", weight_col=\"weight\", edge_type_col=\"edge_type\", directed=False, node_id_col=\"node\", out_graph=\"network.graphml\", out_nodes=\"network_nodes.csv\", out_edges=\"network_edges.csv\", out_report=\"network_build_report.json\"):\n    \"\"\"Build a directed or undirected networkx graph artifact from a typed edge table, aggregating duplicate edges and preserving edge/node attributes.\"\"\"\n    import os\n    import json\n    import pandas as pd\n    import networkx as nx\n\n    if not edge_table or not os.path.isfile(edge_table):\n        raise ValueError(f\"edge_table is not a file: {edge_table!r}; wire an existing csv/tsv edge table\")\n    df = pd.read_csv(edge_table, sep=None, engine=\"python\")\n    for col, label in ((source_col, \"source_col\"), (target_col, \"target_col\")):\n        if not col or col not in df.columns:\n            raise ValueError(f\"{label} {col!r} is not in the edge table; available columns are {list(df.columns)[:12]}\")\n    if weight_col and weight_col not in df.columns:\n        raise ValueError(f\"weight_col {weight_col!r} is not in the edge table; leave it blank for unweighted edges\")\n    if edge_type_col and edge_type_col not in df.columns:\n        raise ValueError(f\"edge_type_col {edge_type_col!r} is not in the edge table; leave it blank or choose a real column\")\n    if len(df) == 0:\n        raise ValueError(\"edge_table has zero rows; a graph artifact would be empty\")\n    if df[source_col].isna().any() or df[target_col].isna().any():\n        raise ValueError(\"edge_table contains missing source/target endpoints; repair or filter those rows before graph construction\")\n\n    weights = None\n    if weight_col:\n        weights = pd.to_numeric(df[weight_col], errors=\"coerce\")\n        if weights.isna().any():\n            raise ValueError(f\"weight_col {weight_col!r} contains non-numeric or missing values; clean it before building the graph\")\n        if (weights < 0).any():\n            raise ValueError(\"edge weights must be nonnegative for the centrality/community contracts in this pack\")\n\n    progress(20, \"building graph\")\n    G = nx.DiGraph() if bool(directed) else nx.Graph()\n    for i in range(len(df)):\n        u = str(df.iloc[i][source_col])\n        v = str(df.iloc[i][target_col])\n        w = float(weights.iloc[i]) if weights is not None else 1.0\n        etype = str(df.iloc[i][edge_type_col]) if edge_type_col else \"edge\"\n        if G.has_edge(u, v):\n            data = G[u][v]\n            data[\"weight\"] = float(data.get(\"weight\", 0.0)) + w\n            data[\"edge_count\"] = int(data.get(\"edge_count\", 1)) + 1\n            types = str(data.get(\"edge_type\", \"\"))\n            if etype not in types.split(\"|\"):\n                data[\"edge_type\"] = (types + \"|\" + etype).strip(\"|\")\n        else:\n            G.add_edge(u, v, weight=w, edge_type=etype, edge_count=1)\n\n    nodes_added_from_table = 0\n    if node_table:\n        if not os.path.isfile(node_table):\n            raise ValueError(f\"node_table is not a file: {node_table!r}; omit it or wire an existing csv/tsv\")\n        ndf = pd.read_csv(node_table, sep=None, engine=\"python\")\n        if not node_id_col or node_id_col not in ndf.columns:\n            raise ValueError(f\"node_id_col {node_id_col!r} is not in the node table; available columns are {list(ndf.columns)[:12]}\")\n        for i in range(len(ndf)):\n            node_id = str(ndf.iloc[i][node_id_col])\n            if node_id not in G:\n                G.add_node(node_id)\n                nodes_added_from_table += 1\n            for col in ndf.columns:\n                if col == node_id_col:\n                    continue\n                val = ndf.iloc[i][col]\n                if pd.isna(val):\n                    continue\n                if hasattr(val, \"item\"):\n                    try:\n                        val = val.item()\n                    except Exception:\n                        pass\n                if not isinstance(val, (str, int, float, bool)):\n                    val = str(val)\n                G.nodes[node_id][str(col)] = val\n\n    out_graph_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_graph)\n    out_nodes_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_nodes)\n    out_edges_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_edges)\n    out_report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_graph_path, out_nodes_path, out_edges_path, out_report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n\n    progress(65, \"writing graph artifact\")\n    nx.write_graphml(G, out_graph_path)\n    node_rows = []\n    for node, data in G.nodes(data=True):\n        row = {\"node\": str(node), \"degree\": int(G.degree(node))}\n        for key, val in data.items():\n            row[str(key)] = val\n        node_rows.append(row)\n    edge_rows = []\n    for u, v, data in G.edges(data=True):\n        row = {\"source\": str(u), \"target\": str(v)}\n        for key, val in data.items():\n            row[str(key)] = val\n        edge_rows.append(row)\n    pd.DataFrame(node_rows).to_csv(out_nodes_path, index=False)\n    pd.DataFrame(edge_rows).to_csv(out_edges_path, index=False)\n\n    isolates = list(nx.isolates(G))\n    if directed:\n        component_count = int(nx.number_weakly_connected_components(G)) if G.number_of_nodes() else 0\n    else:\n        component_count = int(nx.number_connected_components(G)) if G.number_of_nodes() else 0\n    report = {\n        \"status\": \"ok\",\n        \"directed\": bool(directed),\n        \"n_nodes\": int(G.number_of_nodes()),\n        \"n_edges\": int(G.number_of_edges()),\n        \"density\": float(nx.density(G)),\n        \"components\": component_count,\n        \"isolates\": [str(x) for x in isolates],\n        \"duplicate_edges_aggregated\": int(len(df) - G.number_of_edges()) if not directed else None,\n        \"nodes_added_from_node_table\": int(nodes_added_from_table),\n        \"edge_weight_contract\": \"weight is a nonnegative strength; centrality nodes document any distance inversion explicitly\",\n    }\n    with open(out_report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"graph\": out_graph_path, \"node_table\": out_nodes_path, \"edge_table\": out_edges_path, \"report\": out_report_path, \"n_nodes\": int(G.number_of_nodes()), \"n_edges\": int(G.number_of_edges()), \"density\": float(nx.density(G))}\n",
+        "function_name": "network_build_from_edges",
+        "source_col": "source",
+        "target_col": "target",
+        "weight_col": "score",
+        "out_graph": "data/network-results/xsys-s869-disease-network.graphml",
+        "out_nodes": "data/network-results/xsys-s869-nodes.csv",
+        "out_edges": "data/network-results/xsys-s869-edges.csv",
+        "out_report": "data/network-results/xsys-s869-build-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "centrality",
+      "ref": "custom:node_na0002",
+      "title": "Network: Centrality Suite",
+      "desc": "Identify hub regulators among disease candidates by degree, betweenness, PageRank and eigenvector centrality",
+      "kind": "script",
+      "label": "Network: Centrality Suite",
+      "origin": "custom:node_na0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "graph",
+          "name": "graph",
+          "dtype": "file",
+          "description": "GraphML artifact or csv/tsv edge table",
+          "role": "data"
+        },
+        {
+          "id": "metrics",
+          "name": "metrics",
+          "dtype": "string",
+          "description": "comma-separated degree,betweenness,pagerank,eigenvector",
+          "role": "param"
+        },
+        {
+          "id": "weight_col",
+          "name": "weight_col",
+          "dtype": "string",
+          "description": "edge weight attribute; blank means unweighted",
+          "role": "param"
+        },
+        {
+          "id": "invert_betweenness_weight",
+          "name": "invert_betweenness_weight",
+          "dtype": "bool",
+          "description": "invert positive strength weights because networkx betweenness treats weight as distance",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "centrality table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "centrality report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "node centrality table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "centrality report JSON"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "nodes scored"
+        },
+        {
+          "id": "top_node",
+          "name": "top_node",
+          "dtype": "string",
+          "description": "top node by first requested metric"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok or partial"
+        }
+      ],
+      "params": {
+        "code": "def network_centrality_suite(graph=\"\", metrics=\"degree,betweenness,pagerank,eigenvector\", weight_col=\"weight\", invert_betweenness_weight=True, out_table=\"centrality.csv\", out_report=\"centrality_report.json\"):\n    \"\"\"Compute explicit degree, betweenness, PageRank, and/or eigenvector centralities with edge-weight handling and convergence status recorded.\"\"\"\n    import os\n    import json\n    import math\n    import pandas as pd\n    import networkx as nx\n\n    if not graph or not os.path.isfile(graph):\n        raise ValueError(f\"graph is not a file: {graph!r}; wire a graphml artifact or csv/tsv edge table\")\n    ext = os.path.splitext(str(graph))[1].lower()\n    if ext in (\".graphml\", \".xml\"):\n        G = nx.read_graphml(graph)\n    elif ext in (\".csv\", \".tsv\", \".txt\"):\n        edf = pd.read_csv(graph, sep=None, engine=\"python\")\n        if \"source\" not in edf.columns or \"target\" not in edf.columns:\n            raise ValueError(\"edge-table input must contain source and target columns\")\n        G = nx.from_pandas_edgelist(edf, source=\"source\", target=\"target\", edge_attr=True)\n    else:\n        raise ValueError(f\"unsupported graph input extension {ext!r}; use GraphML or a csv/tsv edge table\")\n    if G.number_of_nodes() == 0:\n        raise ValueError(\"graph contains zero nodes\")\n\n    requested = [m.strip().lower() for m in str(metrics or \"\").split(\",\") if m.strip()]\n    if not requested:\n        raise ValueError(\"metrics must name at least one of degree, betweenness, pagerank, eigenvector\")\n    valid = {\"degree\", \"betweenness\", \"pagerank\", \"eigenvector\"}\n    bad = [m for m in requested if m not in valid]\n    if bad:\n        raise ValueError(f\"unknown centrality metrics {bad}; valid choices are {sorted(valid)}\")\n\n    edge_has_weight = bool(weight_col) and any(weight_col in data for _, _, data in G.edges(data=True))\n    weight_arg = weight_col if edge_has_weight else None\n    warnings = []\n    results = {}\n    progress(25, \"computing centralities\")\n    for metric in requested:\n        if metric == \"degree\":\n            results[metric] = nx.degree_centrality(G)\n        elif metric == \"betweenness\":\n            use_weight = weight_arg\n            H = G\n            if weight_arg and invert_betweenness_weight:\n                H = G.copy()\n                positive = True\n                for _, _, data in H.edges(data=True):\n                    w = float(data.get(weight_arg, 1.0))\n                    if w <= 0:\n                        positive = False\n                    data[\"_distance_weight\"] = (1.0 / w) if w > 0 else 0.0\n                if positive:\n                    use_weight = \"_distance_weight\"\n                else:\n                    warnings.append(\"betweenness weight inversion skipped because at least one weight is nonpositive; raw weights were treated as distances\")\n            results[metric] = nx.betweenness_centrality(H, weight=use_weight, normalized=True)\n        elif metric == \"pagerank\":\n            results[metric] = nx.pagerank(G, weight=weight_arg)\n        else:\n            try:\n                results[metric] = nx.eigenvector_centrality(G, max_iter=1000, weight=weight_arg)\n            except Exception as exc:\n                warnings.append(f\"eigenvector centrality did not converge or is undefined for this graph: {exc}\")\n                results[metric] = {n: float(\"nan\") for n in G.nodes()}\n\n    rows = []\n    for node in G.nodes():\n        row = {\"node\": str(node), \"degree\": int(G.degree(node))}\n        for metric in requested:\n            row[metric] = float(results[metric].get(node, float(\"nan\")))\n        rows.append(row)\n    out = pd.DataFrame(rows)\n    sort_col = requested[0]\n    out = out.sort_values(sort_col, ascending=False, na_position=\"last\").reset_index(drop=True)\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_table)\n    report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_path, report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n    out.to_csv(out_path, index=False)\n    status = \"ok\" if not warnings else \"partial\"\n    top_node = str(out.iloc[0][\"node\"]) if len(out) else \"\"\n    report = {\n        \"status\": status,\n        \"warnings\": warnings,\n        \"metrics\": requested,\n        \"weight_col\": weight_arg or \"\",\n        \"betweenness_contract\": \"networkx interprets weight as distance; positive strength weights are inverted when invert_betweenness_weight=true\",\n        \"n_nodes\": int(G.number_of_nodes()),\n        \"n_edges\": int(G.number_of_edges()),\n        \"top_node_by_first_metric\": top_node,\n    }\n    with open(report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"table\": out_path, \"report\": report_path, \"n_nodes\": int(len(out)), \"top_node\": top_node, \"status\": status}\n",
+        "function_name": "network_centrality_suite",
+        "metrics": "degree,betweenness,pagerank,eigenvector",
+        "out_table": "data/network-results/xsys-s869-hub-regulators.csv",
+        "out_report": "data/network-results/xsys-s869-hub-regulators-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "community",
+      "ref": "custom:node_na0003",
+      "title": "Network: Community Detection",
+      "desc": "Detect which network communities the disease candidates form by Louvain modularity",
+      "kind": "script",
+      "label": "Network: Community Detection",
+      "origin": "custom:node_na0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "graph",
+          "name": "graph",
+          "dtype": "file",
+          "description": "GraphML artifact or csv/tsv edge table",
+          "role": "data"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "greedy, louvain, or label",
+          "role": "param"
+        },
+        {
+          "id": "weight_col",
+          "name": "weight_col",
+          "dtype": "string",
+          "description": "edge weight attribute; blank means unweighted",
+          "role": "param"
+        },
+        {
+          "id": "resolution",
+          "name": "resolution",
+          "dtype": "float",
+          "description": "modularity resolution parameter",
+          "role": "param"
+        },
+        {
+          "id": "seed",
+          "name": "seed",
+          "dtype": "int",
+          "description": "random seed for stochastic methods",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "node-community table csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "community report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "node-community assignments"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "community report JSON"
+        },
+        {
+          "id": "n_communities",
+          "name": "n_communities",
+          "dtype": "int",
+          "description": "number of communities"
+        },
+        {
+          "id": "modularity",
+          "name": "modularity",
+          "dtype": "float",
+          "description": "partition modularity"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok when detection completes"
+        }
+      ],
+      "params": {
+        "code": "def network_community_detection(graph=\"\", method=\"greedy\", weight_col=\"weight\", resolution=1.0, seed=42, out_table=\"communities.csv\", out_report=\"community_report.json\"):\n    \"\"\"Detect graph communities with greedy modularity, Louvain, or asynchronous label propagation and report modularity for the returned partition.\"\"\"\n    import os\n    import json\n    import pandas as pd\n    import networkx as nx\n\n    if not graph or not os.path.isfile(graph):\n        raise ValueError(f\"graph is not a file: {graph!r}; wire a graphml artifact or csv/tsv edge table\")\n    ext = os.path.splitext(str(graph))[1].lower()\n    if ext in (\".graphml\", \".xml\"):\n        G = nx.read_graphml(graph)\n    elif ext in (\".csv\", \".tsv\", \".txt\"):\n        edf = pd.read_csv(graph, sep=None, engine=\"python\")\n        if \"source\" not in edf.columns or \"target\" not in edf.columns:\n            raise ValueError(\"edge-table input must contain source and target columns\")\n        G = nx.from_pandas_edgelist(edf, source=\"source\", target=\"target\", edge_attr=True)\n    else:\n        raise ValueError(f\"unsupported graph input extension {ext!r}; use GraphML or a csv/tsv edge table\")\n    method = str(method or \"greedy\").strip().lower()\n    if method not in (\"greedy\", \"louvain\", \"label\"):\n        raise ValueError(\"method must be greedy, louvain, or label\")\n    resolution = float(resolution)\n    if resolution <= 0:\n        raise ValueError(\"resolution must be positive\")\n    if G.number_of_nodes() == 0:\n        raise ValueError(\"graph contains zero nodes\")\n    if G.number_of_edges() == 0:\n        raise ValueError(\"graph contains zero edges; community detection on isolates is not meaningful\")\n\n    H = G.to_undirected() if G.is_directed() else G\n    edge_has_weight = bool(weight_col) and any(weight_col in data for _, _, data in H.edges(data=True))\n    weight_arg = weight_col if edge_has_weight else None\n    progress(30, \"detecting communities\")\n    if method == \"greedy\":\n        communities = list(nx.community.greedy_modularity_communities(H, weight=weight_arg, resolution=resolution))\n    elif method == \"louvain\":\n        if not hasattr(nx.community, \"louvain_communities\"):\n            raise ValueError(\"this networkx version lacks louvain_communities; use method=greedy or upgrade networkx\")\n        communities = list(nx.community.louvain_communities(H, weight=weight_arg, resolution=resolution, seed=int(seed)))\n    else:\n        communities = list(nx.community.asyn_lpa_communities(H, weight=weight_arg, seed=int(seed)))\n    communities = [set(c) for c in communities if len(c)]\n    if not communities:\n        raise ValueError(\"community detection returned an empty partition\")\n\n    modularity = float(nx.community.modularity(H, communities, weight=weight_arg, resolution=resolution))\n    assignment = {}\n    sizes = []\n    for idx, comm in enumerate(communities):\n        sizes.append(int(len(comm)))\n        for node in comm:\n            assignment[str(node)] = idx\n    rows = []\n    for node in H.nodes():\n        rows.append({\"node\": str(node), \"community\": int(assignment.get(str(node), -1)), \"degree\": int(H.degree(node))})\n    out = pd.DataFrame(rows).sort_values([\"community\", \"node\"]).reset_index(drop=True)\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_table)\n    report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_path, report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n    out.to_csv(out_path, index=False)\n    report = {\n        \"status\": \"ok\",\n        \"method\": method,\n        \"n_communities\": int(len(communities)),\n        \"community_sizes\": sizes,\n        \"modularity\": modularity,\n        \"resolution\": resolution,\n        \"weight_col\": weight_arg or \"\",\n        \"directed_input_converted_to_undirected\": bool(G.is_directed()),\n    }\n    with open(report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"table\": out_path, \"report\": report_path, \"n_communities\": int(len(communities)), \"modularity\": modularity, \"status\": \"ok\"}\n",
+        "function_name": "network_community_detection",
+        "method": "louvain",
+        "resolution": 1,
+        "seed": 42,
+        "out_table": "data/network-results/xsys-s869-communities.csv",
+        "out_report": "data/network-results/xsys-s869-communities-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 268
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_disease.value",
+      "to": "opentargets.disease_id"
+    },
+    {
+      "from": "opentargets.result",
+      "to": "ot_adapter.associations"
+    },
+    {
+      "from": "ot_adapter.out_csv",
+      "to": "build.edge_table"
+    },
+    {
+      "from": "build.graph",
+      "to": "centrality.graph"
+    },
+    {
+      "from": "build.graph",
+      "to": "community.graph"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

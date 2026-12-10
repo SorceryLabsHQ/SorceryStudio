@@ -1,0 +1,485 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249d7a695c03273",
+  "name": "inhibitor-smiles-conformation",
+  "meta": {
+    "created": "2026-12-06T05:33:19.381Z",
+    "modified": "2026-12-06T05:33:19.381Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: 12-mer cyclic peptide inhibitor candidate sequence",
+      "id": "in_seq",
+      "params": {
+        "value": "RWQFKLGYRMLA"
+      },
+      "ref": "sys:data:string",
+      "title": "inhibitor12_sequence",
+      "kind": "tool",
+      "label": "inhibitor12_sequence",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Convert the cyclic inhibitor to SMILES for downstream chemistry (head-to-tail ring)",
+      "id": "smiles",
+      "params": {
+        "code": "def peptide_to_smiles(sequence=\"ACDEK\", cyclic=False, cyclic_bond_type=\"head_to_tail\", crosslink_residue1=1, crosslink_residue2=0, linker_smiles=\"CC\"):\n    RESIDUE_DB = {\n    \"A\": {\n        \"name\": \"Alanine\",\n        \"residue_smiles\": \"NC(C)C(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": 1.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ALA\"\n    },\n    \"C\": {\n        \"name\": \"Cysteine\",\n        \"residue_smiles\": \"NC(CS)C(=O)\",\n        \"mw\": 103.0092,\n        \"gravy\": 2.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"CYS\",\n        \"side_chain_atom\": \"SG\"\n    },\n    \"D\": {\n        \"name\": \"Aspartic acid\",\n        \"residue_smiles\": \"NC(CC(=O)O)C(=O)\",\n        \"mw\": 115.0269,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASP\"\n    },\n    \"E\": {\n        \"name\": \"Glutamic acid\",\n        \"residue_smiles\": \"NC(CCC(=O)O)C(=O)\",\n        \"mw\": 129.0426,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLU\"\n    },\n    \"F\": {\n        \"name\": \"Phenylalanine\",\n        \"residue_smiles\": \"NC(Cc1ccccc1)C(=O)\",\n        \"mw\": 147.0684,\n        \"gravy\": 2.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"PHE\"\n    },\n    \"G\": {\n        \"name\": \"Glycine\",\n        \"residue_smiles\": \"NCC(=O)\",\n        \"mw\": 57.0215,\n        \"gravy\": -0.4,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLY\"\n    },\n    \"H\": {\n        \"name\": \"Histidine\",\n        \"residue_smiles\": \"NC(Cc1cnc[nH]1)C(=O)\",\n        \"mw\": 137.0589,\n        \"gravy\": -3.2,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"HIS\"\n    },\n    \"I\": {\n        \"name\": \"Isoleucine\",\n        \"residue_smiles\": \"NC(C(CC)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 4.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ILE\"\n    },\n    \"K\": {\n        \"name\": \"Lysine\",\n        \"residue_smiles\": \"NC(CCCCN)C(=O)\",\n        \"mw\": 128.095,\n        \"gravy\": -3.9,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"LYS\"\n    },\n    \"L\": {\n        \"name\": \"Leucine\",\n        \"residue_smiles\": \"NC(CC(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"LEU\"\n    },\n    \"M\": {\n        \"name\": \"Methionine\",\n        \"residue_smiles\": \"NC(CCSC)C(=O)\",\n        \"mw\": 131.0405,\n        \"gravy\": 1.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"MET\"\n    },\n    \"N\": {\n        \"name\": \"Asparagine\",\n        \"residue_smiles\": \"NC(CC(=O)N)C(=O)\",\n        \"mw\": 114.0429,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASN\"\n    },\n    \"P\": {\n        \"name\": \"Proline\",\n        \"residue_smiles\": \"N1CCC(C1)C(=O)\",\n        \"mw\": 97.0528,\n        \"gravy\": -1.6,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"PRO\"\n    },\n    \"Q\": {\n        \"name\": \"Glutamine\",\n        \"residue_smiles\": \"NC(CCC(=O)N)C(=O)\",\n        \"mw\": 128.0586,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLN\"\n    },\n    \"R\": {\n        \"name\": \"Arginine\",\n        \"residue_smiles\": \"NC(CCCNC(=N)N)C(=O)\",\n        \"mw\": 156.1011,\n        \"gravy\": -4.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ARG\"\n    },\n    \"S\": {\n        \"name\": \"Serine\",\n        \"residue_smiles\": \"NC(CO)C(=O)\",\n        \"mw\": 87.032,\n        \"gravy\": -0.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SER\"\n    },\n    \"T\": {\n        \"name\": \"Threonine\",\n        \"residue_smiles\": \"NC(C(C)O)C(=O)\",\n        \"mw\": 101.0477,\n        \"gravy\": -0.7,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"THR\"\n    },\n    \"V\": {\n        \"name\": \"Valine\",\n        \"residue_smiles\": \"NC(C(C)C)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 4.2,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"VAL\"\n    },\n    \"W\": {\n        \"name\": \"Tryptophan\",\n        \"residue_smiles\": \"NC(Cc1c[nH]c2ccccc12)C(=O)\",\n        \"mw\": 186.0793,\n        \"gravy\": -0.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TRP\"\n    },\n    \"Y\": {\n        \"name\": \"Tyrosine\",\n        \"residue_smiles\": \"NC(Cc1ccc(O)cc1)C(=O)\",\n        \"mw\": 163.0633,\n        \"gravy\": -1.3,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TYR\"\n    },\n    \"B\": {\n        \"name\": \"Sarcosine (N-methylglycine)\",\n        \"parent_canonical\": \"G\",\n        \"residue_smiles\": \"N(C)CC(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": -0.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SAR\"\n    },\n    \"J\": {\n        \"name\": \"tert-Butylglycine\",\n        \"parent_canonical\": \"A\",\n        \"residue_smiles\": \"NC(C(C)(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TBG\"\n    },\n    \"Z\": {\n        \"name\": \"Norvaline\",\n        \"parent_canonical\": \"V\",\n        \"residue_smiles\": \"NC(CCC)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 2.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"NVA\"\n    }\n}\n\n    sequence = (sequence or \"\").strip().upper()\n    if not sequence:\n        raise ValueError(\"sequence is empty\")\n\n    try:\n        fragments = [RESIDUE_DB[c][\"residue_smiles\"] for c in sequence]\n    except KeyError as e:\n        raise ValueError(f\"Unknown residue code: {e.args[0]} (supported: canonical 20 + B, J, Z)\")\n\n    ring_a, ring_b = \"8\", \"9\"\n    if cyclic and cyclic_bond_type == \"thioether\":\n        pos1 = int(crosslink_residue1) if crosslink_residue1 else 1\n        pos2 = int(crosslink_residue2) if crosslink_residue2 else len(sequence)\n        if not (1 <= pos1 <= len(sequence) and 1 <= pos2 <= len(sequence)):\n            raise ValueError(f\"crosslink positions out of range 1..{len(sequence)}\")\n        for p, ring in ((pos1, ring_a), (pos2, ring_b)):\n            if RESIDUE_DB[sequence[p-1]].get(\"side_chain_atom\") not in (\"SG\", \"S\"):\n                raise ValueError(f\"Residue {sequence[p-1]} at position {p} cannot form a thioether bond (needs Cys)\")\n            frag = fragments[p-1]\n            if \"CS)\" in frag:\n                fragments[p-1] = frag.replace(\"CS)\", f\"CS{ring})\")\n\n    smiles = \"\".join(fragments)\n\n    if smiles.endswith(\"C(=O)\"):\n        smiles = smiles[:-5] + \"C(=O)O\"\n\n    if cyclic:\n        if cyclic_bond_type == \"head_to_tail\":\n            if smiles.startswith(\"N1\"):\n                smiles = smiles.replace(\"N1\", \"N7\", 1)\n                smiles = smiles.replace(\"C1)\", \"C7)\", 1)\n            if smiles.startswith(\"N\"):\n                smiles = smiles[0] + \"9\" + smiles[1:] + \"9\"\n            else:\n                smiles = \"N9\" + smiles + \"9\"\n        elif cyclic_bond_type == \"thioether\":\n            linker = linker_smiles or \"CC\"\n            if linker == \"CC\":\n                smiles = smiles + \".C8C9\"\n            else:\n                tokens = linker.strip().split()\n                if len(tokens) == 2:\n                    smiles = smiles + f\".C8{tokens[0]}C9{tokens[1]}\"\n                else:\n                    smiles = smiles + f\".C8{linker}C9\"\n        else:\n            raise ValueError(f\"Unknown cyclic_bond_type: {cyclic_bond_type} (use head_to_tail or thioether)\")\n\n    result = {\n        \"smiles\": smiles,\n        \"sequence\": sequence,\n        \"num_residues\": len(sequence),\n        \"cyclic\": bool(cyclic),\n        \"cyclic_bond_type\": cyclic_bond_type if cyclic else \"\",\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "peptide_to_smiles",
+        "cyclic": true,
+        "cyclic_bond_type": "head_to_tail"
+      },
+      "ref": "custom:node_a601cf46",
+      "title": "Peptide: Sequence to SMILES",
+      "kind": "script",
+      "label": "Peptide: Sequence to SMILES",
+      "origin": "custom:node_a601cf46",
+      "language": "python",
+      "in": [
+        {
+          "id": "sequence",
+          "name": "sequence",
+          "dtype": "string",
+          "description": "ACDEKB \u2014 one-letter peptide sequence (canonical 20 + B, J, Z)",
+          "role": "param"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "bool",
+          "description": "false \u2014 build a cyclic/crosslinked peptide",
+          "role": "param"
+        },
+        {
+          "id": "cyclic_bond_type",
+          "name": "cyclic_bond_type",
+          "dtype": "string",
+          "description": "head_to_tail \u2014 head_to_tail | thioether",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue1",
+          "name": "crosslink_residue1",
+          "dtype": "int",
+          "description": "1 \u2014 first crosslinked position, 1-based (thioether only; 0 = first residue)",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue2",
+          "name": "crosslink_residue2",
+          "dtype": "int",
+          "description": "0 \u2014 second crosslinked position, 1-based (thioether only; 0 = last residue)",
+          "role": "param"
+        },
+        {
+          "id": "linker_smiles",
+          "name": "linker_smiles",
+          "dtype": "string",
+          "description": "CC \u2014 thioether linker fragment SMILES (default CC = ethane dithioether)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "smiles",
+          "name": "smiles",
+          "dtype": "string",
+          "description": "NC(C)C(=O)NC(CS)... \u2014 peptide SMILES (feed to the RDKit node pack)"
+        },
+        {
+          "id": "sequence",
+          "name": "sequence",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "num_residues",
+          "name": "num_residues",
+          "dtype": "int",
+          "description": "5 \u2014 peptide length in residues"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "bool",
+          "description": "false \u2014 build a cyclic/crosslinked peptide"
+        },
+        {
+          "id": "cyclic_bond_type",
+          "name": "cyclic_bond_type",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Boltz-2 bound-conformation prediction of the cyclic inhibitor on CPU",
+      "id": "predict",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-peptide-biostudio}\"\nYAML_PATH=\"out/peptides/boltz_yaml/peptide.yaml\"\nOUTPUT_DIR=\"out/peptides/structures\"\nBOLTZ_BIN=\"boltz\"\nCACHE_DIR=\"$HOME/.boltz\"\nMODEL=\"boltz2\"\nACCELERATOR=\"gpu\"\nDEVICES=1\nSAMPLING_STEPS=200\nRECYCLING_STEPS=3\nOUTPUT_FORMAT=\"mmcif\"\nOVERRIDE=\"false\"\nEXTRA_ARGS=\"\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\nif [ ! -e \"$YAML_PATH\" ]; then\n    echo \"ERROR: YAML input not found: $YAML_PATH\" >&2\n    exit 1\nfi\n\nif ! command -v \"$BOLTZ_BIN\" &>/dev/null; then\n    echo \"ERROR: boltz executable not found: $BOLTZ_BIN\" >&2\n    exit 1\nfi\n\nmkdir -p \"$OUTPUT_DIR\" \"$CACHE_DIR\"\n\n# Build the boltz predict command\npredict_args=(predict \"$YAML_PATH\"\n    --out_dir \"$OUTPUT_DIR\"\n    --cache \"$CACHE_DIR\"\n    --accelerator \"$ACCELERATOR\"\n    --devices \"$DEVICES\"\n    --sampling_steps \"$SAMPLING_STEPS\"\n    --recycling_steps \"$RECYCLING_STEPS\"\n    --model \"$MODEL\"\n    --output_format \"$OUTPUT_FORMAT\")\nif [ \"$OVERRIDE\" = \"true\" ]; then\n    predict_args+=(--override)\nfi\nif [ -n \"${EXTRA_ARGS:-}\" ]; then\n    # shellcheck disable=SC2206\n    predict_args+=($EXTRA_ARGS)\nfi\n\necho \"Running Boltz prediction (${MODEL}, ${ACCELERATOR}, ${SAMPLING_STEPS} steps)...\"\n\"$BOLTZ_BIN\" \"${predict_args[@]}\"\n\n# Collect predicted structure files\nstructure_files=$(find \"$OUTPUT_DIR\" -type f \\( -name \"*.cif\" -o -name \"*.pdb\" \\) 2>/dev/null || true)\nnum_structures=$(echo \"$structure_files\" | grep -c . || true)\nif [ \"$num_structures\" -eq 0 ]; then\n    echo \"ERROR: no structure files produced \u2014 check the Boltz log above\" >&2\n    exit 1\nfi\n\necho \"Predicted $num_structures structure(s):\"\necho \"$structure_files\" | sed 's/^/  /'\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ num_structures=$num_structures\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "boltz_predict_structure",
+        "ACCELERATOR": "cpu",
+        "BOLTZ_BIN": "~/envs/peptide-biostudio/bin/boltz",
+        "CACHE_DIR": "~/.boltz",
+        "CONDA_ENV": "~/envs/peptide-biostudio",
+        "DEVICES": 1,
+        "MODEL": "boltz2",
+        "OUTPUT_DIR": "~/workspace/data/peptide-results/pp-s0240/boltz_out",
+        "YAML_PATH": "~/workspace/data/peptide-results/pp-s0240/inhibitor12.yaml"
+      },
+      "ref": "custom:node_dae5b55d",
+      "title": "Boltz: Predict Structure",
+      "kind": "script",
+      "label": "Boltz: Predict Structure",
+      "origin": "custom:node_dae5b55d",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "peptide-biostudio \u2014 conda env with boltz installed",
+          "role": "data"
+        },
+        {
+          "id": "YAML_PATH",
+          "name": "YAML_PATH",
+          "dtype": "file",
+          "description": "out/peptides/boltz_yaml/peptide.yaml \u2014 single YAML or directory of YAMLs",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/peptides/structures \u2014 Boltz writes boltz_results_*/predictions/ under it",
+          "role": "sink"
+        },
+        {
+          "id": "BOLTZ_BIN",
+          "name": "BOLTZ_BIN",
+          "dtype": "any",
+          "description": "boltz \u2014 boltz executable path (full path if not on PATH)",
+          "role": "data"
+        },
+        {
+          "id": "CACHE_DIR",
+          "name": "CACHE_DIR",
+          "dtype": "file",
+          "description": "$HOME/.boltz \u2014 weights cache (populated by the Model Setup node)",
+          "role": "data"
+        },
+        {
+          "id": "MODEL",
+          "name": "MODEL",
+          "dtype": "any",
+          "description": "boltz2 \u2014 boltz1 | boltz2",
+          "role": "data"
+        },
+        {
+          "id": "ACCELERATOR",
+          "name": "ACCELERATOR",
+          "dtype": "any",
+          "description": "gpu \u2014 gpu | cpu | tpu",
+          "role": "data"
+        },
+        {
+          "id": "DEVICES",
+          "name": "DEVICES",
+          "dtype": "int",
+          "description": "1 \u2014 number of GPUs/accelerators",
+          "role": "param"
+        },
+        {
+          "id": "SAMPLING_STEPS",
+          "name": "SAMPLING_STEPS",
+          "dtype": "int",
+          "description": "200 \u2014 diffusion sampling steps (more = slower, higher quality)",
+          "role": "param"
+        },
+        {
+          "id": "RECYCLING_STEPS",
+          "name": "RECYCLING_STEPS",
+          "dtype": "int",
+          "description": "3 \u2014 structure recycling iterations",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_FORMAT",
+          "name": "OUTPUT_FORMAT",
+          "dtype": "any",
+          "description": "mmcif \u2014 mmcif | pdb",
+          "role": "sink"
+        },
+        {
+          "id": "OVERRIDE",
+          "name": "OVERRIDE",
+          "dtype": "any",
+          "description": "false \u2014 true = overwrite existing predictions",
+          "role": "data"
+        },
+        {
+          "id": "EXTRA_ARGS",
+          "name": "EXTRA_ARGS",
+          "dtype": "any",
+          "description": "--full_logging \u2014 extra boltz predict CLI flags",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/peptides/structures \u2014 prediction output directory"
+        },
+        {
+          "id": "num_structures",
+          "name": "num_structures",
+          "dtype": "int",
+          "description": "5 \u2014 number of structure files produced"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed \u2014 prediction status"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "seq_ad",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "Peptide X: Sequence to List",
+      "params": {
+        "code": "def sequence_to_peptide_list(sequence=''):\n    seq = (sequence or '').strip()\n    if not seq:\n        raise ValueError('sequence is empty')\n    print('peptide:', seq, '(', len(seq), 'residues )')\n    return {'peptides': [seq], 'n': 1}",
+        "function_name": "sequence_to_peptide_list"
+      },
+      "tags": [],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "sequence",
+          "name": "sequence",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "peptides",
+          "name": "peptides",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n",
+          "name": "n",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "description": "Format adapter: wrap the single input sequence into the list the batch YAML node expects",
+      "title": "Peptide X: Sequence to List",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 514
+      }
+    },
+    {
+      "desc": "Write one Boltz-2 YAML for the cyclic inhibitor (batch node, max 1 \u2014 its yaml_dir contract survives input resolution)",
+      "id": "yaml",
+      "params": {
+        "code": "def peptides_to_boltz_yamls(peptides=[], output_dir=\"out/peptides/boltz_yaml\", cyclic=False, cyclic_bond_type=\"head_to_tail\", crosslink_residue1=1, crosslink_residue2=0, prefix=\"pep\", max_peptides=0):\n    import os, json\n\n    RESIDUE_DB = {\n    \"A\": {\n        \"name\": \"Alanine\",\n        \"residue_smiles\": \"NC(C)C(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": 1.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ALA\"\n    },\n    \"C\": {\n        \"name\": \"Cysteine\",\n        \"residue_smiles\": \"NC(CS)C(=O)\",\n        \"mw\": 103.0092,\n        \"gravy\": 2.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"CYS\",\n        \"side_chain_atom\": \"SG\"\n    },\n    \"D\": {\n        \"name\": \"Aspartic acid\",\n        \"residue_smiles\": \"NC(CC(=O)O)C(=O)\",\n        \"mw\": 115.0269,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASP\"\n    },\n    \"E\": {\n        \"name\": \"Glutamic acid\",\n        \"residue_smiles\": \"NC(CCC(=O)O)C(=O)\",\n        \"mw\": 129.0426,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLU\"\n    },\n    \"F\": {\n        \"name\": \"Phenylalanine\",\n        \"residue_smiles\": \"NC(Cc1ccccc1)C(=O)\",\n        \"mw\": 147.0684,\n        \"gravy\": 2.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"PHE\"\n    },\n    \"G\": {\n        \"name\": \"Glycine\",\n        \"residue_smiles\": \"NCC(=O)\",\n        \"mw\": 57.0215,\n        \"gravy\": -0.4,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLY\"\n    },\n    \"H\": {\n        \"name\": \"Histidine\",\n        \"residue_smiles\": \"NC(Cc1cnc[nH]1)C(=O)\",\n        \"mw\": 137.0589,\n        \"gravy\": -3.2,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"HIS\"\n    },\n    \"I\": {\n        \"name\": \"Isoleucine\",\n        \"residue_smiles\": \"NC(C(CC)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 4.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ILE\"\n    },\n    \"K\": {\n        \"name\": \"Lysine\",\n        \"residue_smiles\": \"NC(CCCCN)C(=O)\",\n        \"mw\": 128.095,\n        \"gravy\": -3.9,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"LYS\"\n    },\n    \"L\": {\n        \"name\": \"Leucine\",\n        \"residue_smiles\": \"NC(CC(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"LEU\"\n    },\n    \"M\": {\n        \"name\": \"Methionine\",\n        \"residue_smiles\": \"NC(CCSC)C(=O)\",\n        \"mw\": 131.0405,\n        \"gravy\": 1.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"MET\"\n    },\n    \"N\": {\n        \"name\": \"Asparagine\",\n        \"residue_smiles\": \"NC(CC(=O)N)C(=O)\",\n        \"mw\": 114.0429,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASN\"\n    },\n    \"P\": {\n        \"name\": \"Proline\",\n        \"residue_smiles\": \"N1CCC(C1)C(=O)\",\n        \"mw\": 97.0528,\n        \"gravy\": -1.6,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"PRO\"\n    },\n    \"Q\": {\n        \"name\": \"Glutamine\",\n        \"residue_smiles\": \"NC(CCC(=O)N)C(=O)\",\n        \"mw\": 128.0586,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLN\"\n    },\n    \"R\": {\n        \"name\": \"Arginine\",\n        \"residue_smiles\": \"NC(CCCNC(=N)N)C(=O)\",\n        \"mw\": 156.1011,\n        \"gravy\": -4.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ARG\"\n    },\n    \"S\": {\n        \"name\": \"Serine\",\n        \"residue_smiles\": \"NC(CO)C(=O)\",\n        \"mw\": 87.032,\n        \"gravy\": -0.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SER\"\n    },\n    \"T\": {\n        \"name\": \"Threonine\",\n        \"residue_smiles\": \"NC(C(C)O)C(=O)\",\n        \"mw\": 101.0477,\n        \"gravy\": -0.7,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"THR\"\n    },\n    \"V\": {\n        \"name\": \"Valine\",\n        \"residue_smiles\": \"NC(C(C)C)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 4.2,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"VAL\"\n    },\n    \"W\": {\n        \"name\": \"Tryptophan\",\n        \"residue_smiles\": \"NC(Cc1c[nH]c2ccccc12)C(=O)\",\n        \"mw\": 186.0793,\n        \"gravy\": -0.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TRP\"\n    },\n    \"Y\": {\n        \"name\": \"Tyrosine\",\n        \"residue_smiles\": \"NC(Cc1ccc(O)cc1)C(=O)\",\n        \"mw\": 163.0633,\n        \"gravy\": -1.3,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TYR\"\n    },\n    \"B\": {\n        \"name\": \"Sarcosine (N-methylglycine)\",\n        \"parent_canonical\": \"G\",\n        \"residue_smiles\": \"N(C)CC(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": -0.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SAR\"\n    },\n    \"J\": {\n        \"name\": \"tert-Butylglycine\",\n        \"parent_canonical\": \"A\",\n        \"residue_smiles\": \"NC(C(C)(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TBG\"\n    },\n    \"Z\": {\n        \"name\": \"Norvaline\",\n        \"parent_canonical\": \"V\",\n        \"residue_smiles\": \"NC(CCC)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 2.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"NVA\"\n    }\n}\n\n    def _entries(peps):\n        out = []\n        if isinstance(peps, str):\n            try:\n                peps = json.loads(peps)\n            except Exception:\n                peps = [t.strip() for t in peps.replace(\",\", \"\\n\").splitlines() if t.strip()]\n        if isinstance(peps, dict):\n            peps = [{\"id\": k, \"sequence\": v} for k, v in peps.items()]\n        for it in peps or []:\n            if isinstance(it, str):\n                out.append((\"\", it))\n            elif isinstance(it, dict):\n                seq = it.get(\"sequence\") or it.get(\"peptide\") or \"\"\n                pid = it.get(\"id\") or it.get(\"peptide_id\") or it.get(\"name\") or \"\"\n                out.append((str(pid), str(seq)))\n        return out\n\n    entries = _entries(peptides)\n    if not entries:\n        raise ValueError(\"peptides is empty - pass a list of sequences or records with a 'sequence'/'peptide' field\")\n    if int(max_peptides) > 0:\n        entries = entries[:int(max_peptides)]\n\n    os.makedirs(output_dir, exist_ok=True)\n\n    yaml_paths = {}\n    skipped = []\n    seen_ids = set()\n    for idx, (pid, seq) in enumerate(entries, start=1):\n        sequence = (seq or \"\").strip().upper()\n        if not sequence:\n            skipped.append({\"index\": idx, \"id\": pid, \"reason\": \"empty sequence\"})\n            continue\n        safe = \"\".join(c if c.isalnum() or c in \"-_.\" else \"_\" for c in (pid or f\"{prefix}{idx}\")).strip(\"_\") or f\"{prefix}{idx}\"\n        base = safe\n        n = 2\n        while safe in seen_ids:\n            safe = f\"{base}_{n}\"\n            n += 1\n        seen_ids.add(safe)\n\n        parent_seq = []\n        modifications = []\n        for i, code in enumerate(sequence, start=1):\n            r = RESIDUE_DB.get(code)\n            if r is None:\n                parent_seq.append(\"X\")\n                continue\n            parent = r.get(\"parent_canonical\") or code\n            ccd = r.get(\"ccd_code\")\n            if parent != code and ccd:\n                modifications.append({\"position\": i, \"ccd\": ccd})\n                parent_seq.append(parent)\n            else:\n                parent_seq.append(code)\n        parent_sequence = \"\".join(parent_seq)\n\n        protein = {\"id\": \"A\", \"sequence\": parent_sequence, \"msa\": \"empty\"}\n        if modifications:\n            protein[\"modifications\"] = modifications\n        yaml_dict = {\"version\": 1, \"sequences\": [{\"protein\": protein}]}\n\n        constraints = []\n        if cyclic and len(sequence) >= 2:\n            if cyclic_bond_type == \"head_to_tail\":\n                constraints.append({\"bond\": {\n                    \"atom1\": [\"A\", 1, \"N\"],\n                    \"atom2\": [\"A\", len(sequence), \"C\"],\n                    \"bond_type\": \"covalent\",\n                }})\n            elif cyclic_bond_type == \"thioether\":\n                pos1 = int(crosslink_residue1) if crosslink_residue1 else 1\n                pos2 = int(crosslink_residue2) if crosslink_residue2 else len(sequence)\n                for p in (pos1, pos2):\n                    if not (1 <= p <= len(sequence)):\n                        raise ValueError(f\"{safe}: crosslink position {p} out of range 1..{len(sequence)}\")\n                    if RESIDUE_DB.get(sequence[p-1], {}).get(\"side_chain_atom\") not in (\"SG\", \"S\"):\n                        raise ValueError(f\"{safe}: residue {sequence[p-1]} at position {p} cannot form a thioether bond (needs Cys)\")\n                constraints.append({\"bond\": {\n                    \"atom1\": [\"A\", pos1, \"SG\"],\n                    \"atom2\": [\"A\", pos2, \"SG\"],\n                    \"bond_type\": \"covalent\",\n                }})\n            else:\n                raise ValueError(f\"Unknown cyclic_bond_type: {cyclic_bond_type} (use head_to_tail or thioether)\")\n        if constraints:\n            yaml_dict[\"constraints\"] = constraints\n\n        try:\n            import yaml as _yaml\n            yaml_text = _yaml.dump(yaml_dict, default_flow_style=False, sort_keys=False)\n        except ImportError:\n            yaml_text = json.dumps(yaml_dict, indent=2)\n\n        path = os.path.join(output_dir, f\"{safe}.yaml\")\n        with open(path, \"w\") as f:\n            f.write(yaml_text)\n        yaml_paths[safe] = path\n\n    result = {\n        \"yaml_dir\": os.path.abspath(output_dir),\n        \"yaml_paths\": yaml_paths,\n        \"num_yamls\": len(yaml_paths),\n        \"peptide_ids\": list(yaml_paths.keys()),\n        \"skipped\": skipped,\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "peptides_to_boltz_yamls",
+        "cyclic": true,
+        "cyclic_bond_type": "head_to_tail",
+        "max_peptides": 1,
+        "output_dir": "~/workspace/data/peptide-results/pp-s0240/boltz_yaml",
+        "prefix": "inhibitor12"
+      },
+      "ref": "custom:node_9f3b7c2d",
+      "title": "Peptide: Sequences to Boltz YAMLs",
+      "kind": "script",
+      "label": "Peptide: Sequences to Boltz YAMLs",
+      "origin": "custom:node_9f3b7c2d",
+      "language": "python",
+      "in": [
+        {
+          "id": "peptides",
+          "name": "peptides",
+          "dtype": "list",
+          "description": "[\"ACDEK\", \"MKTGC\"] or {\"p1\": \"ACDEK\"} or hit records [{peptide, ...}] - peptides to write YAMLs for",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "out/peptides/boltz_yaml - directory the {id}.yaml files are written into",
+          "role": "sink"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "bool",
+          "description": "false - apply a cyclisation/crosslink covalent constraint to every peptide",
+          "role": "param"
+        },
+        {
+          "id": "cyclic_bond_type",
+          "name": "cyclic_bond_type",
+          "dtype": "string",
+          "description": "head_to_tail - head_to_tail | thioether (thioether bonds two Cys side-chain sulfurs)",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue1",
+          "name": "crosslink_residue1",
+          "dtype": "int",
+          "description": "1 - first crosslinked position, 1-based (thioether only; 0 = first residue)",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue2",
+          "name": "crosslink_residue2",
+          "dtype": "int",
+          "description": "0 - second crosslinked position, 1-based (thioether only; 0 = last residue)",
+          "role": "param"
+        },
+        {
+          "id": "prefix",
+          "name": "prefix",
+          "dtype": "string",
+          "description": "pep - filename/id prefix used when a peptide has no id",
+          "role": "param"
+        },
+        {
+          "id": "max_peptides",
+          "name": "max_peptides",
+          "dtype": "int",
+          "description": "0 - cap the number of YAMLs written (0 = all)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "yaml_dir",
+          "name": "yaml_dir",
+          "dtype": "file",
+          "description": "/abs/out/peptides/boltz_yaml - directory of YAMLs; wire to 'Boltz: Predict' YAML_PATH"
+        },
+        {
+          "id": "yaml_paths",
+          "name": "yaml_paths",
+          "dtype": "dict",
+          "description": "{\"pep1\": \"out/.../pep1.yaml\"} - peptide id -> YAML file path"
+        },
+        {
+          "id": "num_yamls",
+          "name": "num_yamls",
+          "dtype": "int",
+          "description": "3 - number of YAML files written"
+        },
+        {
+          "id": "peptide_ids",
+          "name": "peptide_ids",
+          "dtype": "list",
+          "description": "[\"pep1\", \"hit1\"] - ids used for the written YAMLs"
+        },
+        {
+          "id": "skipped",
+          "name": "skipped",
+          "dtype": "list",
+          "description": "[] - entries skipped because their sequence was empty"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "out",
+          "name": "out",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 514
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_seq.value",
+      "to": "smiles.sequence"
+    },
+    {
+      "from": "in_seq.value",
+      "to": "seq_ad.sequence"
+    },
+    {
+      "from": "seq_ad.peptides",
+      "to": "yaml.peptides"
+    },
+    {
+      "from": "yaml.yaml_dir",
+      "to": "predict.YAML_PATH"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

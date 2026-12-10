@@ -1,0 +1,1375 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24c2103a5e04d2e",
+  "name": "cancer-l0980-tumor-genomic-transcriptomic-charact",
+  "meta": {
+    "created": "2026-12-06T16:12:41.765Z",
+    "modified": "2026-12-06T16:12:41.765Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "wgs_bwa_mem_alignment",
+      "ref": "custom:wgs_bwa_mem_alignment",
+      "title": "WGS: BWA-MEM Alignment",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nREF_GENOME=\"hg38.fa\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/aligned\"\nREAD_GROUP=\"@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\noutput_bam=\"$OUTPUT_DIR/${SAMPLE_ID}.bam\"\nbwa_log=\"$OUTPUT_DIR/${SAMPLE_ID}_bwa.log\"\nflagstat_file=\"$OUTPUT_DIR/${SAMPLE_ID}_flagstat.txt\"\n\necho \"Running BWA-MEM alignment for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" \"$FASTQ_R2\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nelse\n    bwa mem -t \"$THREADS\" -R \"$READ_GROUP\" \"$REF_GENOME\" \"$FASTQ_R1\" 2> \"$bwa_log\" \\\n        | samtools sort -@ \"$THREADS\" -o \"$output_bam\"\nfi\n\nif [ ! -s \"$output_bam\" ]; then\n    echo \"ERROR: BAM file is empty! BWA may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$output_bam\"\nsamtools flagstat \"$output_bam\" > \"$flagstat_file\"\n\necho \"BWA-MEM alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=$output_bam\"\necho \"__BASH_OUTPUT__ flagstat_file=$flagstat_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_bwa_mem_alignment",
+        "SAMPLE_ID": "demo_sample",
+        "READ_GROUP": "@RG\\tID:demo\\tSM:demo_sample",
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/results/T0980/wgs_bwa_mem_alignment"
+      },
+      "desc": "WGS: BWA-MEM Alignment \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "WGS: BWA-MEM Alignment",
+      "origin": "custom:wgs_bwa_mem_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/aligned",
+          "role": "sink"
+        },
+        {
+          "id": "READ_GROUP",
+          "name": "READ_GROUP",
+          "dtype": "string",
+          "description": "@RG\\tID:sample\\tPL:ILLUMINA\\tSM:sample",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample.bam"
+        },
+        {
+          "id": "flagstat_file",
+          "name": "flagstat_file",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample_flagstat.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/aligned"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "wgs_mark_duplicates",
+      "ref": "custom:wgs_mark_duplicates",
+      "title": "WGS: Mark Duplicates",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nINPUT_BAM=\"out/wgs/aligned/sample.bam\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/wgs/dedup\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ndedup_bam=\"$OUTPUT_DIR/${SAMPLE_ID}_dedup.bam\"\nmetrics_file=\"$OUTPUT_DIR/${SAMPLE_ID}_dup_metrics.txt\"\n\necho \"Running MarkDuplicatesSpark...\"\ngatk MarkDuplicatesSpark -I \"$INPUT_BAM\" -O \"$dedup_bam\" \\\n    -M \"$metrics_file\" --spark-master \"local[${THREADS}]\"\n\nif [ ! -s \"$dedup_bam\" ]; then\n    echo \"ERROR: Dedup BAM is empty! MarkDuplicatesSpark may have failed.\" >&2\n    exit 1\nfi\n\nsamtools index \"$dedup_bam\"\n\necho \"MarkDuplicates completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ dedup_bam=$dedup_bam\"\necho \"__BASH_OUTPUT__ metrics_file=$metrics_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_mark_duplicates",
+        "SAMPLE_ID": "demo_sample",
+        "THREADS": 4,
+        "OUTPUT_DIR": "~/workspace/results/T0980/wgs_mark_duplicates"
+      },
+      "desc": "WGS: Mark Duplicates \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "WGS: Mark Duplicates",
+      "origin": "custom:wgs_mark_duplicates",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/wgs/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/dedup",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "dedup_bam",
+          "name": "dedup_bam",
+          "dtype": "file",
+          "description": "out/wgs/dedup/sample_dedup.bam"
+        },
+        {
+          "id": "metrics_file",
+          "name": "metrics_file",
+          "dtype": "file",
+          "description": "out/wgs/dedup/sample_dup_metrics.txt"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/dedup"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "wgs_somatic_variant_calling_",
+      "ref": "custom:wgs_somatic_variant_calling_mutect2",
+      "title": "WGS: Somatic Variant Calling (Mutect2)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nTUMOR_BAM=\"out/wgs/recalibrated/tumor_bqsr.bam\"\nNORMAL_BAM=\"out/wgs/recalibrated/normal_bqsr.bam\"\nNORMAL_SAMPLE=\"normal\"\nREF_GENOME=\"hg38.fa\"\nGNOMAD_RESOURCE=\"\"\nPON_FILE=\"\"\nINTERVALS=\"\"\nOUTPUT_DIR=\"out/wgs/somatic\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nraw_vcf=\"$OUTPUT_DIR/somatic_variants.vcf.gz\"\nf1r2_tar=\"$OUTPUT_DIR/f1r2.tar.gz\"\n\n# Build Mutect2 arguments (the sample NOT listed in --normal-sample is the tumor)\nmutect_args=(Mutect2 -R \"$REF_GENOME\" -I \"$TUMOR_BAM\" -I \"$NORMAL_BAM\" \\\n    --normal-sample \"$NORMAL_SAMPLE\" \\\n    --native-pair-hmm-threads \"$THREADS\" -O \"$raw_vcf\" --f1r2-tar-gz \"$f1r2_tar\")\nif [ -n \"${GNOMAD_RESOURCE:-}\" ]; then\n    mutect_args+=(--germline-resource \"$GNOMAD_RESOURCE\")\nfi\nif [ -n \"${PON_FILE:-}\" ]; then\n    mutect_args+=(--panel-of-normals \"$PON_FILE\")\nfi\nif [ -n \"${INTERVALS:-}\" ]; then\n    mutect_args+=(-L \"$INTERVALS\")\nfi\n\necho \"Running Mutect2...\"\ngatk \"${mutect_args[@]}\"\n\nif [ ! -s \"$raw_vcf\" ]; then\n    echo \"ERROR: VCF is empty! Mutect2 may have failed.\" >&2\n    exit 1\nfi\n\nvariant_count=$(grep -vc \"^#\" \"$raw_vcf\")\necho \"Mutect2 found $variant_count raw somatic variants\"\n\n# Output variables\necho \"__BASH_OUTPUT__ raw_vcf=$raw_vcf\"\necho \"__BASH_OUTPUT__ f1r2_tar=$f1r2_tar\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_somatic_variant_calling_mutect2",
+        "THREADS": 4,
+        "OUTPUT_DIR": "~/workspace/results/T0980/wgs_somatic_variant_calling_mu",
+        "NORMAL_SAMPLE": "NORMAL"
+      },
+      "desc": "WGS: Somatic Variant Calling (Mutect2) \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "WGS: Somatic Variant Calling (Mutect2)",
+      "origin": "custom:wgs_somatic_variant_calling_mutect2",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TUMOR_BAM",
+          "name": "TUMOR_BAM",
+          "dtype": "file",
+          "description": "out/wgs/recalibrated/tumor_bqsr.bam",
+          "role": "data"
+        },
+        {
+          "id": "NORMAL_BAM",
+          "name": "NORMAL_BAM",
+          "dtype": "file",
+          "description": "out/wgs/recalibrated/normal_bqsr.bam",
+          "role": "data"
+        },
+        {
+          "id": "NORMAL_SAMPLE",
+          "name": "NORMAL_SAMPLE",
+          "dtype": "string",
+          "description": "normal (SM sample name of the normal BAM)",
+          "role": "param"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "GNOMAD_RESOURCE",
+          "name": "GNOMAD_RESOURCE",
+          "dtype": "any",
+          "description": "data/af-only-gnomad.hg38.vcf.gz (optional)",
+          "role": "data"
+        },
+        {
+          "id": "PON_FILE",
+          "name": "PON_FILE",
+          "dtype": "file",
+          "description": "data/1000g_pon.hg38.vcf.gz (optional)",
+          "role": "data"
+        },
+        {
+          "id": "INTERVALS",
+          "name": "INTERVALS",
+          "dtype": "any",
+          "description": "intervals.interval_list (optional, empty = whole genome)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/somatic",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "raw_vcf",
+          "name": "raw_vcf",
+          "dtype": "file",
+          "description": "out/wgs/somatic/somatic_variants.vcf.gz"
+        },
+        {
+          "id": "f1r2_tar",
+          "name": "f1r2_tar",
+          "dtype": "any",
+          "description": "out/wgs/somatic/f1r2.tar.gz"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/somatic"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 320
+      }
+    },
+    {
+      "id": "wgs_filter_somatic_variants_",
+      "ref": "custom:wgs_filter_somatic_variants_filtermutectcalls",
+      "title": "WGS: Filter Somatic Variants (FilterMutectCalls)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nRAW_VCF=\"out/wgs/somatic/somatic_variants.vcf.gz\"\nREF_GENOME=\"hg38.fa\"\nCONTAMINATION_TABLE=\"\"\nREAD_ORIENTATION_MODEL=\"\"\nOUTPUT_DIR=\"out/wgs/somatic\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nfiltered_vcf=\"$OUTPUT_DIR/filtered_somatic.vcf.gz\"\n\nif [ ! -f \"$RAW_VCF\" ]; then\n    echo \"ERROR: Raw VCF not found: $RAW_VCF\" >&2\n    exit 1\nfi\n\n# Build FilterMutectCalls arguments\nfilter_args=(FilterMutectCalls -V \"$RAW_VCF\" -R \"$REF_GENOME\" -O \"$filtered_vcf\")\nif [ -n \"${CONTAMINATION_TABLE:-}\" ]; then\n    filter_args+=(--contamination-table \"$CONTAMINATION_TABLE\")\nfi\nif [ -n \"${READ_ORIENTATION_MODEL:-}\" ]; then\n    filter_args+=(--ob-priors \"$READ_ORIENTATION_MODEL\")\nfi\n\necho \"Running FilterMutectCalls...\"\ngatk \"${filter_args[@]}\"\n\nif [ ! -s \"$filtered_vcf\" ]; then\n    echo \"ERROR: Filtered VCF is empty!\" >&2\n    exit 1\nfi\n\nvariant_count=$(grep -vc \"^#\" \"$filtered_vcf\")\necho \"Filtered somatic variants: $variant_count\"\n\n# Output variables\necho \"__BASH_OUTPUT__ filtered_vcf=$filtered_vcf\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "wgs_filter_somatic_variants",
+        "OUTPUT_DIR": "~/workspace/results/T0980/wgs_filter_somatic_variants_fi"
+      },
+      "desc": "WGS: Filter Somatic Variants (FilterMutectCalls) \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "WGS: Filter Somatic Variants (FilterMutectCalls)",
+      "origin": "custom:wgs_filter_somatic_variants_filtermutectcalls",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "RAW_VCF",
+          "name": "RAW_VCF",
+          "dtype": "file",
+          "description": "out/wgs/somatic/somatic_variants.vcf.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "CONTAMINATION_TABLE",
+          "name": "CONTAMINATION_TABLE",
+          "dtype": "table",
+          "description": "out/wgs/somatic/contamination.table (optional)",
+          "role": "data"
+        },
+        {
+          "id": "READ_ORIENTATION_MODEL",
+          "name": "READ_ORIENTATION_MODEL",
+          "dtype": "any",
+          "description": "out/wgs/somatic/read_orientation_model.tar.gz (optional)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/somatic",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "filtered_vcf",
+          "name": "filtered_vcf",
+          "dtype": "file",
+          "description": "out/wgs/somatic/filtered_somatic.vcf.gz"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/somatic"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 242
+      }
+    },
+    {
+      "id": "wgs_somatic_annotation_funco",
+      "ref": "custom:wgs_somatic_annotation_funcotator",
+      "title": "WGS: Somatic Annotation (Funcotator)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-wgs-biostudio}\"\nVCF=\"out/wgs/somatic/tumor_filtered.vcf.gz\"\nREF_GENOME=\"hg38.fa\"\nDATA_SOURCES=\"funcotator_ds\"\nREF_VERSION=\"hg38\"\nOUTPUT_FORMAT=\"VCF\"\nOUTPUT_DIR=\"out/wgs/funcotator\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nif [ ! -d \"$DATA_SOURCES\" ]; then\n    echo \"ERROR: Funcotator datasource directory not found: $DATA_SOURCES\" >&2\n    echo \"Download once with:\" >&2\n    echo \"  gatk FuncotatorDataSourceDownloader --somatic --validate-sha256 --hg38 --extract-after-download -O $DATA_SOURCES\" >&2\n    echo \"See RESOURCES.md for direct links.\" >&2\n    exit 1\nfi\n\nbase=$(basename \"$VCF\" .vcf.gz); base=$(basename \"$base\" .vcf)\nif [ \"$OUTPUT_FORMAT\" = \"MAF\" ]; then\n    out_file=\"$OUTPUT_DIR/${base}.funcotated.maf\"\nelse\n    out_file=\"$OUTPUT_DIR/${base}.funcotated.vcf\"\nfi\n\necho \"Running Funcotator on $VCF ($REF_VERSION, $OUTPUT_FORMAT)...\"\ngatk Funcotator -R \"$REF_GENOME\" -V \"$VCF\" -O \"$out_file\" \\\n    --ref-version \"$REF_VERSION\" \\\n    --data-sources-path \"$DATA_SOURCES\" \\\n    --output-file-format \"$OUTPUT_FORMAT\"\n\necho \"Funcotator completed: $out_file\"\n\n# Output variables\necho \"__BASH_OUTPUT__ funcotated_file=$out_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "wgs_somatic_annotation_funcotator",
+        "OUTPUT_DIR": "~/workspace/results/T0980/wgs_somatic_annotation_funcota"
+      },
+      "desc": "WGS: Somatic Annotation (Funcotator) \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "WGS: Somatic Annotation (Funcotator)",
+      "origin": "custom:wgs_somatic_annotation_funcotator",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "wgs-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "VCF",
+          "name": "VCF",
+          "dtype": "file",
+          "description": "out/wgs/somatic/tumor_filtered.vcf.gz",
+          "role": "data"
+        },
+        {
+          "id": "REF_GENOME",
+          "name": "REF_GENOME",
+          "dtype": "file",
+          "description": "hg38.fa",
+          "role": "data"
+        },
+        {
+          "id": "DATA_SOURCES",
+          "name": "DATA_SOURCES",
+          "dtype": "any",
+          "description": "funcotator_ds (datasource bundle dir, see RESOURCES.md)",
+          "role": "data"
+        },
+        {
+          "id": "REF_VERSION",
+          "name": "REF_VERSION",
+          "dtype": "any",
+          "description": "hg38 or hg19",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_FORMAT",
+          "name": "OUTPUT_FORMAT",
+          "dtype": "any",
+          "description": "VCF or MAF",
+          "role": "sink"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/wgs/funcotator",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "funcotated_file",
+          "name": "funcotated_file",
+          "dtype": "file",
+          "description": "out/wgs/funcotator/tumor_filtered.funcotated.vcf"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/wgs/funcotator"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "hisat2_alignment",
+      "ref": "custom:hisat2_alignment",
+      "title": "HISAT2 Alignment",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "STRANDNESS": "FR",
+        "THREADS": 2,
+        "OUTPUT_BAM": "~/workspace/results/T0980/hisat2_alignment.txt"
+      },
+      "desc": "HISAT2 Alignment \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 692
+      }
+    },
+    {
+      "id": "featurecounts_read_quantific",
+      "ref": "custom:featurecounts_read_quantification",
+      "title": "featureCounts \u2014 Read Quantification",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "STRANDNESS": "FR",
+        "THREADS": 2,
+        "OUTPUT_COUNTS": "~/workspace/results/T0980/featurecounts_read_quantificat.txt",
+        "PAIRED_END": "true"
+      },
+      "desc": "featureCounts \u2014 Read Quantification \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 510
+      }
+    },
+    {
+      "id": "deseq2_differential_expressi",
+      "ref": "custom:deseq2_differential_expression",
+      "title": "DESeq2 \u2014 Differential Expression",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nCOUNTS_MATRIX=\"out/processed/counts_matrix.csv\"\nSAMPLE_INFO=\"data/sample_info.csv\"\nOUTPUT_DIR=\"out/deseq2\"\nDESIGN=\"~ dexamethasone\"\nREF_COL=\"dexamethasone\"\nREF_LEVEL=\"untreated\"\nTREATED_LEVEL=\"treated\"\nALPHA=0.05\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nresults_file=\"$OUTPUT_DIR/results.csv\"\nsig_file=\"$OUTPUT_DIR/significant_results.csv\"\n\necho \"Running DESeq2 differential expression (design: $DESIGN)...\"\nRscript - \"$COUNTS_MATRIX\" \"$SAMPLE_INFO\" \"$results_file\" \"$sig_file\" \"$DESIGN\" \"$REF_COL\" \"$REF_LEVEL\" \"$TREATED_LEVEL\" \"$ALPHA\" <<'RS'\nargs <- commandArgs(trailingOnly = TRUE)\nCOUNTS_MATRIX <- args[1]\nSAMPLE_INFO <- args[2]\nresults_file <- args[3]\nsig_file <- args[4]\nDESIGN <- args[5]\nREF_COL <- args[6]\nREF_LEVEL <- args[7]\nTREATED_LEVEL <- args[8]\nALPHA <- as.numeric(args[9])\n\nlibrary(DESeq2)\n\ncounts_data <- read.csv(COUNTS_MATRIX, row.names = 1, check.names = FALSE)\ncolData <- read.csv(SAMPLE_INFO, row.names = 1, check.names = FALSE)\n\ncommon <- intersect(colnames(counts_data), rownames(colData))\ncounts_data <- counts_data[, common, drop = FALSE]\ncolData <- colData[common, , drop = FALSE]\ncolData[[REF_COL]] <- relevel(factor(colData[[REF_COL]]), ref = REF_LEVEL)\n\ndds <- DESeqDataSetFromMatrix(countData = round(as.matrix(counts_data)),\n                              colData = colData,\n                              design = as.formula(DESIGN))\ndds <- DESeq(dds)\nres <- results(dds, contrast = c(REF_COL, TREATED_LEVEL, REF_LEVEL), alpha = ALPHA)\nres_df <- as.data.frame(res)\nres_df$gene <- rownames(res_df)\nres_sig <- res_df[which(res_df$padj < ALPHA), ]\n\nwrite.csv(res_df, file = results_file, row.names = FALSE)\nwrite.csv(res_sig, file = sig_file, row.names = FALSE)\ncat(\"DESeq2:\", nrow(res_df), \"total,\", nrow(res_sig), \"significant\\n\")\nRS\n\nif [ ! -s \"$results_file\" ]; then\n    echo \"ERROR: DESeq2 results file is empty! DESeq2 may have failed.\" >&2\n    exit 1\nfi\n\necho \"DESeq2 completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ results_file=$results_file\"\necho \"__BASH_OUTPUT__ significant_file=$sig_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "deseq2_differential_expression",
+        "ALPHA": 0.1,
+        "OUTPUT_DIR": "~/workspace/results/T0980/deseq2_differential_expression",
+        "TREATED_LEVEL": "treated",
+        "DESIGN": "~group",
+        "REF_COL": "group"
+      },
+      "desc": "DESeq2 \u2014 Differential Expression \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "DESeq2 \u2014 Differential Expression",
+      "origin": "custom:deseq2_differential_expression",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "COUNTS_MATRIX",
+          "name": "COUNTS_MATRIX",
+          "dtype": "file",
+          "description": "out/processed/counts_matrix.csv",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_INFO",
+          "name": "SAMPLE_INFO",
+          "dtype": "file",
+          "description": "data/sample_info.csv",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/deseq2",
+          "role": "sink"
+        },
+        {
+          "id": "DESIGN",
+          "name": "DESIGN",
+          "dtype": "any",
+          "description": "~ dexamethasone",
+          "role": "data"
+        },
+        {
+          "id": "REF_COL",
+          "name": "REF_COL",
+          "dtype": "any",
+          "description": "dexamethasone",
+          "role": "data"
+        },
+        {
+          "id": "REF_LEVEL",
+          "name": "REF_LEVEL",
+          "dtype": "any",
+          "description": "untreated",
+          "role": "data"
+        },
+        {
+          "id": "TREATED_LEVEL",
+          "name": "TREATED_LEVEL",
+          "dtype": "any",
+          "description": "treated",
+          "role": "data"
+        },
+        {
+          "id": "ALPHA",
+          "name": "ALPHA",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "results_file",
+          "name": "results_file",
+          "dtype": "file",
+          "description": "out/deseq2/results.csv"
+        },
+        {
+          "id": "significant_file",
+          "name": "significant_file",
+          "dtype": "file",
+          "description": "out/deseq2/significant_results.csv"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/deseq2"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 294
+      }
+    },
+    {
+      "id": "enrichr_enrich",
+      "ref": "custom:node_c90cffe6",
+      "title": "Enrichr \u2014 Enrich",
+      "params": {
+        "code": "def enrichr_enrich(gene_list='', library='GO_Biological_Process_2023'):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n    def _as_list(v):\n        if isinstance(v, (list, tuple)):\n            return list(v)\n        s = str(v).strip()\n        if not s:\n            return []\n        if s.startswith(\"[\"):\n            return _json.loads(s)\n        return [x.strip() for x in s.split(\",\") if x.strip()]\n\n    kwargs = {}\n    kwargs[\"gene_list\"] = _as_list(gene_list)\n    kwargs[\"library\"] = library\n\n    res = execute_database_operation(\"enrichr\", \"enrich\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('gene_list', 'library') if k in globals()}\n_res = enrichr_enrich(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "enrichr_enrich",
+        "library": "ChEA_2022"
+      },
+      "desc": "Enrichr \u2014 Enrich \u2014 T0980 stage node",
+      "kind": "script",
+      "label": "Enrichr \u2014 Enrich",
+      "origin": "custom:node_c90cffe6",
+      "language": "python",
+      "in": [
+        {
+          "id": "gene_list",
+          "name": "gene_list",
+          "dtype": "list",
+          "description": "gene_list parameter",
+          "role": "data"
+        },
+        {
+          "id": "library",
+          "name": "library",
+          "dtype": "string",
+          "description": "library parameter",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from Enrichr.enrich"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_fastq_r1",
+      "ref": "sys:data:string",
+      "title": "input_FASTQ_R1",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R1.fastq"
+      },
+      "desc": "input_FASTQ_R1 \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_FASTQ_R1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_fastq_r2",
+      "ref": "sys:data:string",
+      "title": "input_FASTQ_R2",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_wgs_R2.fastq"
+      },
+      "desc": "input_FASTQ_R2 \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_FASTQ_R2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "id": "input_ref_genome",
+      "ref": "sys:data:string",
+      "title": "input_REF_GENOME",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "desc": "input_REF_GENOME \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_REF_GENOME",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "id": "input_ref_genome_2",
+      "ref": "sys:data:string",
+      "title": "input_REF_GENOME",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "desc": "input_REF_GENOME \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_REF_GENOME",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "id": "input_ref_genome_3",
+      "ref": "sys:data:string",
+      "title": "input_REF_GENOME",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "desc": "input_REF_GENOME \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_REF_GENOME",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "id": "input_ref_genome_4",
+      "ref": "sys:data:string",
+      "title": "input_REF_GENOME",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "desc": "input_REF_GENOME \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_REF_GENOME",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 690
+      }
+    },
+    {
+      "id": "input_ref_genome_5",
+      "ref": "sys:data:string",
+      "title": "input_REF_GENOME",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "desc": "input_REF_GENOME \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_REF_GENOME",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 828
+      }
+    },
+    {
+      "id": "input_trimmed_fastq_r1",
+      "ref": "sys:data:string",
+      "title": "input_TRIMMED_FASTQ_R1",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R1.fastq"
+      },
+      "desc": "input_TRIMMED_FASTQ_R1 \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_TRIMMED_FASTQ_R1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 966
+      }
+    },
+    {
+      "id": "input_trimmed_fastq_r2",
+      "ref": "sys:data:string",
+      "title": "input_TRIMMED_FASTQ_R2",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R2.fastq"
+      },
+      "desc": "input_TRIMMED_FASTQ_R2 \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_TRIMMED_FASTQ_R2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1104
+      }
+    },
+    {
+      "id": "input_genome_gtf",
+      "ref": "sys:data:string",
+      "title": "input_GENOME_GTF",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/demo_rnaseq.gtf"
+      },
+      "desc": "input_GENOME_GTF \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_GENOME_GTF",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1242
+      }
+    },
+    {
+      "id": "input_sample_info",
+      "ref": "sys:data:string",
+      "title": "input_SAMPLE_INFO",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/sample_info.csv"
+      },
+      "desc": "input_SAMPLE_INFO \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_SAMPLE_INFO",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1380
+      }
+    },
+    {
+      "id": "input_design",
+      "ref": "sys:data:string",
+      "title": "input_DESIGN",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/sample_info.csv"
+      },
+      "desc": "input_DESIGN \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_DESIGN",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1518
+      }
+    },
+    {
+      "id": "input_ref_col",
+      "ref": "sys:data:string",
+      "title": "input_REF_COL",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/transcripts.fa"
+      },
+      "desc": "input_REF_COL \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_REF_COL",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1656
+      }
+    },
+    {
+      "id": "input_ref_level",
+      "ref": "sys:data:string",
+      "title": "input_REF_LEVEL",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/transcripts.fa"
+      },
+      "desc": "input_REF_LEVEL \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "input_REF_LEVEL",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1794
+      }
+    },
+    {
+      "id": "env_wgs",
+      "ref": "sys:data:string",
+      "title": "env_wgs-biostudio",
+      "params": {
+        "value": "wgs-biostudio"
+      },
+      "desc": "env_wgs-biostudio \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "env_wgs-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1932
+      }
+    },
+    {
+      "id": "env_rna",
+      "ref": "sys:data:string",
+      "title": "env_rna-biostudio",
+      "params": {
+        "value": "rna-biostudio"
+      },
+      "desc": "env_rna-biostudio \u2014 T0980 stage node",
+      "kind": "tool",
+      "label": "env_rna-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 2070
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_fastq_r1.value",
+      "to": "wgs_bwa_mem_alignment.FASTQ_R1"
+    },
+    {
+      "from": "input_fastq_r2.value",
+      "to": "wgs_bwa_mem_alignment.FASTQ_R2"
+    },
+    {
+      "from": "input_ref_genome.value",
+      "to": "wgs_bwa_mem_alignment.REF_GENOME"
+    },
+    {
+      "from": "wgs_bwa_mem_alignment.output_bam",
+      "to": "wgs_mark_duplicates.INPUT_BAM"
+    },
+    {
+      "from": "input_ref_genome_3.value",
+      "to": "wgs_somatic_variant_calling_.REF_GENOME"
+    },
+    {
+      "from": "wgs_somatic_variant_calling_.raw_vcf",
+      "to": "wgs_filter_somatic_variants_.RAW_VCF"
+    },
+    {
+      "from": "input_ref_genome_4.value",
+      "to": "wgs_filter_somatic_variants_.REF_GENOME"
+    },
+    {
+      "from": "wgs_filter_somatic_variants_.filtered_vcf",
+      "to": "wgs_somatic_annotation_funco.VCF"
+    },
+    {
+      "from": "input_ref_genome_5.value",
+      "to": "wgs_somatic_annotation_funco.REF_GENOME"
+    },
+    {
+      "from": "input_trimmed_fastq_r1.value",
+      "to": "hisat2_alignment.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "input_trimmed_fastq_r2.value",
+      "to": "hisat2_alignment.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hisat2_alignment.output_bam",
+      "to": "featurecounts_read_quantific.INPUT_BAM"
+    },
+    {
+      "from": "input_genome_gtf.value",
+      "to": "featurecounts_read_quantific.GENOME_GTF"
+    },
+    {
+      "from": "featurecounts_read_quantific.output_counts",
+      "to": "deseq2_differential_expressi.COUNTS_MATRIX"
+    },
+    {
+      "from": "input_sample_info.value",
+      "to": "deseq2_differential_expressi.SAMPLE_INFO"
+    },
+    {
+      "from": "input_ref_level.value",
+      "to": "deseq2_differential_expressi.REF_LEVEL"
+    },
+    {
+      "from": "deseq2_differential_expressi.significant_file",
+      "to": "enrichr_enrich.gene_list"
+    },
+    {
+      "from": "env_wgs.value",
+      "to": "wgs_bwa_mem_alignment.CONDA_ENV"
+    },
+    {
+      "from": "env_wgs.value",
+      "to": "wgs_mark_duplicates.CONDA_ENV"
+    },
+    {
+      "from": "env_wgs.value",
+      "to": "wgs_somatic_variant_calling_.CONDA_ENV"
+    },
+    {
+      "from": "env_wgs.value",
+      "to": "wgs_filter_somatic_variants_.CONDA_ENV"
+    },
+    {
+      "from": "env_wgs.value",
+      "to": "wgs_somatic_annotation_funco.CONDA_ENV"
+    },
+    {
+      "from": "env_rna.value",
+      "to": "hisat2_alignment.CONDA_ENV"
+    },
+    {
+      "from": "env_rna.value",
+      "to": "featurecounts_read_quantific.CONDA_ENV"
+    },
+    {
+      "from": "env_rna.value",
+      "to": "deseq2_differential_expressi.CONDA_ENV"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,659 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249ca081c6dd3d7",
+  "name": "kinase-interaction-stability",
+  "meta": {
+    "created": "2026-12-06T05:18:26.844Z",
+    "modified": "2026-12-06T05:18:26.844Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: kinase-complex topology (PDB)",
+      "id": "in_top",
+      "params": {
+        "value": "~/workspace/data/md-demo/kinase_complex.pdb"
+      },
+      "ref": "sys:data:string",
+      "title": "kinase_complex.pdb",
+      "kind": "tool",
+      "label": "kinase_complex.pdb",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: 200 ns trajectory (100 frames)",
+      "id": "in_traj",
+      "params": {
+        "value": "~/workspace/data/md-demo/kinase_complex.xtc"
+      },
+      "ref": "sys:data:string",
+      "title": "kinase_complex.xtc",
+      "kind": "tool",
+      "label": "kinase_complex.xtc",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Load trajectory metadata",
+      "id": "load",
+      "params": {
+        "code": "def md_load_trajectory_info(topology=\"\", trajectory=\"\", out_report=\"md_info.json\", out_summary=\"md_summary.csv\"):\n    \"\"\"Load a topology and optional trajectory with MDAnalysis and write frame, atom, residue, segment, time, and unit metadata.\"\"\"\n    import os, json\n    import pandas as pd\n    import MDAnalysis as mda\n    if not topology or not os.path.isfile(topology):\n        raise ValueError(f\"topology is not a file: {topology!r}; wire a PDB/PSF/GRO topology\")\n    if trajectory and not os.path.isfile(trajectory):\n        raise ValueError(f\"trajectory is not a file: {trajectory!r}; omit it for a single-structure topology or wire an existing file\")\n    progress(10, \"loading topology and trajectory\")\n    u = mda.Universe(topology, trajectory) if trajectory else mda.Universe(topology)\n    if len(u.atoms) == 0:\n        raise ValueError(\"loaded system contains zero atoms; check that the topology is a supported structure format\")\n    n_frames = len(u.trajectory)\n    times = []\n    for ts in u.trajectory:\n        try: times.append(float(ts.time))\n        except Exception: times.append(float(ts.frame))\n    if len(times) > 1 and max(times) > min(times):\n        diffs = [times[i+1]-times[i] for i in range(len(times)-1)]\n        dt_ps = sorted(diffs)[len(diffs)//2]\n        duration_ps = max(times)-min(times)\n    else:\n        dt_ps = 0.0\n        duration_ps = float(max(n_frames-1, 0))\n    counts = {}\n    for label, sel in ((\"protein_atoms\",\"protein\"),(\"backbone_atoms\",\"backbone\"),(\"ca_atoms\",\"name CA\")):\n        try: counts[label] = int(len(u.select_atoms(sel)))\n        except Exception: counts[label] = 0\n    units = dict(getattr(u.trajectory, \"units\", {}) or {})\n    report = {\n        \"topology\": os.path.abspath(topology), \"trajectory\": os.path.abspath(trajectory) if trajectory else None,\n        \"n_atoms\": int(len(u.atoms)), \"n_residues\": int(len(u.residues)), \"n_segments\": int(len(u.segments)),\n        \"n_frames\": int(n_frames), \"times_ps\": times[:20], \"time_min_ps\": min(times) if times else 0.0,\n        \"time_max_ps\": max(times) if times else 0.0, \"dt_ps\": float(dt_ps), \"duration_ps\": float(duration_ps),\n        \"mdanalysis_length_unit\": units.get(\"length\", \"Angstrom\"), \"mdanalysis_time_unit\": units.get(\"time\", \"ps\"),\n        \"unit_warning\": \"MDAnalysis native PDB/GRO/TRR length units are Angstrom; this pack reports RMSD/RMSF/Rg in nm and labels conversions explicitly.\",\n        \"resnames\": sorted(map(str, set(u.residues.resnames)))[:100], **counts,\n    }\n    out_report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    out_summary_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_summary)\n    os.makedirs(os.path.dirname(out_report_path) or \".\", exist_ok=True)\n    json.dump(report, open(out_report_path, \"w\"), indent=2)\n    row = {k: report[k] for k in (\"topology\",\"trajectory\",\"n_atoms\",\"n_residues\",\"n_segments\",\"n_frames\",\"time_min_ps\",\"time_max_ps\",\"dt_ps\",\"duration_ps\",\"mdanalysis_length_unit\",\"mdanalysis_time_unit\")}\n    pd.DataFrame([row]).to_csv(out_summary_path, index=False)\n    display(report)\n    progress(90, \"metadata written\")\n    return {\"report\": out_report_path, \"summary_table\": out_summary_path, \"n_atoms\": report[\"n_atoms\"], \"n_residues\": report[\"n_residues\"], \"n_frames\": report[\"n_frames\"], \"duration_ps\": report[\"duration_ps\"], \"status\": \"ok\"}",
+        "function_name": "md_load_trajectory_info",
+        "out_report": "~/workspace/data/md-results/md-s0221/traj_report.json",
+        "out_summary": "~/workspace/data/md-results/md-s0221/traj_summary.csv"
+      },
+      "ref": "custom:node_md0001",
+      "title": "MD: Load Trajectory Info",
+      "kind": "script",
+      "label": "MD: Load Trajectory Info",
+      "origin": "custom:node_md0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "topology",
+          "name": "topology",
+          "dtype": "file",
+          "description": "topology PDB/PSF/GRO file",
+          "role": "data"
+        },
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "optional trajectory file; blank for multi-model/single PDB",
+          "role": "data"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "metadata JSON",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "one-row metadata CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "metadata JSON"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "metadata table"
+        },
+        {
+          "id": "n_atoms",
+          "name": "n_atoms",
+          "dtype": "int",
+          "description": "atom count"
+        },
+        {
+          "id": "n_residues",
+          "name": "n_residues",
+          "dtype": "int",
+          "description": "residue count"
+        },
+        {
+          "id": "n_frames",
+          "name": "n_frames",
+          "dtype": "int",
+          "description": "frame count"
+        },
+        {
+          "id": "duration_ps",
+          "name": "duration_ps",
+          "dtype": "float",
+          "description": "trajectory duration in ps"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Contact and hydrogen-bond occupancy between the N- and C-terminal halves",
+      "id": "contacts",
+      "params": {
+        "code": "def md_contacts_hbonds(topology=\"\", trajectory=\"\", selection1=\"protein\", selection2=\"protein\", contact_cutoff_nm=0.45, hbond_distance_nm=0.35, hbond_angle_deg=120.0, start=0, stop=-1, step=1, out_contacts=\"contact_occupancy.csv\", out_hbonds=\"hbond_occupancy.csv\", out_report=\"interaction_report.json\"):\n    \"\"\"Calculate residue/atom contact and hydrogen-bond occupancy over an explicit frame window; occupancy denominators are the analyzed frame count.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    import MDAnalysis as mda\n    from MDAnalysis.lib.distances import distance_array\n    if not topology or not os.path.isfile(topology): raise ValueError(f\"topology is not a file: {topology!r}\")\n    if trajectory and not os.path.isfile(trajectory): raise ValueError(f\"trajectory is not a file: {trajectory!r}\")\n    u=mda.Universe(topology,trajectory) if trajectory else mda.Universe(topology)\n    g1=u.select_atoms(selection1); g2=u.select_atoms(selection2)\n    if len(g1)==0 or len(g2)==0: raise ValueError(\"selection1 or selection2 matched zero atoms\")\n    stop_arg=None if int(stop)<0 else int(stop); cutoff=float(contact_cutoff_nm)*10.0\n    contact_stats={}; frames=[]; times=[]\n    progress(20,\"scanning contacts\")\n    for ts in u.trajectory[int(start):stop_arg:int(step)]:\n        frames.append(int(ts.frame)); times.append(float(getattr(ts,\"time\",ts.frame) or 0.0))\n        d=distance_array(g1.positions,g2.positions)\n        ii,jj=np.where(d<cutoff)\n        for a,b in zip(ii,jj):\n            at1=g1[a]; at2=g2[b]\n            if int(at1.index)==int(at2.index): continue\n            key=tuple(sorted((int(at1.index),int(at2.index))))\n            if key not in contact_stats: contact_stats[key]=[0,1e9,0.0]\n            dd=float(d[a,b]); contact_stats[key][0]+=1; contact_stats[key][1]=min(contact_stats[key][1],dd); contact_stats[key][2]+=dd\n    nf=len(frames)\n    if nf==0: raise ValueError(\"frame slice selected zero frames\")\n    rows=[]\n    for (ia,ib),(cnt,mind,sumd) in sorted(contact_stats.items(), key=lambda kv:(-kv[1][0],kv[0])):\n        a=u.atoms[ia]; b=u.atoms[ib]\n        rows.append({\"atom1_index\":ia,\"atom2_index\":ib,\"atom1\":str(a.name),\"atom2\":str(b.name),\"resid1\":int(a.resid),\"resid2\":int(b.resid),\"resname1\":str(a.resname),\"resname2\":str(b.resname),\"contact_count\":int(cnt),\"frames_analyzed\":nf,\"occupancy\":float(cnt)/nf,\"mean_distance_nm\":sumd/cnt/10.0,\"min_distance_nm\":mind/10.0})\n    cdf=pd.DataFrame(rows)\n    progress(55,\"scanning hydrogen bonds\")\n    hb_rows=[]; hb_warning=None\n    try:\n        from MDAnalysis.analysis.hydrogenbonds.hbond_analysis import HydrogenBondAnalysis as HBA\n        hba=HBA(universe=u,hydrogens_sel=\"name H*\",acceptors_sel=\"name O* or name N*\",donors_sel=\"name N* or name O*\",d_h_cutoff=1.2,d_a_cutoff=float(hbond_distance_nm)*10.0,d_h_a_angle_cutoff=float(hbond_angle_deg),update_selections=False)\n        hba.run(start=int(start),stop=stop_arg,step=int(step))\n        pairs={}\n        for rec in np.asarray(hba.results.hbonds):\n            di,hi,ai=int(rec[1]),int(rec[2]),int(rec[3]); key=(di,hi,ai)\n            pairs[key]=pairs.get(key,0)+1\n        for (di,hi,ai),cnt in sorted(pairs.items(), key=lambda kv:-kv[1]):\n            d=u.atoms[di]; h=u.atoms[hi]; a=u.atoms[ai]\n            hb_rows.append({\"donor_index\":di,\"hydrogen_index\":hi,\"acceptor_index\":ai,\"donor\":str(d.name),\"donor_resid\":int(d.resid),\"donor_resname\":str(d.resname),\"acceptor\":str(a.name),\"acceptor_resid\":int(a.resid),\"acceptor_resname\":str(a.resname),\"count\":int(cnt),\"frames_analyzed\":nf,\"occupancy\":float(cnt)/nf})\n    except Exception as e:\n        hb_warning=f\"hydrogen-bond analysis unavailable or empty: {type(e).__name__}: {e}\"\n    hdf=pd.DataFrame(hb_rows,columns=[\"donor_index\",\"hydrogen_index\",\"acceptor_index\",\"donor\",\"donor_resid\",\"donor_resname\",\"acceptor\",\"acceptor_resid\",\"acceptor_resname\",\"count\",\"frames_analyzed\",\"occupancy\"])\n    report={\"frames_analyzed\":nf,\"frame_numbers\":frames[:50],\"time_window_ps\":[min(times),max(times)] if times else [0,0],\"contact_cutoff_nm\":float(contact_cutoff_nm),\"n_unique_contacts\":int(len(cdf)),\"n_unique_hbonds\":int(len(hdf)),\"hydrogen_bond_donor_acceptor_cutoff_nm\":float(hbond_distance_nm),\"donor_hydrogen_pairing_cutoff_nm\":0.12,\"hydrogen_bond_angle_cutoff_deg\":float(hbond_angle_deg),\"occupancy_denominator\":\"analyzed frames after start/stop/step\",\"hydrogen_bond_warning\":hb_warning,\"length_unit\":\"nm (converted from MDAnalysis Angstrom)\"}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pc=os.path.join(wd,out_contacts); ph=os.path.join(wd,out_hbonds); pr=os.path.join(wd,out_report)\n    cdf.to_csv(pc,index=False); hdf.to_csv(ph,index=False); json.dump(report,open(pr,\"w\"),indent=2)\n    display(report); progress(90,\"interaction occupancy written\")\n    return {\"contact_table\":pc,\"hbond_table\":ph,\"report\":pr,\"n_contacts\":len(cdf),\"n_hbonds\":len(hdf),\"frames_analyzed\":nf,\"status\":\"ok\"}",
+        "function_name": "md_contacts_hbonds",
+        "contact_cutoff_nm": 0.8,
+        "hbond_angle_deg": 150,
+        "hbond_distance_nm": 0.35,
+        "out_contacts": "~/workspace/data/md-results/md-s0221/contacts.csv",
+        "out_hbonds": "~/workspace/data/md-results/md-s0221/hbonds.csv",
+        "out_report": "~/workspace/data/md-results/md-s0221/contacts_report.json",
+        "selection1": "protein and name CA and resid 1-120",
+        "selection2": "protein and name CA and resid 121-240"
+      },
+      "ref": "custom:node_md0003",
+      "title": "MD: Contacts H-bonds",
+      "kind": "script",
+      "label": "MD: Contacts H-bonds",
+      "origin": "custom:node_md0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "topology",
+          "name": "topology",
+          "dtype": "file",
+          "description": "topology file",
+          "role": "data"
+        },
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "optional trajectory",
+          "role": "data"
+        },
+        {
+          "id": "selection1",
+          "name": "selection1",
+          "dtype": "string",
+          "description": "first atom selection",
+          "role": "param"
+        },
+        {
+          "id": "selection2",
+          "name": "selection2",
+          "dtype": "string",
+          "description": "second atom selection",
+          "role": "param"
+        },
+        {
+          "id": "contact_cutoff_nm",
+          "name": "contact_cutoff_nm",
+          "dtype": "float",
+          "description": "contact cutoff nm",
+          "role": "param"
+        },
+        {
+          "id": "hbond_distance_nm",
+          "name": "hbond_distance_nm",
+          "dtype": "float",
+          "description": "donor-acceptor hydrogen-bond cutoff nm; donor-hydrogen pairing uses 1.2 \u00c5 when bonds are absent",
+          "role": "param"
+        },
+        {
+          "id": "hbond_angle_deg",
+          "name": "hbond_angle_deg",
+          "dtype": "float",
+          "description": "minimum D-H-A angle degrees",
+          "role": "param"
+        },
+        {
+          "id": "start",
+          "name": "start",
+          "dtype": "int",
+          "description": "first frame",
+          "role": "param"
+        },
+        {
+          "id": "stop",
+          "name": "stop",
+          "dtype": "int",
+          "description": "exclusive stop; -1 means end",
+          "role": "param"
+        },
+        {
+          "id": "step",
+          "name": "step",
+          "dtype": "int",
+          "description": "stride",
+          "role": "param"
+        },
+        {
+          "id": "out_contacts",
+          "name": "out_contacts",
+          "dtype": "file",
+          "description": "contact occupancy CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_hbonds",
+          "name": "out_hbonds",
+          "dtype": "file",
+          "description": "hydrogen bond occupancy CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "interaction report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "contact_table",
+          "name": "contact_table",
+          "dtype": "table",
+          "description": "contact occupancy table"
+        },
+        {
+          "id": "hbond_table",
+          "name": "hbond_table",
+          "dtype": "table",
+          "description": "hydrogen bond table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "interaction report"
+        },
+        {
+          "id": "n_contacts",
+          "name": "n_contacts",
+          "dtype": "int",
+          "description": "unique contacts"
+        },
+        {
+          "id": "n_hbonds",
+          "name": "n_hbonds",
+          "dtype": "int",
+          "description": "unique hydrogen bonds"
+        },
+        {
+          "id": "frames_analyzed",
+          "name": "frames_analyzed",
+          "dtype": "int",
+          "description": "occupancy denominator"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 294
+      }
+    },
+    {
+      "desc": "Frame-averaged contact-distance and frequency maps with heatmap",
+      "id": "maps",
+      "params": {
+        "code": "def md_contact_distance_maps(topology=\"\", trajectory=\"\", selection=\"name CA\", contact_cutoff_nm=0.8, start=0, stop=-1, step=1, out_distance_map=\"mean_distance_map.csv\", out_frequency_map=\"contact_frequency_map.csv\", out_plot=\"contact_frequency.png\", out_report=\"contact_map_report.json\"):\n    \"\"\"Compute frame-averaged pairwise distance and contact-frequency matrices for a selected atom set, with residue labels and an annotated heatmap.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    import MDAnalysis as mda\n    from MDAnalysis.lib.distances import distance_array\n    if not topology or not os.path.isfile(topology): raise ValueError(f\"topology is not a file: {topology!r}\")\n    if trajectory and not os.path.isfile(trajectory): raise ValueError(f\"trajectory is not a file: {trajectory!r}\")\n    u=mda.Universe(topology,trajectory) if trajectory else mda.Universe(topology)\n    ag=u.select_atoms(selection)\n    if len(ag)<2: raise ValueError(f\"selection {selection!r} must match at least two atoms\")\n    stop_arg=None if int(stop)<0 else int(stop); cutoff=float(contact_cutoff_nm)*10.0\n    progress(25,\"accumulating distance maps\")\n    count=0; dsum=None; cfreq=None; frames=[]\n    for ts in u.trajectory[int(start):stop_arg:int(step)]:\n        d=distance_array(ag.positions,ag.positions)\n        if dsum is None: dsum=np.zeros_like(d,dtype=float); cfreq=np.zeros_like(d,dtype=float)\n        dsum += d; cfreq += (d<cutoff).astype(float); count += 1; frames.append(int(ts.frame))\n    if count==0: raise ValueError(\"frame slice selected zero frames\")\n    mean=dsum/count/10.0; freq=cfreq/count; np.fill_diagonal(freq,0.0)\n    labels=[f\"{r.resname}{r.resid}\" for r in ag.residues]\n    if len(labels)!=len(ag): labels=[f\"{a.resname}{a.resid}:{a.name}\" for a in ag]\n    ddf=pd.DataFrame(mean,index=labels,columns=labels); fdf=pd.DataFrame(freq,index=labels,columns=labels)\n    ii,jj=np.where(np.triu(freq,1)>0)\n    top=[]\n    for a,b in sorted(zip(ii,jj),key=lambda x:-freq[x[0],x[1]])[:20]: top.append({\"residue1\":labels[int(a)],\"residue2\":labels[int(b)],\"frequency\":float(freq[a,b]),\"mean_distance_nm\":float(mean[a,b])})\n    report={\"selection\":selection,\"n_positions\":int(len(labels)),\"frames_analyzed\":int(count),\"frame_numbers\":frames[:50],\"contact_cutoff_nm\":float(contact_cutoff_nm),\"matrix_unit\":\"nm for mean distance; frequency is dimensionless occupancy\",\"n_pairs_ever_contacting\":int(len(top)),\"top_contacts\":top}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pdist=os.path.join(wd,out_distance_map); pf=os.path.join(wd,out_frequency_map); pp=os.path.join(wd,out_plot); pr=os.path.join(wd,out_report)\n    ddf.to_csv(pdist); fdf.to_csv(pf)\n    fig,ax=plt.subplots(figsize=(6,5)); im=ax.imshow(freq,vmin=0,vmax=1,cmap=\"viridis\"); ax.set_xticks(range(len(labels)),labels,rotation=90,fontsize=6); ax.set_yticks(range(len(labels)),labels,fontsize=6); ax.set_title(\"Contact frequency\"); fig.colorbar(im,ax=ax,label=\"occupancy\"); fig.tight_layout(); fig.savefig(pp,dpi=160); plt.close(fig)\n    json.dump(report,open(pr,\"w\"),indent=2); display(report); progress(90,\"contact maps written\")\n    return {\"distance_map\":pdist,\"frequency_map\":pf,\"plot\":pp,\"report\":pr,\"n_positions\":len(labels),\"frames_analyzed\":count,\"status\":\"ok\"}",
+        "function_name": "md_contact_distance_maps",
+        "contact_cutoff_nm": 0.8,
+        "out_distance_map": "~/workspace/data/md-results/md-s0221/distance_map.json",
+        "out_frequency_map": "~/workspace/data/md-results/md-s0221/frequency_map.json",
+        "out_plot": "~/workspace/data/md-results/md-s0221/contact_map.png",
+        "out_report": "~/workspace/data/md-results/md-s0221/maps_report.json",
+        "selection": "protein and name CA"
+      },
+      "ref": "custom:node_md0005",
+      "title": "MD: Contact Distance Maps",
+      "kind": "script",
+      "label": "MD: Contact Distance Maps",
+      "origin": "custom:node_md0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "topology",
+          "name": "topology",
+          "dtype": "file",
+          "description": "topology file",
+          "role": "data"
+        },
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "optional trajectory",
+          "role": "data"
+        },
+        {
+          "id": "selection",
+          "name": "selection",
+          "dtype": "string",
+          "description": "atom selection, usually name CA",
+          "role": "param"
+        },
+        {
+          "id": "contact_cutoff_nm",
+          "name": "contact_cutoff_nm",
+          "dtype": "float",
+          "description": "contact cutoff nm",
+          "role": "param"
+        },
+        {
+          "id": "start",
+          "name": "start",
+          "dtype": "int",
+          "description": "first frame",
+          "role": "param"
+        },
+        {
+          "id": "stop",
+          "name": "stop",
+          "dtype": "int",
+          "description": "exclusive stop; -1 means end",
+          "role": "param"
+        },
+        {
+          "id": "step",
+          "name": "step",
+          "dtype": "int",
+          "description": "stride",
+          "role": "param"
+        },
+        {
+          "id": "out_distance_map",
+          "name": "out_distance_map",
+          "dtype": "file",
+          "description": "mean distance matrix CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_frequency_map",
+          "name": "out_frequency_map",
+          "dtype": "file",
+          "description": "contact frequency matrix CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "frequency heatmap PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "map report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "distance_map",
+          "name": "distance_map",
+          "dtype": "dict",
+          "description": "mean distance matrix"
+        },
+        {
+          "id": "frequency_map",
+          "name": "frequency_map",
+          "dtype": "dict",
+          "description": "contact frequency matrix"
+        },
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "heatmap"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "report JSON"
+        },
+        {
+          "id": "n_positions",
+          "name": "n_positions",
+          "dtype": "int",
+          "description": "matrix dimension"
+        },
+        {
+          "id": "frames_analyzed",
+          "name": "frames_analyzed",
+          "dtype": "int",
+          "description": "frames analyzed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 744
+      }
+    },
+    {
+      "desc": "RMSD/RMSF/Rg time series over the C-alpha trace",
+      "id": "metrics",
+      "params": {
+        "code": "def md_rmsd_rmsf_rg(topology=\"\", trajectory=\"\", selection=\"backbone\", reference_frame=0, start=0, stop=-1, step=1, out_timeseries=\"rmsd_rg_timeseries.csv\", out_rmsf=\"rmsf_by_atom.csv\", out_report=\"rmsd_report.json\"):\n    \"\"\"Superpose the selected atoms to a reference frame, then calculate backbone RMSD, per-atom RMSF, and radius of gyration; outputs are converted from Angstrom to nm.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    import MDAnalysis as mda\n    from MDAnalysis.analysis import align, rms\n    if not topology or not os.path.isfile(topology):\n        raise ValueError(f\"topology is not a file: {topology!r}\")\n    if trajectory and not os.path.isfile(trajectory):\n        raise ValueError(f\"trajectory is not a file: {trajectory!r}\")\n    if int(step) < 1: raise ValueError(\"step must be a positive integer\")\n    progress(10, \"loading trajectory\")\n    u = mda.Universe(topology, trajectory) if trajectory else mda.Universe(topology)\n    ref = mda.Universe(topology, trajectory) if trajectory else mda.Universe(topology)\n    nfr = len(u.trajectory)\n    if nfr < 1: raise ValueError(\"trajectory has zero frames\")\n    rf = int(reference_frame)\n    if rf < 0 or rf >= nfr: raise ValueError(f\"reference_frame {rf} is outside 0..{nfr-1}\")\n    ref.trajectory[rf]\n    ag = u.select_atoms(selection)\n    rag = ref.select_atoms(selection)\n    if len(ag) == 0: raise ValueError(f\"selection {selection!r} matched zero atoms\")\n    if len(ag) != len(rag): raise ValueError(\"reference and trajectory selections differ in atom count\")\n    stop_arg = None if int(stop) < 0 else int(stop)\n    progress(30, \"superposing trajectory before RMSF\")\n    align.AlignTraj(u, ref, select=selection, in_memory=True).run()\n    progress(45, \"calculating RMSD and RMSF\")\n    ra = rms.RMSD(u, ref, select=selection, ref_frame=rf)\n    ra.run(start=int(start), stop=stop_arg, step=int(step))\n    arr = np.asarray(ra.results.rmsd)\n    rfcalc = rms.RMSF(ag).run(start=int(start), stop=stop_arg, step=int(step))\n    rows=[]; frames=[]; times=[]\n    for ts in u.trajectory[int(start):stop_arg:int(step)]:\n        frames.append(int(ts.frame)); times.append(float(getattr(ts,\"time\",ts.frame) or 0.0))\n        pos=ag.positions.astype(float); cen=pos.mean(axis=0)\n        try: rg_a=float(ag.radius_of_gyration())\n        except Exception: rg_a=float(np.sqrt(((pos-cen)**2).sum(axis=1).mean()))\n        rows.append(rg_a)\n    n=min(len(frames), arr.shape[0], len(rows))\n    if n == 0: raise ValueError(\"frame slice selected zero frames; adjust start/stop/step\")\n    tsdf=pd.DataFrame({\"frame\":frames[:n],\"time_ps\":times[:n],\"rmsd_nm\":arr[:n,2]/10.0,\"radius_of_gyration_nm\":np.asarray(rows[:n])/10.0})\n    atoms=[]\n    for atom, value in zip(ag, rfcalc.results.rmsf):\n        atoms.append({\"atom_index\":int(atom.index),\"atom_name\":str(atom.name),\"resid\":int(atom.resid),\"resname\":str(atom.resname),\"chain\":str(getattr(atom,\"chainID\",\"\") or getattr(atom,\"segid\",\"\")),\"rmsf_nm\":float(value)/10.0})\n    rmsfdf=pd.DataFrame(atoms)\n    report={\"selection\":selection,\"n_atoms\":int(len(ag)),\"frames_analyzed\":int(n),\"reference_frame\":rf,\"superposition\":\"in-memory least-squares superposition performed before RMSF\",\"length_output_unit\":\"nm\",\"source_unit\":\"MDAnalysis Angstrom\",\"mean_rmsd_nm\":float(tsdf.rmsd_nm.mean()),\"max_rmsd_nm\":float(tsdf.rmsd_nm.max()),\"final_rmsd_nm\":float(tsdf.rmsd_nm.iloc[-1]),\"mean_rmsf_nm\":float(rmsfdf.rmsf_nm.mean()),\"max_rmsf_nm\":float(rmsfdf.rmsf_nm.max()),\"mean_radius_of_gyration_nm\":float(tsdf.radius_of_gyration_nm.mean())}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); p1=os.path.join(wd,out_timeseries); p2=os.path.join(wd,out_rmsf); p3=os.path.join(wd,out_report)\n    tsdf.to_csv(p1,index=False); rmsfdf.to_csv(p2,index=False); json.dump(report,open(p3,\"w\"),indent=2)\n    display(report); progress(90,\"trajectory metrics written\")\n    return {\"timeseries\":p1,\"rmsf_table\":p2,\"report\":p3,\"mean_rmsd_nm\":report[\"mean_rmsd_nm\"],\"mean_rmsf_nm\":report[\"mean_rmsf_nm\"],\"mean_rg_nm\":report[\"mean_radius_of_gyration_nm\"],\"status\":\"ok\"}",
+        "function_name": "md_rmsd_rmsf_rg",
+        "out_report": "~/workspace/data/md-results/md-s0221/rmsd_report.json",
+        "out_rmsf": "~/workspace/data/md-results/md-s0221/rmsf.csv",
+        "out_timeseries": "~/workspace/data/md-results/md-s0221/timeseries.csv",
+        "selection": "protein and name CA"
+      },
+      "ref": "custom:node_md0002",
+      "title": "MD: RMSD RMSF Rg",
+      "kind": "script",
+      "label": "MD: RMSD RMSF Rg",
+      "origin": "custom:node_md0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "topology",
+          "name": "topology",
+          "dtype": "file",
+          "description": "topology file",
+          "role": "data"
+        },
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "optional trajectory",
+          "role": "data"
+        },
+        {
+          "id": "selection",
+          "name": "selection",
+          "dtype": "string",
+          "description": "MDAnalysis selection",
+          "role": "param"
+        },
+        {
+          "id": "reference_frame",
+          "name": "reference_frame",
+          "dtype": "int",
+          "description": "zero-based reference frame",
+          "role": "param"
+        },
+        {
+          "id": "start",
+          "name": "start",
+          "dtype": "int",
+          "description": "first frame",
+          "role": "param"
+        },
+        {
+          "id": "stop",
+          "name": "stop",
+          "dtype": "int",
+          "description": "exclusive stop; -1 means end",
+          "role": "param"
+        },
+        {
+          "id": "step",
+          "name": "step",
+          "dtype": "int",
+          "description": "frame stride",
+          "role": "param"
+        },
+        {
+          "id": "out_timeseries",
+          "name": "out_timeseries",
+          "dtype": "file",
+          "description": "RMSD/Rg CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_rmsf",
+          "name": "out_rmsf",
+          "dtype": "file",
+          "description": "per-atom RMSF CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "timeseries",
+          "name": "timeseries",
+          "dtype": "file",
+          "description": "RMSD/Rg table"
+        },
+        {
+          "id": "rmsf_table",
+          "name": "rmsf_table",
+          "dtype": "table",
+          "description": "RMSF table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "summary report"
+        },
+        {
+          "id": "mean_rmsd_nm",
+          "name": "mean_rmsd_nm",
+          "dtype": "float",
+          "description": "mean RMSD nm"
+        },
+        {
+          "id": "mean_rmsf_nm",
+          "name": "mean_rmsf_nm",
+          "dtype": "float",
+          "description": "mean RMSF nm"
+        },
+        {
+          "id": "mean_rg_nm",
+          "name": "mean_rg_nm",
+          "dtype": "float",
+          "description": "mean Rg nm"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 1142
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_top.value",
+      "to": "load.topology"
+    },
+    {
+      "from": "in_traj.value",
+      "to": "load.trajectory"
+    },
+    {
+      "from": "in_top.value",
+      "to": "contacts.topology"
+    },
+    {
+      "from": "in_traj.value",
+      "to": "contacts.trajectory"
+    },
+    {
+      "from": "in_top.value",
+      "to": "maps.topology"
+    },
+    {
+      "from": "in_traj.value",
+      "to": "maps.trajectory"
+    },
+    {
+      "from": "in_top.value",
+      "to": "metrics.topology"
+    },
+    {
+      "from": "in_traj.value",
+      "to": "metrics.trajectory"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,1392 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_bceae566952445c1",
+  "name": "py-l1009-pathogen-surveillance-download-assemble-resistome-ph",
+  "meta": {
+    "created": "2026-12-06T01:40:56.000Z",
+    "modified": "2026-12-06T01:40:56.000Z",
+    "author": "",
+    "tags": [
+      "phylogenetics",
+      "surveillance",
+      "long"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_orthologs",
+      "ref": "sys:data:string",
+      "title": "orthologs.fa",
+      "desc": "Input: orthologous protein set for the phylogeny branch (12 taxa)",
+      "kind": "tool",
+      "label": "orthologs.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/phylogenetics-dataset/inputs/orthologs.fa"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_gff_b",
+      "ref": "sys:data:string",
+      "title": "demo_isolate_B.gff",
+      "desc": "Input: demo isolate GFF3 (Roary pan-genome matrix supplement)",
+      "kind": "tool",
+      "label": "demo_isolate_B.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/phylogenetics-dataset/inputs/gffs/demo_isolate_B.gff"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_gff_c",
+      "ref": "sys:data:string",
+      "title": "demo_isolate_C.gff",
+      "desc": "Input: demo isolate GFF3 (Roary pan-genome matrix supplement)",
+      "kind": "tool",
+      "label": "demo_isolate_C.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/phylogenetics-dataset/inputs/gffs/demo_isolate_C.gff"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "nc1",
+      "ref": "custom:node_nc0002",
+      "kind": "script",
+      "title": "NCBI Datasets: Search/Summary Genomes",
+      "label": "NCBI Datasets: Search/Summary Genomes",
+      "origin": "custom:node_nc0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "query",
+          "name": "query",
+          "dtype": "string",
+          "description": "assembly accession(s) or taxon query",
+          "role": "param"
+        },
+        {
+          "id": "query_type",
+          "name": "query_type",
+          "dtype": "string",
+          "description": "accession or taxon",
+          "role": "param"
+        },
+        {
+          "id": "limit",
+          "name": "limit",
+          "dtype": "int",
+          "description": "maximum summaries; 0 means all",
+          "role": "param"
+        },
+        {
+          "id": "reference_only",
+          "name": "reference_only",
+          "dtype": "bool",
+          "description": "limit to reference genomes",
+          "role": "param"
+        },
+        {
+          "id": "assembly_level",
+          "name": "assembly_level",
+          "dtype": "string",
+          "description": "optional comma-separated chromosome,complete,contig,scaffold",
+          "role": "param"
+        },
+        {
+          "id": "annotated_only",
+          "name": "annotated_only",
+          "dtype": "bool",
+          "description": "limit to annotated genomes",
+          "role": "param"
+        },
+        {
+          "id": "as_json_lines",
+          "name": "as_json_lines",
+          "dtype": "bool",
+          "description": "request JSON Lines output",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "raw summary destination inside node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "raw JSON or JSONL summary"
+        },
+        {
+          "id": "n_reports",
+          "name": "n_reports",
+          "dtype": "int",
+          "description": "number of parsed reports"
+        },
+        {
+          "id": "accessions",
+          "name": "accessions",
+          "dtype": "list",
+          "description": "assembly accessions extracted"
+        },
+        {
+          "id": "query_type",
+          "name": "query_type",
+          "dtype": "string",
+          "description": "query mode used"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        }
+      ],
+      "params": {
+        "code": "def ncbi_summary_genome(query='', query_type='accession', limit=10, reference_only=False, assembly_level='', annotated_only=False, as_json_lines=False, out_file='genome_summary.json'):\n    import os, json, shutil, subprocess\n    if not query or not str(query).strip(): raise ValueError('query is required: assembly accession(s) for query_type=accession or taxon name/id for query_type=taxon')\n    query_type=str(query_type or 'accession').lower()\n    if query_type not in {'accession','taxon'}: raise ValueError('query_type must be accession or taxon')\n    if int(limit)<0: raise ValueError('limit must be >= 0; use 0 for all results')\n    levels={'','chromosome','complete','contig','scaffold'}\n    lev=[x.strip().lower() for x in str(assembly_level or '').split(',') if x.strip()]\n    if any(x not in levels for x in lev): raise ValueError('assembly_level values must be chromosome, complete, contig, or scaffold')\n    exe=shutil.which('datasets')\n    if not exe: raise ValueError('datasets executable not found on PATH; run the ncbi-datasets pack install.sh first')\n    outpath=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(outpath)),exist_ok=True)\n    cmd=[exe,'summary','genome',query_type,str(query),'--limit','all' if int(limit)==0 else str(int(limit))]\n    if reference_only: cmd.append('--reference')\n    if lev: cmd += ['--assembly-level',','.join(lev)]\n    if annotated_only: cmd.append('--annotated')\n    if as_json_lines: cmd.append('--as-json-lines')\n    progress(10,'querying NCBI genome summaries')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('datasets genome summary failed; check query/network/NCBI availability. Last output: '+blob)\n    if not (cp.stdout or '').strip(): raise RuntimeError('datasets exited 0 but returned no JSON summary')\n    with open(outpath,'w') as fh: fh.write(cp.stdout)\n    reports=[]; accessions=[]\n    if as_json_lines:\n        for line in cp.stdout.splitlines():\n            if line.strip():\n                try: reports.append(json.loads(line))\n                except Exception: pass\n    else:\n        try:\n            data=json.loads(cp.stdout); reports=data.get('reports',[]) if isinstance(data,dict) else []\n            if isinstance(data,dict) and not reports and data.get('accession'): reports=[data]\n        except Exception as e: raise RuntimeError('summary output is not valid JSON: '+str(e))\n    for r in reports:\n        acc=r.get('accession') or r.get('assembly_info',{}).get('assembly_accession') or r.get('assemblyAccession')\n        if acc: accessions.append(str(acc))\n    progress(100,'summary complete')\n    return {'summary_file':outpath,'n_reports':len(reports),'accessions':accessions,'query_type':query_type,'status':'ok'}\n",
+        "function_name": "ncbi_summary_genome",
+        "query": "Klebsiella pneumoniae",
+        "query_type": "taxon",
+        "limit": 16,
+        "reference_only": false,
+        "assembly_level": "chromosome",
+        "annotated_only": true,
+        "as_json_lines": true,
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/long/T1009/genome_summary.jsonl"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "NCBI Datasets: Search/Summary Genomes",
+      "env": {
+        "python": "~/envs/ncbi-datasets-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "nc2",
+      "ref": "custom:node_nc0001",
+      "kind": "script",
+      "title": "NCBI Datasets: Download Genome Bundle",
+      "label": "NCBI Datasets: Download Genome Bundle",
+      "origin": "custom:node_nc0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "accession",
+          "name": "accession",
+          "dtype": "string",
+          "description": "assembly accession(s) or BioProject accession, comma-separated if multiple",
+          "role": "param"
+        },
+        {
+          "id": "include",
+          "name": "include",
+          "dtype": "string",
+          "description": "comma-separated genome,rna,protein,cds,gff3,gtf,gbff,seq-report,all,none",
+          "role": "param"
+        },
+        {
+          "id": "reference_only",
+          "name": "reference_only",
+          "dtype": "bool",
+          "description": "limit to reference genomes where applicable",
+          "role": "param"
+        },
+        {
+          "id": "dehydrated",
+          "name": "dehydrated",
+          "dtype": "bool",
+          "description": "download dehydrated package for later rehydration",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "zip destination inside node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "zip_file",
+          "name": "zip_file",
+          "dtype": "file",
+          "description": "downloaded NCBI zip package"
+        },
+        {
+          "id": "extract_dir",
+          "name": "extract_dir",
+          "dtype": "file",
+          "description": "extracted package directory"
+        },
+        {
+          "id": "genome_fasta",
+          "name": "genome_fasta",
+          "dtype": "file",
+          "description": "first genomic FASTA in package"
+        },
+        {
+          "id": "protein_fasta",
+          "name": "protein_fasta",
+          "dtype": "file",
+          "description": "protein FASTA when included"
+        },
+        {
+          "id": "gff3",
+          "name": "gff3",
+          "dtype": "file",
+          "description": "genomic GFF when included"
+        },
+        {
+          "id": "report_jsonl",
+          "name": "report_jsonl",
+          "dtype": "file",
+          "description": "assembly data report JSONL"
+        },
+        {
+          "id": "catalog_json",
+          "name": "catalog_json",
+          "dtype": "file",
+          "description": "dataset catalog JSON"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr"
+        },
+        {
+          "id": "n_package_files",
+          "name": "n_package_files",
+          "dtype": "int",
+          "description": "number of zip members"
+        },
+        {
+          "id": "dehydrated",
+          "name": "dehydrated",
+          "dtype": "float",
+          "description": "whether package is dehydrated"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        }
+      ],
+      "params": {
+        "code": "def ncbi_download_genome(accession='', include='genome', reference_only=False, dehydrated=False, out_file='genome_dataset.zip'):\n    import os, zipfile, shutil, subprocess, glob\n    if not accession or not str(accession).strip(): raise ValueError('accession is required (assembly accession such as GCF_..., or comma-separated accessions)')\n    allowed={'genome','rna','protein','cds','gff3','gtf','gbff','seq-report','all','none'}\n    inc=[x.strip().lower() for x in str(include or '').split(',') if x.strip()]\n    if not inc: raise ValueError('include must not be empty; use genome or comma-separated values such as genome,gff3,protein')\n    bad=[x for x in inc if x not in allowed]\n    if bad: raise ValueError('unsupported --include value(s): '+','.join(bad)+'; allowed: '+','.join(sorted(allowed)))\n    if 'all' in inc and len(inc)>1: raise ValueError(\"include 'all' cannot be combined with other values\")\n    exe=shutil.which('datasets')\n    if not exe: raise ValueError('datasets executable not found on PATH; run the ncbi-datasets pack install.sh first')\n    zpath=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(zpath)),exist_ok=True)\n    if os.path.exists(zpath): os.remove(zpath)\n    cmd=[exe,'download','genome','accession',str(accession),'--include',','.join(inc),'--filename',zpath,'--no-progressbar']\n    if reference_only: cmd.append('--reference')\n    if dehydrated: cmd.append('--dehydrated')\n    progress(10,'downloading NCBI genome dataset')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('datasets genome download failed; check accession/network/NCBI availability. Last output: '+blob)\n    if not os.path.isfile(zpath) or os.path.getsize(zpath)==0: raise RuntimeError('datasets exited 0 but the zip package is missing or empty')\n    try:\n        with zipfile.ZipFile(zpath) as zf:\n            badzip=zf.testzip()\n            if badzip: raise RuntimeError('downloaded zip is corrupt at member '+badzip)\n            names=zf.namelist()\n            extract_dir=zpath[:-4]+'_extracted' if zpath.endswith('.zip') else zpath+'_extracted'\n            if os.path.isdir(extract_dir): shutil.rmtree(extract_dir)\n            zf.extractall(extract_dir)\n    except zipfile.BadZipFile: raise RuntimeError('downloaded file is not a valid zip archive')\n    fastas=sorted(glob.glob(os.path.join(extract_dir,'**','*_genomic.fna'),recursive=True))\n    proteins=sorted(glob.glob(os.path.join(extract_dir,'**','protein.faa'),recursive=True))\n    gffs=sorted(glob.glob(os.path.join(extract_dir,'**','genomic.gff'),recursive=True))\n    reports=sorted(glob.glob(os.path.join(extract_dir,'**','assembly_data_report.jsonl'),recursive=True))\n    catalogs=sorted(glob.glob(os.path.join(extract_dir,'**','dataset_catalog.json'),recursive=True))\n    if 'genome' in inc or 'all' in inc:\n        if not fastas and not dehydrated: raise RuntimeError('genome data were requested but no *_genomic.fna file was found in the package')\n    log_file=zpath+'.log'\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'download complete')\n    return {'zip_file':zpath,'extract_dir':extract_dir,'genome_fasta':fastas[0] if fastas else '', 'protein_fasta':proteins[0] if proteins else '', 'gff3':gffs[0] if gffs else '', 'report_jsonl':reports[0] if reports else '', 'catalog_json':catalogs[0] if catalogs else '', 'log_file':log_file,'n_package_files':len(names),'dehydrated':bool(dehydrated),'status':'ok'}\n",
+        "function_name": "ncbi_download_genome",
+        "include": "genome,protein,gff3,seq-report",
+        "reference_only": false,
+        "dehydrated": false,
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/long/T1009/genome_bundle.zip"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "NCBI Datasets: Download Genome Bundle",
+      "env": {
+        "python": "~/envs/ncbi-datasets-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "an1",
+      "ref": "custom:node_an0001",
+      "kind": "script",
+      "title": "Bakta: Annotate Genome",
+      "label": "Bakta: Annotate Genome",
+      "origin": "custom:node_an0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "genome",
+          "name": "genome",
+          "dtype": "file",
+          "description": "assembled genome/contigs FASTA",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "string",
+          "description": "Bakta database directory containing version.json",
+          "role": "param"
+        },
+        {
+          "id": "prefix",
+          "name": "prefix",
+          "dtype": "string",
+          "description": "output file prefix",
+          "role": "param"
+        },
+        {
+          "id": "metagenome",
+          "name": "metagenome",
+          "dtype": "bool",
+          "description": "Bakta metagenome mode for MAGs/bins/uncertain completeness",
+          "role": "param"
+        },
+        {
+          "id": "translation_table",
+          "name": "translation_table",
+          "dtype": "int",
+          "description": "11, 4, or 25; use 4 for Mycoplasma-class genomes",
+          "role": "param"
+        },
+        {
+          "id": "keep_contig_headers",
+          "name": "keep_contig_headers",
+          "dtype": "bool",
+          "description": "pass --keep-contig-headers",
+          "role": "param"
+        },
+        {
+          "id": "compliant",
+          "name": "compliant",
+          "dtype": "bool",
+          "description": "pass --compliant for INSDC-compliant output",
+          "role": "param"
+        },
+        {
+          "id": "sanitize_headers",
+          "name": "sanitize_headers",
+          "dtype": "bool",
+          "description": "sanitize whitespace/special-character FASTA headers and emit a mapping",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "output directory inside node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "gff3",
+          "name": "gff3",
+          "dtype": "file",
+          "description": "Bakta GFF3 annotation with sequences"
+        },
+        {
+          "id": "gbff",
+          "name": "gbff",
+          "dtype": "file",
+          "description": "Bakta GenBank output"
+        },
+        {
+          "id": "faa",
+          "name": "faa",
+          "dtype": "file",
+          "description": "protein FASTA"
+        },
+        {
+          "id": "ffn",
+          "name": "ffn",
+          "dtype": "file",
+          "description": "nucleotide CDS FASTA"
+        },
+        {
+          "id": "fna",
+          "name": "fna",
+          "dtype": "file",
+          "description": "replicon FASTA"
+        },
+        {
+          "id": "json_report",
+          "name": "json_report",
+          "dtype": "file",
+          "description": "Bakta structured JSON output"
+        },
+        {
+          "id": "header_mapping",
+          "name": "header_mapping",
+          "dtype": "file",
+          "description": "original-to-sanitized contig header mapping"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "Bakta output directory"
+        },
+        {
+          "id": "n_cds",
+          "name": "n_cds",
+          "dtype": "int",
+          "description": "CDS count parsed from JSON"
+        },
+        {
+          "id": "n_trna",
+          "name": "n_trna",
+          "dtype": "int",
+          "description": "tRNA count parsed from JSON"
+        },
+        {
+          "id": "n_rrna",
+          "name": "n_rrna",
+          "dtype": "int",
+          "description": "rRNA count parsed from JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def bakta_annotate(genome='', db_path='', prefix='sample', metagenome=False, translation_table=11, keep_contig_headers=False, compliant=False, sanitize_headers=True, threads=2, out_dir='bakta_out'):\n    import os, re, csv, json, shutil, subprocess\n    if not genome or not os.path.isfile(genome): raise ValueError('genome is not a file: '+str(genome))\n    if os.path.getsize(genome)==0: raise ValueError('genome FASTA is empty')\n    if int(translation_table) not in {11,4,25}: raise ValueError('Bakta supports translation_table 11, 4, or 25; use 4 for Mycoplasma-class genomes, never silently assume 11')\n    if not db_path or not os.path.isdir(db_path): raise ValueError('Bakta requires a database directory; db_path is missing or not a directory: '+str(db_path)+'. Download one with bakta_db download or supply BAKTA_DB externally.')\n    if not os.path.isfile(os.path.join(db_path,'version.json')): raise ValueError('db_path does not look like a Bakta database: version.json is absent')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if not re.fullmatch(r'[A-Za-z0-9_.-]+',str(prefix)): raise ValueError('prefix may contain only letters, digits, underscore, dot, and hyphen')\n    exe=shutil.which('bakta')\n    if not exe: raise ValueError('bakta executable not found on PATH; run the annotation pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    os.makedirs(outdir,exist_ok=True)\n    infa=genome; mapping_file=''\n    if sanitize_headers:\n        clean=os.path.join(outdir,'input_sanitized.fasta'); mapping_file=os.path.join(outdir,'contig_header_mapping.csv')\n        changed=False; n=0\n        with open(genome) as inp, open(clean,'w') as out, open(mapping_file,'w',newline='') as mf:\n            w=csv.writer(mf); w.writerow(['original_header','sanitized_header'])\n            for line in inp:\n                if line.startswith('>'):\n                    n+=1; old=line[1:].strip().split()[0]; new=old\n                    if (not re.fullmatch(r'[A-Za-z0-9_.-]+',old)) or len(line[1:].strip().split())>1:\n                        new='contig_%07d'%n; changed=True\n                    w.writerow([line[1:].strip(),new]); out.write('>'+new+'\\n')\n                else: out.write(line)\n        if n==0: raise ValueError('genome FASTA contains no records')\n        if keep_contig_headers: infa=genome\n        else: infa=clean\n    cmd=[exe,infa,'--db',db_path,'--output',outdir,'--prefix',prefix,'--force','--threads',str(int(threads)),'--translation-table',str(int(translation_table))]\n    if metagenome: cmd.append('--meta')\n    if keep_contig_headers: cmd.append('--keep-contig-headers')\n    if compliant: cmd.append('--compliant')\n    progress(10,'running Bakta')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('Bakta failed: '+blob)\n    def p(ext): return os.path.join(outdir,prefix+ext)\n    required=[p('.gff3'),p('.faa'),p('.ffn'),p('.fna'),p('.json')]\n    missing=[x for x in required if not os.path.isfile(x) or os.path.getsize(x)==0]\n    if missing: raise RuntimeError('Bakta exited 0 but required output artifact(s) missing/empty: '+', '.join(missing))\n    stats={}; feature_counts={}\n    try:\n        data=json.load(open(p('.json'))); stats=data.get('stats',{}) or data.get('genome',{})\n        feats=data.get('features',[])\n        for ft in feats:\n            typ=str(ft.get('type',ft.get('feature','unknown'))).lower(); feature_counts[typ]=feature_counts.get(typ,0)+1\n    except Exception: pass\n    log_file=os.path.join(outdir,'bakta_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'Bakta complete')\n    return {'gff3':p('.gff3'),'gbff':p('.gbff') if os.path.isfile(p('.gbff')) else '', 'faa':p('.faa'),'ffn':p('.ffn'),'fna':p('.fna'),'json_report':p('.json'),'header_mapping':mapping_file,'log_file':log_file,'output_dir':outdir,'n_cds':int(feature_counts.get('cds',0)),'n_trna':int(feature_counts.get('trna',0)),'n_rrna':int(feature_counts.get('rrna',0)),'status':'ok'}\n",
+        "function_name": "bakta_annotate",
+        "db_path": "",
+        "prefix": "iso_1009",
+        "metagenome": false,
+        "translation_table": 11,
+        "keep_contig_headers": true,
+        "compliant": true,
+        "sanitize_headers": true,
+        "threads": 2,
+        "out_dir": "~/workspace/data/phylogenetics-dataset/results/long/T1009/annotation"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "Bakta: Annotate Genome",
+      "env": {
+        "python": "~/envs/annotation-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "col_gffs",
+      "ref": "sys:script:python",
+      "title": "Collect Files",
+      "desc": "Join Bakta GFF3 + demo isolate GFF3s for the Roary pan-genome matrix",
+      "kind": "script",
+      "label": "Collect Files",
+      "language": "python",
+      "in": [
+        {
+          "id": "f1",
+          "name": "f1",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f2",
+          "name": "f2",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f3",
+          "name": "f3",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f4",
+          "name": "f4",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "files",
+          "name": "files",
+          "dtype": "any",
+          "description": "list of resolved file paths"
+        },
+        {
+          "id": "joined",
+          "name": "joined",
+          "dtype": "any",
+          "description": "comma-joined paths"
+        },
+        {
+          "id": "n_files",
+          "name": "n_files",
+          "dtype": "int",
+          "description": "count"
+        }
+      ],
+      "params": {
+        "code": "def collect_files(f1='', f2='', f3='', f4=''):\n    import os\n    paths = [str(p) for p in (f1, f2, f3, f4) if p and os.path.isfile(str(p))]\n    if not paths:\n        raise ValueError('collect_files: no input files resolved')\n    print('collected %d files' % len(paths))\n    for p in paths:\n        print('  ' + p)\n    return {'files': paths, 'joined': ','.join(paths), 'n_files': len(paths)}",
+        "function_name": "collect_files"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "pg1",
+      "ref": "custom:node_pn0001",
+      "kind": "script",
+      "title": "Roary: Pan Genome",
+      "label": "Roary: Pan Genome",
+      "origin": "custom:node_pn0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "gff_files",
+          "name": "gff_files",
+          "dtype": "list",
+          "description": "two or more per-sample GFF3 files",
+          "role": "data"
+        },
+        {
+          "id": "identity",
+          "name": "identity",
+          "dtype": "int",
+          "description": "minimum BLASTP percent identity",
+          "role": "param"
+        },
+        {
+          "id": "core_threshold",
+          "name": "core_threshold",
+          "dtype": "float",
+          "description": "core definition percent passed to -cd",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "processor count",
+          "role": "param"
+        },
+        {
+          "id": "core_alignment",
+          "name": "core_alignment",
+          "dtype": "bool",
+          "description": "create core gene alignments",
+          "role": "param"
+        },
+        {
+          "id": "mafft",
+          "name": "mafft",
+          "dtype": "bool",
+          "description": "use MAFFT for core alignment",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "Roary output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "result_dir",
+          "name": "result_dir",
+          "dtype": "file",
+          "description": "Roary result directory"
+        },
+        {
+          "id": "presence_absence",
+          "name": "presence_absence",
+          "dtype": "file",
+          "description": "gene_presence_absence.csv"
+        },
+        {
+          "id": "summary_statistics",
+          "name": "summary_statistics",
+          "dtype": "file",
+          "description": "summary_statistics.txt when produced"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "gene clusters in output"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns inferred"
+        }
+      ],
+      "params": {
+        "code": "def pangenome_roary(gff_files='', identity=95, core_threshold=99.0, threads=1, core_alignment=False, mafft=False, out_dir='roary_results'):\n    import os, csv, shutil, subprocess\n    if isinstance(gff_files,(list,tuple)):\n        files=[str(x) for x in gff_files]\n    else:\n        files=[x.strip() for x in str(gff_files).replace(';',',').split(',') if x.strip()]\n    if len(files)<2:\n        raise ValueError('at least two per-sample Prokka-style GFF3 files are required')\n    stems=[]\n    for f in files:\n        if not os.path.isfile(f):\n            raise ValueError('gff input is not a file: ' + f)\n        stem=os.path.splitext(os.path.basename(f))[0]\n        if stem in stems:\n            raise ValueError('duplicate input file stem would collide in Roary output: ' + stem)\n        stems.append(stem)\n        txt=open(f,errors='replace').read()\n        if txt.count('##FASTA')!=1 or '\\tCDS\\t' not in txt:\n            raise ValueError('input lacks the required Prokka-style single ##FASTA section or CDS features: ' + f)\n    if int(identity)<50 or int(identity)>100:\n        raise ValueError('identity must be between 50 and 100 percent')\n    if float(core_threshold)<=0 or float(core_threshold)>100:\n        raise ValueError('core_threshold must be in (0,100]')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    exe=shutil.which('roary')\n    if not exe:\n        raise ValueError('roary executable not found on PATH; run the pangenome pack install.sh first')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.exists(out_path):\n        raise ValueError('out_dir already exists; Roary would silently rename it, so choose a fresh out_dir: ' + out_path)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cmd=[exe,'-p',str(int(threads)),'-i',str(int(identity)),'-cd',str(float(core_threshold)),'-f',out_path]\n    if core_alignment: cmd.append('-e')\n    if mafft: cmd.append('-n')\n    cmd += files\n    progress(20,'running Roary')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('Roary failed: ' + blob)\n    pa=os.path.join(out_path,'gene_presence_absence.csv')\n    ss=os.path.join(out_path,'summary_statistics.txt')\n    if not os.path.isfile(pa):\n        raise RuntimeError('Roary completed but did not write gene_presence_absence.csv')\n    ngenes=0; nsamples=0\n    with open(pa,newline='',errors='replace') as fh:\n        rd=csv.reader(fh)\n        try: header=next(rd); nsamples=max(0,len(header)-14)\n        except StopIteration: header=[]\n        for row in rd:\n            if row: ngenes+=1\n    return {'status':'ok','result_dir':os.path.abspath(out_path),'presence_absence':os.path.abspath(pa),'summary_statistics':os.path.abspath(ss) if os.path.isfile(ss) else '','n_genes':ngenes,'n_samples':nsamples}\n",
+        "function_name": "pangenome_roary",
+        "identity": 95,
+        "core_threshold": 0.99,
+        "threads": 2,
+        "core_alignment": true,
+        "mafft": true,
+        "out_dir": "~/workspace/data/phylogenetics-dataset/results/long/T1009/pangenome"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "Roary: Pan Genome",
+      "env": {
+        "python": "~/envs/pangenome-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "ph1",
+      "ref": "custom:node_ph0001",
+      "kind": "script",
+      "title": "MAFFT: Align",
+      "label": "MAFFT: Align",
+      "origin": "custom:node_ph0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fasta",
+          "name": "fasta",
+          "dtype": "file",
+          "description": "FASTA file of unaligned nucleotide or protein sequences (required)",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "MAFFT strategy: auto (default), linsi (most accurate, small sets), or einsi",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink for the aligned FASTA (written in the run work directory)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "aligned FASTA file path"
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": "number of sequences in the alignment"
+        },
+        {
+          "id": "aln_length",
+          "name": "aln_length",
+          "dtype": "int",
+          "description": "alignment length in columns"
+        }
+      ],
+      "params": {
+        "code": "def mafft_align(fasta=\"\", mode=\"auto\", out_file=\"aligned.fasta\"):\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, \"validating inputs\")\n    if not fasta:\n        raise ValueError(\"fasta is required \u2014 provide a FASTA file of unaligned sequences\")\n    if not os.path.isfile(fasta):\n        raise ValueError(f\"fasta file not found: {fasta} \u2014 pass a valid path to an existing FASTA file\")\n    if mode not in (\"auto\", \"linsi\", \"einsi\"):\n        raise ValueError(f\"mode must be one of 'auto', 'linsi', 'einsi' \u2014 got {mode!r}\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    mafft = shutil.which(\"mafft\")\n    if mafft is None:\n        raise ValueError(\"mafft not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    cmd = [mafft, \"--\" + mode, fasta]\n    progress(20, f\"running mafft --{mode}\")\n    try:\n        result = subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        stderr = (exc.stderr or \"\").strip()\n        raise ValueError(f\"mafft failed (exit {exc.returncode}): {stderr[-400:]}\")\n\n    if not result.stdout.strip():\n        raise ValueError(\"mafft produced empty output \u2014 verify the input FASTA has at least two valid sequences\")\n    with open(out_path, \"w\") as handle:\n        handle.write(result.stdout)\n\n    progress(80, \"summarizing alignment\")\n    lengths = []\n    current = 0\n    n_seqs = 0\n    for line in result.stdout.splitlines():\n        line = line.strip()\n        if not line:\n            continue\n        if line.startswith(\">\"):\n            if n_seqs > 0:\n                lengths.append(current)\n            current = 0\n            n_seqs += 1\n        else:\n            current += len(line)\n    if n_seqs > 0:\n        lengths.append(current)\n    aln_length = lengths[0] if lengths else 0\n    progress(100, f\"done \u2014 {n_seqs} sequences, {aln_length} columns\")\n    return {\"alignment\": out_path, \"n_seqs\": n_seqs, \"aln_length\": aln_length}",
+        "function_name": "mafft_align",
+        "mode": "auto",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/long/T1009/orthologs_aln.fa"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "MAFFT: Align",
+      "env": {
+        "python": "~/envs/phylogenetics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "ph4",
+      "ref": "custom:node_ph0004",
+      "kind": "script",
+      "title": "IQ-TREE: Infer",
+      "label": "IQ-TREE: Infer",
+      "origin": "custom:node_ph0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "trimmed aligned FASTA (required) \u2014 trim first with trimAl or ClipKIT",
+          "role": "data"
+        },
+        {
+          "id": "model",
+          "name": "model",
+          "dtype": "string",
+          "description": "substitution model: auto (default) runs ModelFinder Plus (MFP), or an explicit model string like GTR+F+G or HKY+F \u2014 note plain MF is ModelFinder-only and incompatible with bootstrap",
+          "role": "param"
+        },
+        {
+          "id": "bootstrap",
+          "name": "bootstrap",
+          "dtype": "int",
+          "description": "ultrafast bootstrap replicates, 1000-2000 (default 1000 \u2014 IQ-TREE hard-requires at least 1000)",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output filename-prefix sink \u2014 iqtree writes <prefix>.treefile/.log/.iqtree",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "treefile",
+          "name": "treefile",
+          "dtype": "file",
+          "description": "maximum-likelihood tree with bootstrap supports, Newick format"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "IQ-TREE run log"
+        },
+        {
+          "id": "best_model",
+          "name": "best_model",
+          "dtype": "string",
+          "description": "best-fit substitution model parsed from the log (echoes model input when ModelFinder is off)"
+        }
+      ],
+      "params": {
+        "code": "def iqtree_infer(alignment=\"\", model=\"auto\", bootstrap=1000, out_prefix=\"iqtree\"):\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, \"validating inputs\")\n    if not alignment:\n        raise ValueError(\"alignment is required \u2014 provide a trimmed FASTA alignment (trim before inference)\")\n    if not os.path.isfile(alignment):\n        raise ValueError(f\"alignment file not found: {alignment} \u2014 pass a valid path\")\n    try:\n        bootstrap = int(bootstrap)\n    except (TypeError, ValueError):\n        raise ValueError(f\"bootstrap must be an integer in [1000, 2000] \u2014 got {bootstrap!r}\")\n    if bootstrap < 1000 or bootstrap > 2000:\n        raise ValueError(f\"bootstrap must be between 1000 and 2000 ultrafast-bootstrap replicates (IQ-TREE hard-requires >= 1000) \u2014 got {bootstrap}\")\n    if not isinstance(model, str) or not model.strip():\n        model = \"auto\"\n    if not out_prefix:\n        raise ValueError(\"out_prefix must be a non-empty output prefix\")\n    iqtree = shutil.which(\"iqtree2\") or shutil.which(\"iqtree\")\n    if iqtree is None:\n        raise ValueError(\"iqtree2/iqtree not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    prefix_path = os.path.join(work_dir, out_prefix)\n    model_arg = \"MFP\" if model.strip().lower() == \"auto\" else model.strip()\n    upper_model = model_arg.upper()\n    if (upper_model.startswith(\"MF\") and not upper_model.startswith(\"MFP\")) or \"ONLY\" in upper_model:\n        raise ValueError(f\"model {model_arg!r} selects a ModelFinder-only mode, which IQ-TREE cannot combine with bootstrap \u2014 use 'auto' (MFP) or an explicit substitution model such as GTR+F+G\")\n    cmd = [iqtree, \"-s\", alignment, \"-m\", model_arg, \"-bb\", str(bootstrap), \"-pre\", prefix_path, \"-redo\"]\n    progress(15, f\"running iqtree (model {model_arg}, {bootstrap} replicates)\")\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        detail = ((exc.stderr or \"\") + \" \" + (exc.stdout or \"\")).strip()\n        raise ValueError(f\"iqtree failed (exit {exc.returncode}): {detail[-400:]}\")\n\n    treefile = prefix_path + \".treefile\"\n    logfile = prefix_path + \".log\"\n    if not os.path.isfile(treefile):\n        raise ValueError(\"iqtree finished but produced no .treefile \u2014 check the alignment has at least 3 sequences and enough variable sites\")\n\n    progress(85, \"parsing best-fit model\")\n    best_model = model_arg\n    found = False\n    for candidate in (logfile, prefix_path + \".iqtree\"):\n        if found or not os.path.isfile(candidate):\n            continue\n        with open(candidate) as handle:\n            for line in handle:\n                if \"Best-fit model:\" in line:\n                    best_model = line.split(\"Best-fit model:\")[1].strip().split()[0]\n                    found = True\n                    break\n                if \"Best-fit model according to\" in line and \":\" in line:\n                    best_model = line.rsplit(\":\", 1)[1].strip().split()[0]\n                    found = True\n                    break\n    progress(100, f\"done \u2014 best model {best_model}\")\n    return {\"treefile\": treefile, \"log\": logfile, \"best_model\": best_model}",
+        "function_name": "iqtree_infer",
+        "model": "MFP",
+        "bootstrap": 1000,
+        "out_prefix": "~/workspace/data/phylogenetics-dataset/results/long/T1009/iqtree_1009"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 0
+      },
+      "desc": "IQ-TREE: Infer",
+      "env": {
+        "python": "~/envs/phylogenetics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "ph6",
+      "ref": "custom:node_ph0006",
+      "kind": "script",
+      "title": "Tree: Root/Outgroup",
+      "label": "Tree: Root/Outgroup",
+      "origin": "custom:node_ph0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "tree",
+          "name": "tree",
+          "dtype": "file",
+          "description": "unrooted Newick tree \u2014 file path or inline Newick string (required)",
+          "role": "data"
+        },
+        {
+          "id": "outgroup",
+          "name": "outgroup",
+          "dtype": "string",
+          "description": "comma-separated taxon names to root on, e.g. 'OUTGROUP' or 'taxA,taxB' (required)",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "output filename sink for the rooted Newick tree",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "rooted",
+          "name": "rooted",
+          "dtype": "file",
+          "description": "rooted Newick tree path"
+        },
+        {
+          "id": "n_outgroup",
+          "name": "n_outgroup",
+          "dtype": "int",
+          "description": "number of outgroup taxa matched in the tree"
+        }
+      ],
+      "params": {
+        "code": "def tree_root(tree=\"\", outgroup=\"\", out_file=\"rooted.nwk\"):\n    import os\n    import tempfile\n    from Bio import Phylo\n\n    progress(5, \"validating inputs\")\n    if not tree:\n        raise ValueError(\"tree is required \u2014 provide a Newick file path or an inline Newick string\")\n    if not outgroup or not outgroup.strip():\n        raise ValueError(\"outgroup is required \u2014 comma-separated taxon names present in the tree (choose taxa known to diverge before all ingroup taxa)\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n\n    tree_value = tree.strip()\n    if os.path.isfile(tree):\n        tree_path = tree\n    elif tree_value.startswith(\"(\") and tree_value.endswith(\";\"):\n        tmp = tempfile.NamedTemporaryFile(\"w\", suffix=\".nwk\", delete=False)\n        tmp.write(tree_value)\n        tmp.close()\n        tree_path = tmp.name\n    else:\n        raise ValueError(f\"tree is neither an existing file nor a Newick string: {tree_value[:80]!r}\")\n\n    try:\n        t = Phylo.read(tree_path, \"newick\")\n    except Exception as exc:\n        raise ValueError(f\"could not parse Newick input: {exc}\")\n\n    wanted = [n.strip() for n in outgroup.split(\",\") if n.strip()]\n    terminals = {}\n    for leaf in t.get_terminals():\n        if leaf.name:\n            terminals[leaf.name] = leaf\n    missing = [n for n in wanted if n not in terminals]\n    if missing:\n        raise ValueError(f\"outgroup taxa not found in tree: {missing} \u2014 available taxa: {sorted(terminals)}\")\n    targets = [terminals[n] for n in wanted]\n    if len(targets) >= len(terminals):\n        raise ValueError(\"outgroup cannot cover every taxon \u2014 leave at least one ingroup taxon\")\n\n    progress(40, f\"rooting on {len(targets)} outgroup taxa\")\n    t.root_with_outgroup(*targets)\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    Phylo.write(t, out_path, \"newick\")\n    progress(100, \"done\")\n    return {\"rooted\": out_path, \"n_outgroup\": len(targets)}",
+        "function_name": "tree_root",
+        "outgroup": "Gallus_gallus",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/long/T1009/tree_rooted.nwk"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2400,
+        "y": 0
+      },
+      "desc": "Tree: Root/Outgroup",
+      "env": {
+        "python": "~/envs/phylogenetics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "af3",
+      "ref": "custom:node_af0003",
+      "kind": "script",
+      "title": "AMRFinderPlus: Scan",
+      "label": "AMRFinderPlus: Scan",
+      "origin": "custom:node_af0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "protein",
+          "name": "protein",
+          "dtype": "file",
+          "description": "optional protein FASTA",
+          "role": "data"
+        },
+        {
+          "id": "nucleotide",
+          "name": "nucleotide",
+          "dtype": "file",
+          "description": "optional nucleotide FASTA",
+          "role": "data"
+        },
+        {
+          "id": "gff",
+          "name": "gff",
+          "dtype": "file",
+          "description": "protein-location GFF required when both inputs are used",
+          "role": "data"
+        },
+        {
+          "id": "organism",
+          "name": "organism",
+          "dtype": "string",
+          "description": "optional organism group for mutation screening",
+          "role": "param"
+        },
+        {
+          "id": "database",
+          "name": "database",
+          "dtype": "string",
+          "description": "AMRFinderPlus database directory",
+          "role": "param"
+        },
+        {
+          "id": "plus",
+          "name": "plus",
+          "dtype": "bool",
+          "description": "include plus genes",
+          "role": "param"
+        },
+        {
+          "id": "ident_min",
+          "name": "ident_min",
+          "dtype": "float",
+          "description": "minimum identity fraction",
+          "role": "param"
+        },
+        {
+          "id": "coverage_min",
+          "name": "coverage_min",
+          "dtype": "float",
+          "description": "minimum coverage fraction",
+          "role": "param"
+        },
+        {
+          "id": "translation_table",
+          "name": "translation_table",
+          "dtype": "int",
+          "description": "translation table",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "worker threads",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "AMRFinder report output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "AMRFinder report"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "report rows"
+        },
+        {
+          "id": "n_amr",
+          "name": "n_amr",
+          "dtype": "int",
+          "description": "rows of Type AMR"
+        },
+        {
+          "id": "n_plus",
+          "name": "n_plus",
+          "dtype": "int",
+          "description": "non-AMR/plus rows"
+        }
+      ],
+      "params": {
+        "code": "def amr_amrfinderplus_scan(protein='', nucleotide='', gff='', organism='', database='', plus=False, ident_min=0.0, coverage_min=0.0, translation_table=11, threads=1, out_file='amrfinder.tsv'):\n    import os, csv, shutil, subprocess\n    if not protein and not nucleotide:\n        raise ValueError('either protein or nucleotide input is required')\n    if protein and not os.path.isfile(protein): raise ValueError('protein is not a file: ' + str(protein))\n    if nucleotide and not os.path.isfile(nucleotide): raise ValueError('nucleotide is not a file: ' + str(nucleotide))\n    if protein and nucleotide and not gff:\n        raise ValueError('gff is required when both protein and nucleotide inputs are supplied')\n    if gff and not os.path.isfile(gff): raise ValueError('gff is not a file: ' + str(gff))\n    if database and not os.path.isdir(database):\n        raise ValueError('database is not a directory: ' + str(database) + '; download the AMRFinderPlus database first')\n    if float(ident_min)<0 or float(ident_min)>1: raise ValueError('ident_min must be between 0 and 1')\n    if float(coverage_min)<0 or float(coverage_min)>1: raise ValueError('coverage_min must be between 0 and 1')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    exe=shutil.which('amrfinder')\n    if not exe:\n        raise ValueError('amrfinder executable not found on PATH; run the amr pack install.sh first')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cmd=[exe,'-o',out_path,'-t',str(int(translation_table)),'--threads',str(int(threads))]\n    if protein: cmd += ['-p',protein]\n    if nucleotide: cmd += ['-n',nucleotide]\n    if gff: cmd += ['-g',gff]\n    if organism: cmd += ['-O',organism]\n    if database: cmd += ['-d',database]\n    if plus: cmd.append('--plus')\n    if float(ident_min)>0: cmd += ['-i',str(float(ident_min))]\n    if float(coverage_min)>0: cmd += ['-c',str(float(coverage_min))]\n    progress(25,'running AMRFinderPlus')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('AMRFinderPlus failed: ' + blob)\n    if not os.path.isfile(out_path):\n        raise RuntimeError('AMRFinderPlus completed but did not write ' + out_path)\n    n=0; namr=0; nplus=0\n    with open(out_path,newline='',errors='replace') as fh:\n        rd=csv.DictReader(fh,delimiter='\\t')\n        for rec in rd:\n            n+=1\n            if rec.get('Type')=='AMR': namr+=1\n            else: nplus+=1\n    return {'status':'ok','table':os.path.abspath(out_path),'n_hits':n,'n_amr':namr,'n_plus':nplus}\n",
+        "function_name": "amr_amrfinderplus_scan",
+        "organism": "",
+        "database": "",
+        "plus": true,
+        "ident_min": 0.9,
+        "coverage_min": 0.9,
+        "translation_table": 11,
+        "threads": 2,
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/long/T1009/amrfinder_raw.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2700,
+        "y": 0
+      },
+      "desc": "AMRFinderPlus: Scan",
+      "env": {
+        "python": "~/envs/amr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "af4",
+      "ref": "custom:node_af0004",
+      "kind": "script",
+      "title": "AMRFinderPlus: Parse Report",
+      "label": "AMRFinderPlus: Parse Report",
+      "origin": "custom:node_af0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "AMRFinderPlus TSV report",
+          "role": "data"
+        },
+        {
+          "id": "only_amr",
+          "name": "only_amr",
+          "dtype": "bool",
+          "description": "retain only Type AMR rows",
+          "role": "param"
+        },
+        {
+          "id": "min_identity",
+          "name": "min_identity",
+          "dtype": "float",
+          "description": "minimum percent identity",
+          "role": "param"
+        },
+        {
+          "id": "min_coverage",
+          "name": "min_coverage",
+          "dtype": "float",
+          "description": "minimum percent reference coverage",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "standardized CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "parse status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "standardized hit CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "rows retained"
+        },
+        {
+          "id": "n_input_hits",
+          "name": "n_input_hits",
+          "dtype": "int",
+          "description": "input rows read"
+        },
+        {
+          "id": "n_amr",
+          "name": "n_amr",
+          "dtype": "int",
+          "description": "AMR rows observed"
+        },
+        {
+          "id": "n_plus",
+          "name": "n_plus",
+          "dtype": "int",
+          "description": "plus/non-AMR rows observed"
+        },
+        {
+          "id": "n_core_scope",
+          "name": "n_core_scope",
+          "dtype": "int",
+          "description": "core-scope rows observed"
+        }
+      ],
+      "params": {
+        "code": "def amr_amrfinderplus_parse(report='', only_amr=True, min_identity=0.0, min_coverage=0.0, out_file='amrfinder_hits.csv'):\n    import os, csv\n    if not report or not os.path.isfile(report):\n        raise ValueError('report is not a file: ' + str(report))\n    if float(min_identity)<0 or float(min_identity)>100: raise ValueError('min_identity must be a percentage between 0 and 100')\n    if float(min_coverage)<0 or float(min_coverage)>100: raise ValueError('min_coverage must be a percentage between 0 and 100')\n    rows=[]; total=0; namr=0; nplus=0; ncore=0\n    with open(report,newline='',errors='replace') as fh:\n        rd=csv.DictReader(fh,delimiter='\\t')\n        need=['Protein id','Element symbol','Type','Subtype','Class','Subclass','% Coverage of reference','% Identity to reference','Scope']\n        missing=[x for x in need if x not in (rd.fieldnames or [])]\n        if missing: raise ValueError('AMRFinder report missing required columns: ' + ', '.join(missing))\n        for rec in rd:\n            total+=1\n            if rec.get('Type')=='AMR': namr+=1\n            else: nplus+=1\n            if rec.get('Scope')=='core': ncore+=1\n            try: ident=float(rec.get('% Identity to reference') or 0); cov=float(rec.get('% Coverage of reference') or 0)\n            except Exception: ident=0.0; cov=0.0\n            if only_amr and rec.get('Type')!='AMR': continue\n            if ident<float(min_identity) or cov<float(min_coverage): continue\n            rows.append({'protein_id':rec.get('Protein id',''),'contig_id':rec.get('Contig id',''),'start':rec.get('Start',''),'stop':rec.get('Stop',''),'strand':rec.get('Strand',''),'element_symbol':rec.get('Element symbol',''),'element_name':rec.get('Element name',''),'scope':rec.get('Scope',''),'type':rec.get('Type',''),'subtype':rec.get('Subtype',''),'class':rec.get('Class',''),'subclass':rec.get('Subclass',''),'method':rec.get('Method',''),'coverage_percent':rec.get('% Coverage of reference',''),'identity_percent':rec.get('% Identity to reference',''),'closest_reference':rec.get('Closest reference accession',''),'hierarchy_node':rec.get('Hierarchy node','')})\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cols=['protein_id','contig_id','start','stop','strand','element_symbol','element_name','scope','type','subtype','class','subclass','method','coverage_percent','identity_percent','closest_reference','hierarchy_node']\n    with open(out_path,'w',newline='') as out:\n        wr=csv.DictWriter(out,fieldnames=cols); wr.writeheader(); wr.writerows(rows)\n    return {'status':'ok','table':os.path.abspath(out_path),'n_rows':len(rows),'n_input_hits':total,'n_amr':namr,'n_plus':nplus,'n_core_scope':ncore}\n",
+        "function_name": "amr_amrfinderplus_parse",
+        "only_amr": true,
+        "min_identity": 0.9,
+        "min_coverage": 0.9,
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/long/T1009/amr_curated.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3000,
+        "y": 0
+      },
+      "desc": "AMRFinderPlus: Parse Report",
+      "env": {
+        "python": "~/envs/amr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "pn3",
+      "ref": "custom:node_pn0003",
+      "kind": "script",
+      "title": "Pangenome: Partition Analysis",
+      "label": "Pangenome: Partition Analysis",
+      "origin": "custom:node_pn0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "presence_absence",
+          "name": "presence_absence",
+          "dtype": "file",
+          "description": "gene_presence_absence.csv",
+          "role": "data"
+        },
+        {
+          "id": "core_threshold",
+          "name": "core_threshold",
+          "dtype": "float",
+          "description": "core prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "soft_threshold",
+          "name": "soft_threshold",
+          "dtype": "float",
+          "description": "soft-core lower prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "shell_threshold",
+          "name": "shell_threshold",
+          "dtype": "float",
+          "description": "shell lower prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "partition CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "partition status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "gene partition table"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes classified"
+        },
+        {
+          "id": "n_core",
+          "name": "n_core",
+          "dtype": "int",
+          "description": "core genes"
+        },
+        {
+          "id": "n_soft_core",
+          "name": "n_soft_core",
+          "dtype": "int",
+          "description": "soft-core genes"
+        },
+        {
+          "id": "n_shell",
+          "name": "n_shell",
+          "dtype": "int",
+          "description": "shell genes"
+        },
+        {
+          "id": "n_cloud",
+          "name": "n_cloud",
+          "dtype": "int",
+          "description": "cloud genes"
+        }
+      ],
+      "params": {
+        "code": "def pangenome_partition(presence_absence='', core_threshold=99.0, soft_threshold=95.0, shell_threshold=15.0, out_file='pangenome_partitions.csv'):\n    import os, csv\n    if not presence_absence or not os.path.isfile(presence_absence):\n        raise ValueError('presence_absence is not a file: ' + str(presence_absence))\n    vals=(float(core_threshold),float(soft_threshold),float(shell_threshold))\n    if not (0<vals[2]<vals[1]<vals[0]<=100):\n        raise ValueError('thresholds must satisfy 0 < shell < soft < core <= 100')\n    rows=[]\n    with open(presence_absence,newline='',errors='replace') as fh:\n        rd=csv.reader(fh)\n        try: header=next(rd)\n        except StopIteration: raise ValueError('presence_absence is empty')\n        if len(header)>=15 and header[0]=='Gene' and header[3]=='No. isolates':\n            first_sample=14\n        elif len(header)>=4 and header[0]=='Gene' and header[1]=='Non-unique Gene name' and header[2]=='Annotation':\n            first_sample=3\n        else:\n            raise ValueError('expected Roary 14-metadata-column or compact Panaroo 3-metadata-column gene presence/absence CSV')\n        samples=header[first_sample:]\n        for rec in rd:\n            if not rec or not rec[0]: continue\n            valsrow=rec+['']*(len(header)-len(rec))\n            present=sum(1 for x in valsrow[first_sample:len(header)] if x.strip())\n            rows.append((rec[0],len(samples),present))\n    if not rows: raise ValueError('no gene rows found in presence_absence')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    counts={'core':0,'soft-core':0,'shell':0,'cloud':0}\n    with open(out_path,'w',newline='') as out:\n        wr=csv.writer(out)\n        wr.writerow(['gene','n_isolates','n_present','prevalence_percent','partition'])\n        for gene,n,present in rows:\n            pct=100.0*present/n if n else 0.0\n            if pct>=float(core_threshold): part='core'\n            elif pct>=float(soft_threshold): part='soft-core'\n            elif pct>=float(shell_threshold): part='shell'\n            else: part='cloud'\n            counts[part]+=1\n            wr.writerow([gene,n,present,round(pct,4),part])\n    progress(90,'partitioned pangenome genes')\n    return {'status':'ok','table':os.path.abspath(out_path),'n_genes':len(rows),'n_core':counts['core'],'n_soft_core':counts['soft-core'],'n_shell':counts['shell'],'n_cloud':counts['cloud']}\n",
+        "function_name": "pangenome_partition",
+        "core_threshold": 0.95,
+        "soft_threshold": 0.9,
+        "shell_threshold": 0.15,
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/long/T1009/partitions.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3300,
+        "y": 0
+      },
+      "desc": "Pangenome: Partition Analysis",
+      "env": {
+        "python": "~/envs/pangenome-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "acc_join",
+      "ref": "sys:script:python",
+      "title": "Join Accessions",
+      "desc": "Adapter: join search-hit accessions into a comma-separated string for the download node",
+      "kind": "script",
+      "label": "Join Accessions",
+      "language": "python",
+      "in": [
+        {
+          "id": "accessions",
+          "name": "accessions",
+          "dtype": "any",
+          "description": "accession list from genome search",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "joined",
+          "name": "joined",
+          "dtype": "string",
+          "description": "comma-separated accessions"
+        },
+        {
+          "id": "n_accessions",
+          "name": "n_accessions",
+          "dtype": "int",
+          "description": "count"
+        }
+      ],
+      "params": {
+        "code": "def join_accessions(accessions=None):\n    if not accessions:\n        raise ValueError('join_accessions: no accessions from upstream search')\n    if isinstance(accessions, str):\n        accs = [a.strip() for a in accessions.split(',') if a.strip()]\n    else:\n        accs = [str(a).strip() for a in accessions if str(a).strip()]\n    if not accs:\n        raise ValueError('join_accessions: empty accession list')\n    joined = ','.join(accs)\n    print('joined %d accessions: %s' % (len(accs), joined[:120]))\n    return {'joined': joined, 'n_accessions': len(accs)}",
+        "function_name": "join_accessions"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "nc2.genome_fasta",
+      "to": "an1.genome"
+    },
+    {
+      "from": "an1.gff3",
+      "to": "col_gffs.f1"
+    },
+    {
+      "from": "in_gff_b.value",
+      "to": "col_gffs.f2"
+    },
+    {
+      "from": "in_gff_c.value",
+      "to": "col_gffs.f3"
+    },
+    {
+      "from": "col_gffs.files",
+      "to": "pg1.gff_files"
+    },
+    {
+      "from": "in_orthologs.value",
+      "to": "ph1.fasta"
+    },
+    {
+      "from": "ph1.alignment",
+      "to": "ph4.alignment"
+    },
+    {
+      "from": "ph4.treefile",
+      "to": "ph6.tree"
+    },
+    {
+      "from": "an1.faa",
+      "to": "af3.protein"
+    },
+    {
+      "from": "an1.ffn",
+      "to": "af3.nucleotide"
+    },
+    {
+      "from": "an1.gff3",
+      "to": "af3.gff"
+    },
+    {
+      "from": "af3.table",
+      "to": "af4.report"
+    },
+    {
+      "from": "pg1.presence_absence",
+      "to": "pn3.presence_absence"
+    },
+    {
+      "from": "nc1.accessions",
+      "to": "acc_join.accessions"
+    },
+    {
+      "from": "acc_join.joined",
+      "to": "nc2.accession"
+    }
+  ]
+}

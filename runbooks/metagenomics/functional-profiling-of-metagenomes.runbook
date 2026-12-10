@@ -1,0 +1,606 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_387f28eb806841b7",
+  "name": "functional-profiling-of-metagenomes",
+  "meta": {
+    "created": "2026-12-06T02:02:30.000Z",
+    "modified": "2026-12-06T02:02:30.000Z",
+    "author": "",
+    "tags": [
+      "metagenomics",
+      "humann",
+      "functional",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "disease_1_in",
+      "ref": "sys:data:string",
+      "title": "disease_1_R1.fastq",
+      "desc": "Input: shotgun metagenome reads for disease_1",
+      "kind": "tool",
+      "label": "disease_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "control_1_in",
+      "ref": "sys:data:string",
+      "title": "control_1_R1.fastq",
+      "desc": "Input: shotgun metagenome reads for control_1",
+      "kind": "tool",
+      "label": "control_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/control_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "hudb_in",
+      "ref": "sys:data:string",
+      "title": "humann_db",
+      "desc": "Input: HUMAnN database parent dir (user-managed; placeholder until real DBs installed)",
+      "kind": "tool",
+      "label": "humann_db",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/humann_db"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "mpdb_in",
+      "ref": "sys:data:string",
+      "title": "metaphlan_db",
+      "desc": "Input: MetaPhlAn database for HUMAnN first-pass profiling (placeholder)",
+      "kind": "tool",
+      "label": "metaphlan_db",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/metaphlan_db"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "meta_in",
+      "ref": "sys:data:string",
+      "title": "metadata.csv",
+      "desc": "Input: sample metadata sheet (sample,group)",
+      "kind": "tool",
+      "label": "metadata.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/metadata.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "humann_disease_1",
+      "ref": "custom:node_mg0005",
+      "kind": "script",
+      "title": "HUMAnN: Pathways",
+      "label": "HUMAnN: Pathways",
+      "origin": "custom:node_mg0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input metagenomic FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "parent of HUMAnN database directories; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "nucleotide_db",
+          "name": "nucleotide_db",
+          "dtype": "string",
+          "description": "ChocoPhlAn subdirectory name",
+          "role": "param"
+        },
+        {
+          "id": "protein_db",
+          "name": "protein_db",
+          "dtype": "string",
+          "description": "UniRef subdirectory name",
+          "role": "param"
+        },
+        {
+          "id": "metaphlan_db",
+          "name": "metaphlan_db",
+          "dtype": "file",
+          "description": "optional compatible MetaPhlAn marker database directory",
+          "role": "data"
+        },
+        {
+          "id": "metaphlan_index",
+          "name": "metaphlan_index",
+          "dtype": "string",
+          "description": "optional MetaPhlAn index name or 'auto'",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "HUMAnN threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "HUMAnN output directory name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "pathways",
+          "name": "pathways",
+          "dtype": "file",
+          "description": "pathway abundance TSV"
+        },
+        {
+          "id": "outdir",
+          "name": "outdir",
+          "dtype": "file",
+          "description": "full HUMAnN output directory"
+        },
+        {
+          "id": "n_pathways",
+          "name": "n_pathways",
+          "dtype": "int",
+          "description": "pathway rows excluding UNMAPPED/UNINTEGRATED"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def humann_pathways(fastq='', db_path='', nucleotide_db='chocophlan', protein_db='uniref', metaphlan_db=None, metaphlan_index='auto', threads=4, out_dir='humann_out'):\n    '''Run HUMAnN pathway abundance profiling with explicit database paths.'''\n    import os\n    import glob\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a HUMAnN database parent directory: ' + str(db_path) + '. Download databases with humann_databases before running this node.')\n    nuc_path = os.path.join(db_path, nucleotide_db)\n    prot_path = os.path.join(db_path, protein_db)\n    if not os.path.isdir(nuc_path) or not os.path.isdir(prot_path):\n        raise ValueError('db_path must contain nucleotide_db and protein_db subdirectories; missing ' + nucleotide_db + ' or ' + protein_db)\n    if metaphlan_db and not os.path.isdir(metaphlan_db):\n        raise ValueError('metaphlan_db is not a directory: ' + str(metaphlan_db) + '. HUMAnN needs a compatible MetaPhlAn marker database in addition to ChocoPhlAn/UniRef.')\n    if metaphlan_db:\n        mpa_indexes = [name for name in os.listdir(metaphlan_db) if name.lower().endswith('.bt2') or name.lower().endswith('.bt2l')]\n        if not mpa_indexes:\n            raise ValueError('metaphlan_db contains no bowtie2 .bt2/.bt2l marker index files')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_dir:\n        raise ValueError('out_dir is required')\n    exe = shutil.which('humann')\n    if exe is None:\n        raise ValueError('humann executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    os.makedirs(out_dir_path, exist_ok=True)\n    cmd = [exe, '--input', fastq, '--output', out_dir_path, '--nucleotide-database', nuc_path, '--protein-database', prot_path, '--threads', str(threads)]\n    if metaphlan_db:\n        mpa_exe = shutil.which('metaphlan')\n        mpa_flag = '--bowtie2db'\n        if mpa_exe:\n            mpa_help = subprocess.run([mpa_exe, '--help'], capture_output=True, text=True)\n            mpa_help_text = (mpa_help.stdout or '') + (mpa_help.stderr or '')\n            if '--db_dir' in mpa_help_text:\n                mpa_flag = '--db_dir'\n        if metaphlan_index == 'auto':\n            detected_index = ''\n            suffixes = ('.rev.1.bt2l', '.rev.2.bt2l', '.rev.1.bt2', '.rev.2.bt2', '.1.bt2l', '.2.bt2l', '.3.bt2l', '.4.bt2l', '.1.bt2', '.2.bt2', '.3.bt2', '.4.bt2')\n            for name in sorted(os.listdir(metaphlan_db)):\n                lower_name = name.lower()\n                for suffix in suffixes:\n                    if lower_name.endswith(suffix):\n                        detected_index = name[:-len(suffix)]\n                        break\n                if detected_index:\n                    break\n            metaphlan_index = detected_index\n        mpa_opt = '-t rel_ab_w_read_stats ' + mpa_flag + ' ' + os.path.abspath(metaphlan_db)\n        if metaphlan_index:\n            mpa_opt += ' -x ' + metaphlan_index\n        cmd.extend(['--metaphlan-options', mpa_opt])\n    progress(25, 'running HUMAnN')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1600:]\n        raise ValueError('humann failed: ' + tail) from exc\n    candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_pathabundance.tsv')))\n    if not candidates:\n        raise ValueError('HUMAnN completed but no *_pathabundance.tsv file was produced')\n    pathways_path = candidates[0]\n    n_pathways = 0\n    with open(pathways_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip() or line.startswith('#'):\n                continue\n            first = line.split(chr(9))[0]\n            if first not in ('UNMAPPED', 'UNINTEGRATED'):\n                n_pathways += 1\n    progress(100, 'HUMAnN complete')\n    result = {'pathways': pathways_path, 'outdir': out_dir_path, 'n_pathways': int(n_pathways)}\n    print(result)\n    return result\n",
+        "function_name": "humann_pathways",
+        "nucleotide_db": "chocophlan",
+        "protein_db": "uniref",
+        "metaphlan_index": "mpa_vJan25_CHOCOPhlAnSGB_202503",
+        "threads": 2,
+        "out_dir": "~/workspace/data/metagenomics-demo/results/short/T0583/humann/disease_1"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "HUMAnN: Pathways",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "humann_control_1",
+      "ref": "custom:node_mg0005",
+      "kind": "script",
+      "title": "HUMAnN: Pathways",
+      "label": "HUMAnN: Pathways",
+      "origin": "custom:node_mg0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input metagenomic FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "parent of HUMAnN database directories; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "nucleotide_db",
+          "name": "nucleotide_db",
+          "dtype": "string",
+          "description": "ChocoPhlAn subdirectory name",
+          "role": "param"
+        },
+        {
+          "id": "protein_db",
+          "name": "protein_db",
+          "dtype": "string",
+          "description": "UniRef subdirectory name",
+          "role": "param"
+        },
+        {
+          "id": "metaphlan_db",
+          "name": "metaphlan_db",
+          "dtype": "file",
+          "description": "optional compatible MetaPhlAn marker database directory",
+          "role": "data"
+        },
+        {
+          "id": "metaphlan_index",
+          "name": "metaphlan_index",
+          "dtype": "string",
+          "description": "optional MetaPhlAn index name or 'auto'",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "HUMAnN threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "HUMAnN output directory name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "pathways",
+          "name": "pathways",
+          "dtype": "file",
+          "description": "pathway abundance TSV"
+        },
+        {
+          "id": "outdir",
+          "name": "outdir",
+          "dtype": "file",
+          "description": "full HUMAnN output directory"
+        },
+        {
+          "id": "n_pathways",
+          "name": "n_pathways",
+          "dtype": "int",
+          "description": "pathway rows excluding UNMAPPED/UNINTEGRATED"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def humann_pathways(fastq='', db_path='', nucleotide_db='chocophlan', protein_db='uniref', metaphlan_db=None, metaphlan_index='auto', threads=4, out_dir='humann_out'):\n    '''Run HUMAnN pathway abundance profiling with explicit database paths.'''\n    import os\n    import glob\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a HUMAnN database parent directory: ' + str(db_path) + '. Download databases with humann_databases before running this node.')\n    nuc_path = os.path.join(db_path, nucleotide_db)\n    prot_path = os.path.join(db_path, protein_db)\n    if not os.path.isdir(nuc_path) or not os.path.isdir(prot_path):\n        raise ValueError('db_path must contain nucleotide_db and protein_db subdirectories; missing ' + nucleotide_db + ' or ' + protein_db)\n    if metaphlan_db and not os.path.isdir(metaphlan_db):\n        raise ValueError('metaphlan_db is not a directory: ' + str(metaphlan_db) + '. HUMAnN needs a compatible MetaPhlAn marker database in addition to ChocoPhlAn/UniRef.')\n    if metaphlan_db:\n        mpa_indexes = [name for name in os.listdir(metaphlan_db) if name.lower().endswith('.bt2') or name.lower().endswith('.bt2l')]\n        if not mpa_indexes:\n            raise ValueError('metaphlan_db contains no bowtie2 .bt2/.bt2l marker index files')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_dir:\n        raise ValueError('out_dir is required')\n    exe = shutil.which('humann')\n    if exe is None:\n        raise ValueError('humann executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    os.makedirs(out_dir_path, exist_ok=True)\n    cmd = [exe, '--input', fastq, '--output', out_dir_path, '--nucleotide-database', nuc_path, '--protein-database', prot_path, '--threads', str(threads)]\n    if metaphlan_db:\n        mpa_exe = shutil.which('metaphlan')\n        mpa_flag = '--bowtie2db'\n        if mpa_exe:\n            mpa_help = subprocess.run([mpa_exe, '--help'], capture_output=True, text=True)\n            mpa_help_text = (mpa_help.stdout or '') + (mpa_help.stderr or '')\n            if '--db_dir' in mpa_help_text:\n                mpa_flag = '--db_dir'\n        if metaphlan_index == 'auto':\n            detected_index = ''\n            suffixes = ('.rev.1.bt2l', '.rev.2.bt2l', '.rev.1.bt2', '.rev.2.bt2', '.1.bt2l', '.2.bt2l', '.3.bt2l', '.4.bt2l', '.1.bt2', '.2.bt2', '.3.bt2', '.4.bt2')\n            for name in sorted(os.listdir(metaphlan_db)):\n                lower_name = name.lower()\n                for suffix in suffixes:\n                    if lower_name.endswith(suffix):\n                        detected_index = name[:-len(suffix)]\n                        break\n                if detected_index:\n                    break\n            metaphlan_index = detected_index\n        mpa_opt = '-t rel_ab_w_read_stats ' + mpa_flag + ' ' + os.path.abspath(metaphlan_db)\n        if metaphlan_index:\n            mpa_opt += ' -x ' + metaphlan_index\n        cmd.extend(['--metaphlan-options', mpa_opt])\n    progress(25, 'running HUMAnN')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1600:]\n        raise ValueError('humann failed: ' + tail) from exc\n    candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_pathabundance.tsv')))\n    if not candidates:\n        raise ValueError('HUMAnN completed but no *_pathabundance.tsv file was produced')\n    pathways_path = candidates[0]\n    n_pathways = 0\n    with open(pathways_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip() or line.startswith('#'):\n                continue\n            first = line.split(chr(9))[0]\n            if first not in ('UNMAPPED', 'UNINTEGRATED'):\n                n_pathways += 1\n    progress(100, 'HUMAnN complete')\n    result = {'pathways': pathways_path, 'outdir': out_dir_path, 'n_pathways': int(n_pathways)}\n    print(result)\n    return result\n",
+        "function_name": "humann_pathways",
+        "nucleotide_db": "chocophlan",
+        "protein_db": "uniref",
+        "metaphlan_index": "mpa_vJan25_CHOCOPhlAnSGB_202503",
+        "threads": 2,
+        "out_dir": "~/workspace/data/metagenomics-demo/results/short/T0583/humann/control_1"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 160
+      },
+      "desc": "HUMAnN: Pathways",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "merge",
+      "ref": "sys:script:python",
+      "title": "Merge HUMAnN Tables",
+      "desc": "Adapter: merge per-sample HUMAnN pathway-abundance tables into one feature x sample wide table for group comparison",
+      "kind": "script",
+      "label": "Merge HUMAnN Tables",
+      "language": "python",
+      "in": [
+        {
+          "id": "p1",
+          "name": "p1",
+          "dtype": "any",
+          "description": "HUMAnN pathway table",
+          "role": "data"
+        },
+        {
+          "id": "p2",
+          "name": "p2",
+          "dtype": "any",
+          "description": "HUMAnN pathway table",
+          "role": "data"
+        },
+        {
+          "id": "p3",
+          "name": "p3",
+          "dtype": "any",
+          "description": "HUMAnN pathway table",
+          "role": "data"
+        },
+        {
+          "id": "p4",
+          "name": "p4",
+          "dtype": "any",
+          "description": "HUMAnN pathway table",
+          "role": "data"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "merged wide pathway table",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "merged",
+          "name": "merged",
+          "dtype": "file",
+          "description": "merged table path"
+        },
+        {
+          "id": "n_pathways",
+          "name": "n_pathways",
+          "dtype": "int",
+          "description": "pathway count"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample count"
+        }
+      ],
+      "params": {
+        "code": "def merge_humann(p1='', p2='', p3='', p4='', out_table='humann_merged.csv'):\n    import os, csv\n    paths = [str(p) for p in (p1, p2, p3, p4) if p and os.path.isfile(str(p))]\n    if len(paths) < 2:\n        raise ValueError('merge_humann: need >=2 HUMAnN pathway tables, got %d' % len(paths))\n    samples = []; counts = {}; order = []\n    for idx, p in enumerate(paths):\n        name = os.path.basename(p)\n        for suf in ('_pathabundance.tsv', '.tsv', '.csv'):\n            if name.endswith(suf): name = name[:-len(suf)]; break\n        if name in samples: name = '%s_%d' % (name, idx)\n        samples.append(name)\n        counts[name] = {}\n        with open(p) as f:\n            header = None\n            for line in f:\n                line = line.rstrip('\n')\n                if not line: continue\n                parts = line.split('\t')\n                if header is None:\n                    header = parts; continue\n                if len(parts) < 2: continue\n                g = parts[0]\n                if g.startswith('#') or g.startswith('__'): continue\n                if g not in order: order.append(g)\n                counts[name][g] = parts[1]\n    os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)\n    with open(out_table, 'w', newline='') as f:\n        w = csv.writer(f, delimiter='\t')\n        w.writerow(['feature'] + samples)\n        for g in order:\n            w.writerow([g] + [counts[s].get(g, '0') for s in samples])\n    print('merged %d HUMAnN tables -> %d pathways x %d samples -> %s' % (len(paths), len(order), len(samples), out_table))\n    return {'merged': out_table, 'n_pathways': len(order), 'n_samples': len(samples)}",
+        "function_name": "merge_humann"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "compare",
+      "ref": "custom:node_mg0009",
+      "kind": "script",
+      "title": "MAG: Compare Groups",
+      "label": "MAG: Compare Groups",
+      "origin": "custom:node_mg0009",
+      "language": "python",
+      "in": [
+        {
+          "id": "abundance_table",
+          "name": "abundance_table",
+          "dtype": "file",
+          "description": "feature-rows abundance table",
+          "role": "data"
+        },
+        {
+          "id": "metadata",
+          "name": "metadata",
+          "dtype": "file",
+          "description": "sample metadata CSV/TSV",
+          "role": "data"
+        },
+        {
+          "id": "group_col",
+          "name": "group_col",
+          "dtype": "string",
+          "description": "metadata grouping column",
+          "role": "param"
+        },
+        {
+          "id": "group_a",
+          "name": "group_a",
+          "dtype": "string",
+          "description": "numerator group or 'auto'",
+          "role": "param"
+        },
+        {
+          "id": "group_b",
+          "name": "group_b",
+          "dtype": "string",
+          "description": "denominator group or 'auto'",
+          "role": "param"
+        },
+        {
+          "id": "min_prevalence",
+          "name": "min_prevalence",
+          "dtype": "int",
+          "description": "minimum nonzero samples per feature",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "comparison CSV name",
+          "role": "sink"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "volcano-style PNG name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "per-feature comparison CSV"
+        },
+        {
+          "id": "png",
+          "name": "png",
+          "dtype": "file",
+          "description": "volcano-style plot PNG"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "features tested"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "features passing FDR and effect-size cutoffs"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def mag_compare(abundance_table='', metadata='', group_col='group', group_a='auto', group_b='auto', min_prevalence=0, out_table='mag_compare.csv', out_png='mag_volcano.png'):\n    '''Compare feature abundance between two independent sample groups.'''\n    import os\n    import math\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use('Agg')\n    import matplotlib.pyplot as plt\n    from scipy.stats import mannwhitneyu\n\n    progress(5, 'validating inputs')\n    if not abundance_table or not os.path.isfile(abundance_table):\n        raise ValueError('abundance_table is not a file: ' + str(abundance_table))\n    if not metadata or not os.path.isfile(metadata):\n        raise ValueError('metadata is not a file: ' + str(metadata))\n    if not group_col:\n        raise ValueError('group_col is required')\n    min_prevalence = int(min_prevalence)\n    if min_prevalence < 0:\n        raise ValueError('min_prevalence must be nonnegative')\n    if not out_table or not out_png:\n        raise ValueError('out_table and out_png are required')\n\n    df = pd.read_csv(abundance_table, sep=None, engine='python')\n    if len(df.columns) < 2:\n        raise ValueError('abundance_table must have one feature column and at least one sample column')\n    df = df.rename(columns={df.columns[0]: 'feature'})\n    numeric_cols = []\n    for col in df.columns[1:]:\n        vals = pd.to_numeric(df[col], errors='coerce')\n        if vals.notna().sum() > 0:\n            numeric_cols.append(col)\n    if not numeric_cols:\n        raise ValueError('no numeric sample columns found in abundance_table')\n    workdf = df[['feature'] + numeric_cols].copy()\n    workdf['feature'] = workdf['feature'].astype(str)\n    for col in numeric_cols:\n        workdf[col] = pd.to_numeric(workdf[col], errors='coerce').fillna(0.0)\n    if (workdf[numeric_cols] < 0).any().any():\n        raise ValueError('negative abundance values are not valid for group comparison')\n\n    meta = pd.read_csv(metadata, sep=None, engine='python')\n    if len(meta) == 0 or len(meta.columns) < 2:\n        raise ValueError('metadata must contain sample IDs, a grouping column, and at least one row')\n    if 'sample' in meta.columns:\n        sample_col = 'sample'\n    elif 'sample_id' in meta.columns:\n        sample_col = 'sample_id'\n    else:\n        sample_col = meta.columns[0]\n    if group_col not in meta.columns:\n        raise ValueError('group_col not found in metadata: ' + group_col)\n    meta['_sample_key'] = meta[sample_col].astype(str)\n    table_samples = [str(c) for c in numeric_cols]\n    missing_meta = [s for s in table_samples if s not in set(meta['_sample_key'])]\n    if missing_meta:\n        raise ValueError('metadata is missing abundance-table sample(s): ' + ', '.join(missing_meta[:5]))\n    meta_sel = meta[meta['_sample_key'].isin(table_samples)].copy()\n    meta_sel['_group'] = meta_sel[group_col].astype(str)\n    unique_groups = sorted(set(meta_sel['_group']))\n    auto_a = group_a in ('', 'auto')\n    auto_b = group_b in ('', 'auto')\n    if auto_a and auto_b:\n        if len(unique_groups) != 2:\n            raise ValueError('exactly two metadata groups are required when group_a/group_b are auto; found: ' + ', '.join(unique_groups))\n        group_a = unique_groups[0]\n        group_b = unique_groups[1]\n    elif auto_a or auto_b:\n        raise ValueError('group_a and group_b must either both be auto or both be explicit')\n    if group_a not in unique_groups or group_b not in unique_groups:\n        raise ValueError('group_a or group_b is absent from metadata group column')\n    if group_a == group_b:\n        raise ValueError('group_a and group_b must be different')\n\n    samples_a = meta_sel[meta_sel['_group'] == group_a]['_sample_key'].tolist()\n    samples_b = meta_sel[meta_sel['_group'] == group_b]['_sample_key'].tolist()\n    samples_a = [s for s in samples_a if s in numeric_cols]\n    samples_b = [s for s in samples_b if s in numeric_cols]\n    if len(samples_a) < 2 or len(samples_b) < 2:\n        raise ValueError('at least two samples per group are required for Wilcoxon rank-sum comparison')\n    selected = samples_a + samples_b\n    prevalence = (workdf[selected] > 0).sum(axis=1)\n    workdf = workdf.loc[prevalence >= min_prevalence].copy()\n    if len(workdf) == 0:\n        raise ValueError('no features remain after min_prevalence filtering')\n\n    rel = workdf[selected].astype(float).copy()\n    for col in selected:\n        total = float(rel[col].sum())\n        if total > 0:\n            rel[col] = rel[col] / total\n    positives = []\n    for value in rel.to_numpy(dtype=float).flatten():\n        if value > 0:\n            positives.append(float(value))\n    pseudo = min(positives) / 2.0 if positives else 1e-9\n\n    rows = []\n    for ridx in range(len(workdf)):\n        taxon = str(workdf.iloc[ridx]['feature'])\n        aval = [float(x) for x in rel.iloc[ridx][samples_a].tolist()]\n        bval = [float(x) for x in rel.iloc[ridx][samples_b].tolist()]\n        try:\n            test = mannwhitneyu(aval, bval, alternative='two-sided')\n            pval = float(test.pvalue)\n            statistic = float(test.statistic)\n        except Exception as exc:\n            raise ValueError('Wilcoxon rank-sum failed for feature ' + taxon + ': ' + str(exc)) from exc\n        mean_a = float(sum(aval) / len(aval))\n        mean_b = float(sum(bval) / len(bval))\n        log2fc = float(math.log((mean_a + pseudo) / (mean_b + pseudo), 2))\n        rows.append({'taxon': taxon, 'group_a': group_a, 'group_b': group_b, 'mean_group_a': mean_a, 'mean_group_b': mean_b, 'log2_fc': log2fc, 'statistic': statistic, 'pvalue': pval})\n\n    m = len(rows)\n    pvals = [row['pvalue'] for row in rows]\n    order = sorted(range(m), key=lambda i: pvals[i])\n    adj = [1.0 for _ in range(m)]\n    running = 1.0\n    for reverse_rank, idx in enumerate(reversed(order)):\n        rank = m - reverse_rank\n        value = pvals[idx] * m / float(rank)\n        if value < running:\n            running = value\n        adj[idx] = min(1.0, running)\n    for idx, row in enumerate(rows):\n        row['padj'] = float(adj[idx])\n        row['significant'] = bool(adj[idx] < 0.05 and abs(row['log2_fc']) >= 1.0)\n    rows = sorted(rows, key=lambda r: (r['pvalue'], -abs(r['log2_fc'])))\n    outdf = pd.DataFrame(rows)\n\n    progress(70, 'drawing volcano plot')\n    x = outdf['log2_fc'].to_numpy(dtype=float).copy()\n    y = -np.log10(np.maximum(outdf['padj'].to_numpy(dtype=float), 1e-300))\n    sig = (outdf['padj'].to_numpy(dtype=float) < 0.05) & (np.abs(x) >= 1.0)\n    fig, ax = plt.subplots(figsize=(5.8, 4.8))\n    ax.scatter(x[~sig], y[~sig], s=28, color='#4C78A8', alpha=0.75, label='not significant')\n    if sig.any():\n        ax.scatter(x[sig], y[sig], s=34, color='#D62728', alpha=0.9, label='FDR<0.05 and |log2FC|>=1')\n    ax.axvline(0, color='grey', linewidth=0.7)\n    ax.set_xlabel('log2 fold-change: ' + group_a + ' / ' + group_b)\n    ax.set_ylabel('-log10(BH adjusted p)')\n    ax.set_title('Group comparison')\n    ax.legend(frameon=False, fontsize=8)\n    fig.tight_layout()\n\n    out_table_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    out_png_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_png)\n    outdf.to_csv(out_table_path, index=False)\n    fig.savefig(out_png_path, dpi=180, bbox_inches='tight')\n    display(fig)\n    plt.close(fig)\n    progress(100, 'group comparison complete')\n    result = {'table': out_table_path, 'png': out_png_path, 'n_taxa': int(len(outdf)), 'n_significant': int(sig.sum())}\n    print(result)\n    return result\n",
+        "function_name": "mag_compare",
+        "group_col": "group",
+        "group_a": "disease",
+        "group_b": "control",
+        "min_prevalence": 0,
+        "out_table": "~/workspace/data/metagenomics-demo/results/short/T0583/compare/group_compare.csv",
+        "out_png": "~/workspace/data/metagenomics-demo/results/short/T0583/compare/volcano.png"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "MAG: Compare Groups",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "disease_1_in.value",
+      "to": "humann_disease_1.fastq"
+    },
+    {
+      "from": "hudb_in.value",
+      "to": "humann_disease_1.db_path"
+    },
+    {
+      "from": "mpdb_in.value",
+      "to": "humann_disease_1.metaphlan_db"
+    },
+    {
+      "from": "control_1_in.value",
+      "to": "humann_control_1.fastq"
+    },
+    {
+      "from": "hudb_in.value",
+      "to": "humann_control_1.db_path"
+    },
+    {
+      "from": "mpdb_in.value",
+      "to": "humann_control_1.metaphlan_db"
+    },
+    {
+      "from": "humann_disease_1.pathways",
+      "to": "merge.p1"
+    },
+    {
+      "from": "humann_control_1.pathways",
+      "to": "merge.p2"
+    },
+    {
+      "from": "merge.merged",
+      "to": "compare.abundance_table"
+    },
+    {
+      "from": "meta_in.value",
+      "to": "compare.metadata"
+    }
+  ]
+}

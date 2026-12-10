@@ -1,0 +1,582 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249c057b2063cc5",
+  "name": "sy-m0136-intermediate-batch-routes-stock",
+  "meta": {
+    "created": "2026-12-06T05:07:51.858Z",
+    "modified": "2026-12-06T05:07:51.858Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: five intermediate target SMILES (palladium-free route scenario)",
+      "id": "in_targets",
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/intermediates.smi"
+      },
+      "ref": "sys:data:string",
+      "title": "intermediates.smi",
+      "kind": "tool",
+      "label": "intermediates.smi",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: building-block stock list for retrosynthesis",
+      "id": "in_stock",
+      "params": {
+        "value": "~/workspace/data/rdkit-dataset/inputs/coupling_reactants.smi"
+      },
+      "ref": "sys:data:string",
+      "title": "coupling_reactants.smi",
+      "kind": "tool",
+      "label": "coupling_reactants.smi",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Convert the SMILES building-block list into an InChIKey stock file",
+      "id": "stock_build",
+      "params": {
+        "code": "def aizynth_stock_build_query(input_file='', mode='build', stock_file='', smiles_column='smiles', out_stock='stock_inchikeys.txt', out_query='stock_query.csv'):\n    import os\n    import pandas as pd\n    from rdkit import Chem\n    if not input_file or not os.path.isfile(input_file): raise ValueError('input_file is required and must exist')\n    mode = str(mode or '').lower()\n    if mode not in ('build', 'query'): raise ValueError(\"mode must be 'build' or 'query'\")\n    if mode == 'query' and (not stock_file or not os.path.isfile(stock_file)): raise ValueError('query mode requires an existing stock_file of InChIKeys')\n    def _out(path): return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    rows = []\n    try:\n        df = pd.read_csv(input_file, sep=None, engine='python')\n        if smiles_column in df.columns:\n            rows = [str(x).strip().split()[0] for x in df[smiles_column] if str(x).strip()]\n    except Exception: pass\n    if not rows: rows = [ln.split()[0].split(',')[0] for ln in open(input_file) if ln.strip() and not ln.lower().startswith('smiles')]\n    if not rows: raise ValueError('no SMILES found in input_file')\n    keys, qrows, seen = [], [], set()\n    for i, smi in enumerate(rows):\n        mol = Chem.MolFromSmiles(smi)\n        key = Chem.MolToInchiKey(mol) if mol is not None else ''\n        if key and key not in seen: keys.append(key); seen.add(key)\n        qrows.append({'input_index': i, 'smiles': smi, 'inchikey': key, 'parse_status': 'ok' if key else 'invalid'})\n    if mode == 'build':\n        stock_path = _out(out_stock); os.makedirs(os.path.dirname(stock_path) or '.', exist_ok=True)\n        open(stock_path, 'w').write('\\n'.join(keys) + ('\\n' if keys else ''))\n    else:\n        stock_path = stock_file\n        if stock_file.lower().endswith('.csv'):\n            sdf = pd.read_csv(stock_file); stock_keys = set(str(x).strip() for x in sdf.get('inchi_key', sdf.iloc[:, 0]))\n        else: stock_keys = set(ln.strip() for ln in open(stock_file) if ln.strip())\n        for r in qrows: r['in_stock'] = bool(r['inchikey'] and r['inchikey'] in stock_keys)\n    qdf = pd.DataFrame(qrows)\n    query_path = _out(out_query); os.makedirs(os.path.dirname(query_path) or '.', exist_ok=True); qdf.to_csv(query_path, index=False)\n    n_in = int(qdf.get('in_stock', pd.Series(dtype=bool)).sum()) if mode == 'query' else 0\n    return {'stock': stock_path, 'query': query_path, 'n_input': int(len(qdf)), 'n_unique': int(len(keys)), 'n_in_stock': n_in}\n",
+        "function_name": "aizynth_stock_build_query",
+        "mode": "build",
+        "out_stock": "~/workspace/data/synthesis-results/sy-m0136/stock.inchikeys.txt"
+      },
+      "ref": "custom:node_az0005",
+      "title": "Stock: Build/Query",
+      "kind": "script",
+      "label": "Stock: Build/Query",
+      "origin": "custom:node_az0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_file",
+          "name": "input_file",
+          "dtype": "file",
+          "description": "molecule SMILES file",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "build or query",
+          "role": "param"
+        },
+        {
+          "id": "stock_file",
+          "name": "stock_file",
+          "dtype": "file",
+          "description": "existing stock for query mode",
+          "role": "data"
+        },
+        {
+          "id": "smiles_column",
+          "name": "smiles_column",
+          "dtype": "string",
+          "description": "SMILES column when tabular",
+          "role": "param"
+        },
+        {
+          "id": "out_stock",
+          "name": "out_stock",
+          "dtype": "file",
+          "description": "output stock text",
+          "role": "sink"
+        },
+        {
+          "id": "out_query",
+          "name": "out_query",
+          "dtype": "file",
+          "description": "conversion/query CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "stock",
+          "name": "stock",
+          "dtype": "file",
+          "description": "stock path used or written"
+        },
+        {
+          "id": "query",
+          "name": "query",
+          "dtype": "file",
+          "description": "conversion/query CSV"
+        },
+        {
+          "id": "n_input",
+          "name": "n_input",
+          "dtype": "int",
+          "description": "input rows"
+        },
+        {
+          "id": "n_unique",
+          "name": "n_unique",
+          "dtype": "int",
+          "description": "unique valid InChIKeys"
+        },
+        {
+          "id": "n_in_stock",
+          "name": "n_in_stock",
+          "dtype": "int",
+          "description": "query hits in stock"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Configure stock-only MCTS search (no expansion policy on this host)",
+      "id": "configure",
+      "params": {
+        "code": "def aizynth_configure_search(stock_file='', expansion_model='', template_file='', filter_model='', policy_name='uspto', stock_name='zinc', max_transforms=6, iteration_limit=100, time_limit=120, return_first=False, exclude_target_from_stock=True, out_config='aizynth_config.yml', out_manifest='aizynth_config_manifest.json'):\n    import os, json\n    import yaml\n    if not stock_file or not os.path.isfile(stock_file):\n        raise ValueError('stock_file is required and must exist; AiZynth accepts text InChIKey stocks or CSV/HDF5 stocks')\n    if bool(expansion_model) != bool(template_file):\n        raise ValueError('expansion_model and template_file must be supplied together')\n    for label, path in (('expansion_model', expansion_model), ('template_file', template_file), ('filter_model', filter_model)):\n        if path and not os.path.isfile(path):\n            raise ValueError(label + ' does not exist: ' + str(path))\n    if int(max_transforms) < 1 or int(iteration_limit) < 1 or float(time_limit) <= 0:\n        raise ValueError('max_transforms/iteration_limit must be positive integers and time_limit positive seconds')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    cfg = {'search': {'algorithm': 'mcts', 'max_transforms': int(max_transforms), 'iteration_limit': int(iteration_limit), 'time_limit': float(time_limit), 'return_first': bool(return_first), 'exclude_target_from_stock': bool(exclude_target_from_stock)}, 'post_processing': {'min_routes': 1, 'max_routes': 10}, 'stock': {stock_name: os.path.abspath(stock_file)}}\n    if expansion_model:\n        cfg['expansion'] = {policy_name: [os.path.abspath(expansion_model), os.path.abspath(template_file)]}\n    if filter_model:\n        cfg['filter'] = {policy_name: os.path.abspath(filter_model)}\n    config_path = _out(out_config); os.makedirs(os.path.dirname(config_path) or '.', exist_ok=True)\n    yaml.safe_dump(cfg, open(config_path, 'w'), sort_keys=False)\n    manifest = {'config': config_path, 'stock_name': stock_name, 'stock_file': os.path.abspath(stock_file), 'policy_name': policy_name if expansion_model else '', 'has_expansion_policy': bool(expansion_model), 'has_filter_policy': bool(filter_model), 'search': cfg['search'], 'warning': 'No expansion policy configured: only targets already in stock can solve; download public trained models with download_public_data for real retrosynthesis.' if not expansion_model else 'Verify that model/template files are the trained AiZynth artifacts, not placeholders.'}\n    man_path = _out(out_manifest); os.makedirs(os.path.dirname(man_path) or '.', exist_ok=True); json.dump(manifest, open(man_path, 'w'), indent=2)\n    progress(100, 'done')\n    return {'config': config_path, 'manifest': man_path, 'has_expansion_policy': bool(expansion_model), 'n_policy_files': int(bool(expansion_model)) * 2 + int(bool(filter_model)), 'n_stock_entries': 1}\n",
+        "function_name": "aizynth_configure_search",
+        "iteration_limit": 100,
+        "out_config": "~/workspace/data/synthesis-results/sy-m0136/aizynth_config.yml",
+        "out_manifest": "~/workspace/data/synthesis-results/sy-m0136/config_manifest.json",
+        "time_limit": 60
+      },
+      "ref": "custom:node_az0001",
+      "title": "AiZynth: Configure Search",
+      "kind": "script",
+      "label": "AiZynth: Configure Search",
+      "origin": "custom:node_az0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "stock_file",
+          "name": "stock_file",
+          "dtype": "file",
+          "description": "stock text/CSV/HDF5 file",
+          "role": "data"
+        },
+        {
+          "id": "expansion_model",
+          "name": "expansion_model",
+          "dtype": "file",
+          "description": "trained expansion model",
+          "role": "data"
+        },
+        {
+          "id": "template_file",
+          "name": "template_file",
+          "dtype": "file",
+          "description": "template CSV/HDF5",
+          "role": "data"
+        },
+        {
+          "id": "filter_model",
+          "name": "filter_model",
+          "dtype": "file",
+          "description": "optional filter model",
+          "role": "data"
+        },
+        {
+          "id": "policy_name",
+          "name": "policy_name",
+          "dtype": "string",
+          "description": "expansion policy key",
+          "role": "param"
+        },
+        {
+          "id": "stock_name",
+          "name": "stock_name",
+          "dtype": "string",
+          "description": "stock key",
+          "role": "param"
+        },
+        {
+          "id": "max_transforms",
+          "name": "max_transforms",
+          "dtype": "int",
+          "description": "maximum transforms",
+          "role": "param"
+        },
+        {
+          "id": "iteration_limit",
+          "name": "iteration_limit",
+          "dtype": "int",
+          "description": "MCTS iterations",
+          "role": "param"
+        },
+        {
+          "id": "time_limit",
+          "name": "time_limit",
+          "dtype": "int",
+          "description": "seconds per target",
+          "role": "param"
+        },
+        {
+          "id": "return_first",
+          "name": "return_first",
+          "dtype": "bool",
+          "description": "stop at first solution",
+          "role": "param"
+        },
+        {
+          "id": "exclude_target_from_stock",
+          "name": "exclude_target_from_stock",
+          "dtype": "bool",
+          "description": "break down targets even when stocked",
+          "role": "param"
+        },
+        {
+          "id": "out_config",
+          "name": "out_config",
+          "dtype": "file",
+          "description": "YAML config",
+          "role": "sink"
+        },
+        {
+          "id": "out_manifest",
+          "name": "out_manifest",
+          "dtype": "file",
+          "description": "manifest JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "config",
+          "name": "config",
+          "dtype": "dict",
+          "description": "YAML config"
+        },
+        {
+          "id": "manifest",
+          "name": "manifest",
+          "dtype": "file",
+          "description": "manifest JSON"
+        },
+        {
+          "id": "has_expansion_policy",
+          "name": "has_expansion_policy",
+          "dtype": "bool",
+          "description": "trained policy configured"
+        },
+        {
+          "id": "n_policy_files",
+          "name": "n_policy_files",
+          "dtype": "int",
+          "description": "policy files referenced"
+        },
+        {
+          "id": "n_stock_entries",
+          "name": "n_stock_entries",
+          "dtype": "int",
+          "description": "stock entries"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Batch MCTS route search over the intermediates with solve-rate statistics",
+      "id": "batch",
+      "params": {
+        "code": "def aizynth_batch_search(smiles_file='', config_file='', policy_name='', stock_name='', stock_file='', max_routes=3, out_table='batch_routes.csv', out_details='batch_details.json'):\n    import os, json, copy\n    import pandas as pd\n    import yaml\n    if not smiles_file or not os.path.isfile(smiles_file):\n        raise ValueError('smiles_file is required and must exist, one target SMILES per line or in a smiles column')\n    if not config_file or not os.path.isfile(config_file):\n        raise ValueError('config_file is required and must exist')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    try:\n        from aizynthfinder.aizynthfinder import AiZynthFinder\n        from aizynthfinder.analysis.utils import RouteSelectionArguments\n    except ImportError as exc:\n        raise ImportError('aizynth_batch_search requires aizynthfinder') from exc\n    targets = []\n    try:\n        df_in = pd.read_csv(smiles_file, sep=None, engine='python')\n        if 'smiles' in df_in.columns:\n            targets = [str(x).strip() for x in df_in['smiles'] if str(x).strip()]\n    except Exception:\n        pass\n    if not targets:\n        targets = [ln.split()[0].split(',')[0] for ln in open(smiles_file) if ln.strip() and not ln.lower().startswith('smiles')]\n    if not targets:\n        raise ValueError('no target SMILES found in smiles_file')\n    cfg = yaml.safe_load(open(config_file)) or {}\n    base = os.path.dirname(os.path.abspath(config_file))\n    def resolve(obj):\n        if isinstance(obj, dict): return {k: resolve(v) for k, v in obj.items()}\n        if isinstance(obj, list): return [resolve(v) for v in obj]\n        if isinstance(obj, str) and obj and not os.path.isabs(obj) and os.path.isfile(os.path.join(base, obj)): return os.path.abspath(os.path.join(base, obj))\n        return obj\n    cfg = resolve(cfg)\n    if stock_file:\n        if not os.path.isfile(stock_file): raise ValueError('stock_file override does not exist')\n        cfg['stock'] = {stock_name or 'custom': os.path.abspath(stock_file)}\n    finder = AiZynthFinder(configdict=copy.deepcopy(cfg))\n    if finder.stock.items: finder.stock.select([stock_name] if stock_name else finder.stock.items)\n    if finder.expansion_policy.items: finder.expansion_policy.select(policy_name or finder.expansion_policy.items[0])\n    rows, details = [], {}\n    for n, smi in enumerate(targets, 1):\n        progress(int(10 + 80 * n / len(targets)), 'searching ' + smi[:24])\n        rec = {'target': smi, 'status': 'ok', 'is_solved': False, 'number_of_steps': 0, 'number_of_routes': 0, 'number_of_precursors_in_stock': 0, 'error': ''}\n        try:\n            finder.target_smiles = smi\n            finder.tree_search()\n            finder.build_routes(RouteSelectionArguments(nmin=1, nmax=int(max_routes), return_all=False))\n            stats = finder.extract_statistics() or {}\n            rec.update({'is_solved': bool(stats.get('is_solved', False)), 'number_of_steps': int(stats.get('number_of_steps') or 0), 'number_of_routes': int(stats.get('number_of_routes') or 0), 'number_of_precursors_in_stock': int(stats.get('number_of_precursors_in_stock') or 0)})\n            details[smi] = {'statistics': stats, 'trees': finder.routes.dict_with_extra(include_metadata=True, include_scores=True) if len(finder.routes) else []}\n        except Exception as exc:\n            rec['status'] = 'error'; rec['error'] = type(exc).__name__ + ': ' + str(exc)\n            details[smi] = {'error': rec['error']}\n        rows.append(rec)\n    out = pd.DataFrame(rows)\n    table_path = _out(out_table); os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True); out.to_csv(table_path, index=False)\n    det_path = _out(out_details); os.makedirs(os.path.dirname(det_path) or '.', exist_ok=True); json.dump(details, open(det_path, 'w'), indent=2, default=str)\n    n_solved = int(out['is_solved'].sum()) if len(out) else 0\n    return {'table': table_path, 'details': det_path, 'n_targets': int(len(out)), 'n_solved': n_solved, 'solve_rate': float(n_solved / len(out) if len(out) else 0.0)}\n",
+        "function_name": "aizynth_batch_search",
+        "max_routes": 5,
+        "out_details": "~/workspace/data/synthesis-results/sy-m0136/batch_details.json",
+        "out_table": "~/workspace/data/synthesis-results/sy-m0136/batch_table.csv"
+      },
+      "ref": "custom:node_az0003",
+      "title": "AiZynth: Batch Search",
+      "kind": "script",
+      "label": "AiZynth: Batch Search",
+      "origin": "custom:node_az0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "smiles_file",
+          "name": "smiles_file",
+          "dtype": "file",
+          "description": "target SMILES file",
+          "role": "data"
+        },
+        {
+          "id": "config_file",
+          "name": "config_file",
+          "dtype": "file",
+          "description": "AiZynth YAML config",
+          "role": "data"
+        },
+        {
+          "id": "policy_name",
+          "name": "policy_name",
+          "dtype": "string",
+          "description": "expansion policy key",
+          "role": "param"
+        },
+        {
+          "id": "stock_name",
+          "name": "stock_name",
+          "dtype": "string",
+          "description": "stock key",
+          "role": "param"
+        },
+        {
+          "id": "stock_file",
+          "name": "stock_file",
+          "dtype": "file",
+          "description": "optional stock override",
+          "role": "data"
+        },
+        {
+          "id": "max_routes",
+          "name": "max_routes",
+          "dtype": "int",
+          "description": "maximum routes per target",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "batch statistics CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_details",
+          "name": "out_details",
+          "dtype": "file",
+          "description": "details JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "batch statistics CSV"
+        },
+        {
+          "id": "details",
+          "name": "details",
+          "dtype": "file",
+          "description": "details JSON"
+        },
+        {
+          "id": "n_targets",
+          "name": "n_targets",
+          "dtype": "int",
+          "description": "targets processed"
+        },
+        {
+          "id": "n_solved",
+          "name": "n_solved",
+          "dtype": "int",
+          "description": "solved targets"
+        },
+        {
+          "id": "solve_rate",
+          "name": "solve_rate",
+          "dtype": "float",
+          "description": "solved fraction"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "obj",
+          "name": "obj",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Parse batch route details into step/precursor/coverage tables",
+      "id": "parse",
+      "params": {
+        "code": "def aizynth_parse_routes(routes_json='', out_steps='route_steps.csv', out_precursors='route_precursors.csv', out_summary='route_summary.json'):\n    import os, json\n    import pandas as pd\n    if not routes_json or not os.path.isfile(routes_json):\n        raise ValueError('routes_json is required and must be an existing AiZynth routes JSON file')\n    def _out(path):\n        return path if os.path.isabs(path) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n    data = json.load(open(routes_json))\n    if isinstance(data, dict) and 'trees' in data: data = data['trees']\n    if isinstance(data, dict): data = [data]\n    if not isinstance(data, list): raise ValueError('routes_json must contain a route object or a list of route objects')\n    steps, leaves, summaries = [], [], []\n    def walk_mol(node, route_idx, depth, parent_rxn):\n        smi = node.get('smiles', '')\n        if not node.get('children'):\n            leaves.append({'route_index': route_idx, 'smiles': smi, 'in_stock': bool(node.get('in_stock', False)), 'depth': depth})\n        for child in node.get('children', []):\n            if child.get('type') == 'reaction': walk_rxn(child, route_idx, depth + 1, smi)\n            else: walk_mol(child, route_idx, depth, parent_rxn)\n    def walk_rxn(node, route_idx, depth, product_smiles):\n        reactants = [c for c in node.get('children', []) if c.get('type') == 'mol']\n        md = node.get('metadata') or {}\n        steps.append({'route_index': route_idx, 'step_index': sum(1 for s in steps if s['route_index'] == route_idx) + 1, 'product_smiles': product_smiles, 'reaction_smiles': node.get('smiles', ''), 'reactants': '.'.join(x.get('smiles', '') for x in reactants), 'n_reactants': len(reactants), 'n_reactants_in_stock': sum(bool(x.get('in_stock', False)) for x in reactants), 'policy_name': md.get('policy_name', ''), 'template': md.get('template', md.get('template_hash', '')), 'depth': depth})\n        for child in reactants: walk_mol(child, route_idx, depth, node.get('smiles', ''))\n    for ri, tree in enumerate(data):\n        before = len(leaves)\n        walk_mol(tree, ri, 0, '')\n        rleaves = leaves[before:]\n        nsteps = sum(1 for s in steps if s['route_index'] == ri)\n        summaries.append({'route_index': ri, 'is_solved': bool((tree.get('metadata') or tree.get('route_metadata') or {}).get('is_solved', tree.get('in_stock', False))), 'n_steps': nsteps, 'n_precursors': len(rleaves), 'n_precursors_in_stock': sum(x['in_stock'] for x in rleaves), 'top_score': (tree.get('scores') or {}).get('state score', '')})\n    steps_df = pd.DataFrame(steps); leaf_df = pd.DataFrame(leaves)\n    steps_path = _out(out_steps); os.makedirs(os.path.dirname(steps_path) or '.', exist_ok=True); steps_df.to_csv(steps_path, index=False)\n    leaf_path = _out(out_precursors); os.makedirs(os.path.dirname(leaf_path) or '.', exist_ok=True); leaf_df.to_csv(leaf_path, index=False)\n    coverage = float(sum(x['in_stock'] for x in leaves) / len(leaves)) if leaves else 0.0\n    summary = {'n_routes': len(data), 'n_solved_routes': sum(bool(x['is_solved']) for x in summaries), 'n_steps': len(steps), 'n_precursors': len(leaves), 'stock_coverage': coverage, 'routes': summaries, 'honesty_note': 'Route scores are search heuristics, not feasibility probabilities.'}\n    summ_path = _out(out_summary); os.makedirs(os.path.dirname(summ_path) or '.', exist_ok=True); json.dump(summary, open(summ_path, 'w'), indent=2)\n    return {'steps': steps_path, 'precursors': leaf_path, 'summary': summ_path, 'n_routes': len(data), 'n_steps': len(steps), 'stock_coverage': coverage}\n",
+        "function_name": "aizynth_parse_routes",
+        "out_precursors": "~/workspace/data/synthesis-results/sy-m0136/precursors.csv",
+        "out_steps": "~/workspace/data/synthesis-results/sy-m0136/steps.csv",
+        "out_summary": "~/workspace/data/synthesis-results/sy-m0136/summary.json"
+      },
+      "ref": "custom:node_az0004",
+      "title": "AiZynth: Parse Routes",
+      "kind": "script",
+      "label": "AiZynth: Parse Routes",
+      "origin": "custom:node_az0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "routes_json",
+          "name": "routes_json",
+          "dtype": "file",
+          "description": "AiZynth routes JSON",
+          "role": "data"
+        },
+        {
+          "id": "out_steps",
+          "name": "out_steps",
+          "dtype": "file",
+          "description": "route steps CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_precursors",
+          "name": "out_precursors",
+          "dtype": "file",
+          "description": "precursors CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "summary JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "steps",
+          "name": "steps",
+          "dtype": "file",
+          "description": "route steps CSV"
+        },
+        {
+          "id": "precursors",
+          "name": "precursors",
+          "dtype": "file",
+          "description": "precursors CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "summary JSON"
+        },
+        {
+          "id": "n_routes",
+          "name": "n_routes",
+          "dtype": "int",
+          "description": "routes parsed"
+        },
+        {
+          "id": "n_steps",
+          "name": "n_steps",
+          "dtype": "int",
+          "description": "reaction steps"
+        },
+        {
+          "id": "stock_coverage",
+          "name": "stock_coverage",
+          "dtype": "float",
+          "description": "fraction of leaf precursors in stock"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_stock.value",
+      "to": "stock_build.input_file"
+    },
+    {
+      "from": "stock_build.stock",
+      "to": "configure.stock_file"
+    },
+    {
+      "from": "in_targets.value",
+      "to": "batch.smiles_file"
+    },
+    {
+      "from": "configure.config",
+      "to": "batch.config_file"
+    },
+    {
+      "from": "stock_build.stock",
+      "to": "batch.stock_file"
+    },
+    {
+      "from": "batch.details",
+      "to": "parse.routes_json"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

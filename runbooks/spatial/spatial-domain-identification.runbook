@@ -1,0 +1,362 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_7fcb101357984091",
+  "name": "spatial-domain-identification",
+  "meta": {
+    "created": "2026-12-06T01:55:27.000Z",
+    "modified": "2026-12-06T01:55:27.000Z",
+    "author": "",
+    "tags": [
+      "spatial",
+      "domains",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "visium_in",
+      "ref": "sys:data:string",
+      "title": "demo_visium_tiny.h5ad",
+      "desc": "Input: Visium-like spot x gene counts with obsm spatial coords (400 spots, 5 planted domains)",
+      "kind": "tool",
+      "label": "demo_visium_tiny.h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_visium_tiny.h5ad"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "coords_in",
+      "ref": "sys:data:string",
+      "title": "demo_coords.csv",
+      "desc": "Input: spot coordinates CSV (barcode,x,y)",
+      "kind": "tool",
+      "label": "demo_coords.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_coords.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "sd",
+      "ref": "custom:node_sd0002",
+      "kind": "script",
+      "title": "GraphST: Identify Domains",
+      "label": "GraphST: Identify Domains",
+      "origin": "custom:node_sd0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "matrix",
+          "name": "matrix",
+          "dtype": "file",
+          "description": "h5ad with obsm spatial or CSV with cell_id,x,y,features",
+          "role": "data"
+        },
+        {
+          "id": "n_clusters",
+          "name": "n_clusters",
+          "dtype": "int",
+          "description": "target number of spatial domains",
+          "role": "param"
+        },
+        {
+          "id": "epochs",
+          "name": "epochs",
+          "dtype": "int",
+          "description": "training epochs",
+          "role": "param"
+        },
+        {
+          "id": "dim_output",
+          "name": "dim_output",
+          "dtype": "int",
+          "description": "embedding dimension",
+          "role": "param"
+        },
+        {
+          "id": "cluster_method",
+          "name": "cluster_method",
+          "dtype": "string",
+          "description": "leiden, louvain, or mclust",
+          "role": "param"
+        },
+        {
+          "id": "use_gpu",
+          "name": "use_gpu",
+          "dtype": "bool",
+          "description": "use CUDA GPU when available",
+          "role": "param"
+        },
+        {
+          "id": "refinement",
+          "name": "refinement",
+          "dtype": "bool",
+          "description": "spatially refine labels",
+          "role": "param"
+        },
+        {
+          "id": "random_state",
+          "name": "random_state",
+          "dtype": "int",
+          "description": "random seed",
+          "role": "param"
+        },
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination domain CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "h5ad with graphst_domain and emb"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "per-spot domains CSV"
+        },
+        {
+          "id": "n_domains",
+          "name": "n_domains",
+          "dtype": "int",
+          "description": "observed domain count"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "method provenance and counts"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "ad",
+          "name": "ad",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def graphst_identify_domains(matrix=\"\", n_clusters=3, epochs=50, dim_output=32, cluster_method=\"leiden\", use_gpu=False, refinement=False, random_state=41, out_h5ad=\"graphst_domains.h5ad\", out_csv=\"graphst_domains.csv\"):\n    \"\"\"Train GraphST contrastive graph embeddings and cluster them into spatial domains.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    if not matrix or not os.path.isfile(matrix):\n        raise ValueError(f\"matrix is not a file: {matrix}\")\n    if int(n_clusters)<2 or int(epochs)<5 or int(dim_output)<20:\n        raise ValueError('n_clusters>=2, epochs>=5 and dim_output>=20 are required (GraphST clustering PCA is fixed at 20 components)')\n    try:\n        import torch\n    except Exception as e:\n        raise ValueError('GraphST requires torch; install spatial-domains environment first') from e\n    if use_gpu and not torch.cuda.is_available():\n        raise ValueError('use_gpu=True but CUDA is unavailable; rerun on CPU or provision a GPU')\n    import scanpy as sc\n    import anndata as admod\n    def _load_matrix(path, x_col, y_col, spatial_key):\n        import os\n        import numpy as np\n        import pandas as pd\n        import scanpy as sc\n        lower=path.lower()\n        if lower.endswith('.h5ad'):\n            ad=sc.read_h5ad(path)\n            if spatial_key not in ad.obsm:\n                raise ValueError(f\"h5ad lacks obsm['{spatial_key}'] spatial coordinates\")\n            ad.obsm['spatial']=np.asarray(ad.obsm[spatial_key],dtype=float).copy()\n            return ad\n        df=pd.read_csv(path)\n        if x_col not in df.columns or y_col not in df.columns:\n            raise ValueError(f\"CSV must contain coordinate columns {x_col!r} and {y_col!r}\")\n        idcol='cell_id' if 'cell_id' in df.columns else df.columns[0]\n        feat=[c for c in df.columns if c not in (idcol,x_col,y_col) and pd.api.types.is_numeric_dtype(df[c])]\n        if len(feat) < 2:\n            raise ValueError('CSV needs at least two numeric feature columns besides coordinates')\n        import anndata as admod\n        X=df[feat].to_numpy(dtype=float).copy()\n        import numpy as _np0\n        X=_np0.nan_to_num(X,nan=0.0,posinf=0.0,neginf=0.0)\n        ad=admod.AnnData(X=X)\n        ad.obs_names=df[idcol].astype(str).tolist()\n        ad.var_names=feat\n        ad.obs['x']=df[x_col].astype(float).to_numpy().copy()\n        ad.obs['y']=df[y_col].astype(float).to_numpy().copy()\n        ad.obsm['spatial']=df[[x_col,y_col]].to_numpy(dtype=float).copy()\n        return ad\n    ad=_load_matrix(matrix,'x','y','spatial')\n    if ad.n_obs < 21:\n        raise ValueError('GraphST clustering uses PCA(n_components=20); provide at least 21 spots/cells')\n    progress(15,'preparing raw count features')\n    if 'counts' in ad.layers:\n        ad.X=ad.layers['counts'].copy()\n    if ad.n_vars < 3000:\n        pass  # raw counts flow to GraphST; its internal seurat_v3 HVG+normalize is upstream-correct\n        import numpy as _npv\n        _xv = ad.X.toarray() if hasattr(ad.X,'toarray') else ad.X\n        _gv = _npv.var(_xv,axis=0)\n        _keep = _gv > 0\n        if _keep.sum() >= 2:\n            ad = ad[:,_keep].copy()  # zerovar-drop: degenerate genes NaN-out GraphST internal scaling\n    progress(25,'training GraphST embedding')\n    from GraphST.GraphST import GraphST as _GraphSTModel\n    from GraphST.utils import clustering as _graphst_clustering\n    device=torch.device('cuda' if use_gpu else 'cpu')\n    model=_GraphSTModel(ad,device=device,epochs=int(epochs),dim_input=min(3000,int(ad.n_vars)),dim_output=int(dim_output),random_seed=int(random_state),datatype='10X')\n    trained=model.train()\n    if 'emb' not in trained.obsm:\n        raise RuntimeError('GraphST training did not produce obsm[\\'emb\\']')\n    progress(70,'clustering embedding')\n    method=str(cluster_method).lower()\n    if method not in ('leiden','louvain','mclust'):\n        raise ValueError('cluster_method must be leiden, louvain, or mclust')\n    if method == 'mclust':\n        try:\n            import rpy2.robjects as _ro\n        except Exception as e:\n            raise ValueError('mclust clustering requires R + mclust + rpy2; use leiden in CPU-only environments') from e\n    _graphst_clustering(trained,n_clusters=int(n_clusters),key='emb',method=method,start=0.05,end=3.0,increment=0.01,refinement=bool(refinement),radius=5)\n    if 'domain' not in trained.obs:\n        raise RuntimeError('GraphST clustering did not write obs[\\'domain\\']')\n    trained.obs['graphst_domain']=trained.obs['domain'].astype(str).astype('category')\n    out=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_h5ad) if not os.path.isabs(out_h5ad) else out_h5ad\n    outcsv=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_csv) if not os.path.isabs(out_csv) else out_csv\n    for p in (out,outcsv): os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n    coords=np.asarray(trained.obsm['spatial'],dtype=float)\n    tab=pd.DataFrame({'cell':trained.obs_names.astype(str),'x':coords[:,0],'y':coords[:,1],'graphst_domain':trained.obs['graphst_domain'].astype(str)})\n    tab.to_csv(outcsv,index=False)\n    import anndata as _ad_w\n    getattr(_ad_w, \"settings\", None) and setattr(_ad_w.settings, \"allow_write_nullable_strings\", True)\n    trained.write(out)\n    counts=tab['graphst_domain'].value_counts().to_dict()\n    result={'out_h5ad':os.path.abspath(out),'out_csv':os.path.abspath(outcsv),'n_domains':int(len(counts)),'summary':{'engine':'GraphST','domain_counts':counts,'cluster_method':method,'device':str(device),'epochs':int(epochs)}}\n    print(result)\n    return result\n",
+        "function_name": "graphst_identify_domains",
+        "n_clusters": 5,
+        "epochs": 30,
+        "use_gpu": false,
+        "out_h5ad": "~/workspace/data/spatial-demo/results/short/T0736/out_h5ad.h5ad",
+        "out_csv": "~/workspace/data/spatial-demo/results/short/T0736/out_csv.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "GraphST: Identify Domains",
+      "env": {
+        "python": "~/envs/spatial-domains-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sq8",
+      "ref": "custom:node_sq0008",
+      "kind": "script",
+      "title": "Squidpy: Spatial Plots",
+      "label": "Squidpy: Spatial Plots",
+      "origin": "custom:node_sq0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV when obsm['spatial'] is absent",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm coordinate key",
+          "role": "param"
+        },
+        {
+          "id": "color",
+          "name": "color",
+          "dtype": "string",
+          "description": "obs column or gene to color by; empty for uncolored points",
+          "role": "param"
+        },
+        {
+          "id": "library_key",
+          "name": "library_key",
+          "dtype": "string",
+          "description": "optional section/library obs column",
+          "role": "param"
+        },
+        {
+          "id": "connectivity_key",
+          "name": "connectivity_key",
+          "dtype": "string",
+          "description": "obsp graph key to overlay; ignored when absent",
+          "role": "param"
+        },
+        {
+          "id": "size",
+          "name": "size",
+          "dtype": "float",
+          "description": "point size",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "point opacity",
+          "role": "param"
+        },
+        {
+          "id": "edges_width",
+          "name": "edges_width",
+          "dtype": "float",
+          "description": "graph edge width; 0 disables edges",
+          "role": "param"
+        },
+        {
+          "id": "fig_width",
+          "name": "fig_width",
+          "dtype": "float",
+          "description": "figure width inches",
+          "role": "sink"
+        },
+        {
+          "id": "fig_height",
+          "name": "fig_height",
+          "dtype": "float",
+          "description": "figure height inches",
+          "role": "sink"
+        },
+        {
+          "id": "dpi",
+          "name": "dpi",
+          "dtype": "int",
+          "description": "PNG resolution",
+          "role": "param"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "destination PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "png_path",
+          "name": "png_path",
+          "dtype": "file",
+          "description": "written spatial plot PNG"
+        },
+        {
+          "id": "n_obs",
+          "name": "n_obs",
+          "dtype": "int",
+          "description": "observations plotted"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "plot provenance including edge overlay status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def squidpy_spatial_plot(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", color=\"leiden\", library_key=\"\", connectivity_key=\"spatial_connectivities\", size=12.0, alpha=0.9, edges_width=0.5, fig_width=7.0, fig_height=6.0, dpi=160, out_png=\"spatial_plot.png\"):\n    \"\"\"Draw observations on tissue coordinates with squidpy, optionally overlaying spatial graph edges.\n    Uses img=False so coordinate-only h5ads plot correctly; when a Visium image is present users can still inspect morphology in dedicated viewers. The y-axis/image orientation follows squidpy's spatial plotting conventions.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if float(size) <= 0:\n        raise ValueError(\"size must be > 0\")\n    if not (0.0 < float(alpha) <= 1.0):\n        raise ValueError(\"alpha must be in (0, 1]\")\n    if float(edges_width) < 0:\n        raise ValueError(\"edges_width must be >= 0\")\n    if float(fig_width) <= 0 or float(fig_height) <= 0:\n        raise ValueError(\"fig_width and fig_height must be > 0\")\n    if int(dpi) < 30:\n        raise ValueError(\"dpi must be >= 30\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    color_arg = color or None\n    if color_arg is not None and color_arg not in adata.obs.columns and color_arg not in set(adata.var_names.astype(str)):\n        raise ValueError(f\"color '{color_arg}' is neither an obs column nor a var_name\")\n    if library_key and library_key not in adata.obs.columns:\n        raise ValueError(f\"library_key '{library_key}' is not an obs column\")\n    progress(35, \"plotting spatial scatter\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    png_path = out_png if os.path.isabs(out_png) else os.path.join(work_dir, out_png)\n    if not os.path.splitext(png_path)[1]:\n        png_path += \".png\"\n    os.makedirs(os.path.dirname(os.path.abspath(png_path)), exist_ok=True)\n    conn_key = connectivity_key or \"\"\n    edges_overlay = bool(conn_key and conn_key in adata.obsp and float(edges_width) > 0)\n    kwargs = dict(\n        shape=None,\n        color=color_arg,\n        library_key=library_key or None,\n        spatial_key=spatial_key,\n        img=False,\n        size=float(size),\n        alpha=float(alpha),\n        figsize=(float(fig_width), float(fig_height)),\n        dpi=int(dpi),\n        save=png_path,\n        return_ax=True,\n    )\n    if edges_overlay:\n        kwargs[\"connectivity_key\"] = conn_key\n        kwargs[\"edges_width\"] = float(edges_width)\n    try:\n        sq.pl.spatial_scatter(adata, **kwargs)\n    except TypeError:\n        # older squidpy releases did not expose return_ax in the public wrapper\n        kwargs.pop(\"return_ax\", None)\n        sq.pl.spatial_scatter(adata, **kwargs)\n    if not os.path.isfile(png_path):\n        plt.savefig(png_path, dpi=int(dpi), bbox_inches=\"tight\")\n    plt.close(\"all\")\n    if not os.path.isfile(png_path) or os.path.getsize(png_path) == 0:\n        raise ValueError(f\"spatial plot was not written to {png_path}\")\n    summary = {\n        \"color\": color_arg,\n        \"n_obs\": int(adata.n_obs),\n        \"edges_overlay\": edges_overlay,\n        \"connectivities_key\": conn_key if edges_overlay else None,\n        \"coord_source\": coord_source,\n        \"img\": False,\n    }\n    progress(100, \"done\")\n    result = {\n        \"png_path\": png_path,\n        \"n_obs\": int(adata.n_obs),\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_spatial_plot",
+        "fig_width": "~/workspace/data/spatial-demo/results/short/T0736/fig_width.h5ad",
+        "fig_height": "~/workspace/data/spatial-demo/results/short/T0736/fig_height.h5ad",
+        "out_png": "~/workspace/data/spatial-demo/results/short/T0736/out_png.png"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Squidpy: Spatial Plots",
+      "env": {
+        "python": "~/envs/squidpy-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "visium_in.value",
+      "to": "sd.matrix"
+    },
+    {
+      "from": "sd.out_h5ad",
+      "to": "sq8.h5ad"
+    }
+  ]
+}

@@ -1,0 +1,309 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2489db1e37549ad",
+  "name": "mafft-trimal-fasttree",
+  "meta": {
+    "created": "2026-12-05T23:50:23.971Z",
+    "modified": "2026-12-05T23:50:23.971Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_fasta",
+      "ref": "sys:data:string",
+      "title": "orthologs_fasta",
+      "desc": "12 simulated ortholog sequences, 240 aa each",
+      "params": {
+        "value": "~/workspace/data/phylogenetics-dataset/inputs/orthologs.fa"
+      },
+      "kind": "tool",
+      "label": "orthologs_fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "mafft",
+      "ref": "custom:node_ph0001",
+      "title": "MAFFT: Align",
+      "desc": "Align the 12 orthologs with MAFFT auto mode",
+      "params": {
+        "code": "def mafft_align(fasta=\"\", mode=\"auto\", out_file=\"aligned.fasta\"):\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, \"validating inputs\")\n    if not fasta:\n        raise ValueError(\"fasta is required \u2014 provide a FASTA file of unaligned sequences\")\n    if not os.path.isfile(fasta):\n        raise ValueError(f\"fasta file not found: {fasta} \u2014 pass a valid path to an existing FASTA file\")\n    if mode not in (\"auto\", \"linsi\", \"einsi\"):\n        raise ValueError(f\"mode must be one of 'auto', 'linsi', 'einsi' \u2014 got {mode!r}\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    mafft = shutil.which(\"mafft\")\n    if mafft is None:\n        raise ValueError(\"mafft not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    cmd = [mafft, \"--\" + mode, fasta]\n    progress(20, f\"running mafft --{mode}\")\n    try:\n        result = subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        stderr = (exc.stderr or \"\").strip()\n        raise ValueError(f\"mafft failed (exit {exc.returncode}): {stderr[-400:]}\")\n\n    if not result.stdout.strip():\n        raise ValueError(\"mafft produced empty output \u2014 verify the input FASTA has at least two valid sequences\")\n    with open(out_path, \"w\") as handle:\n        handle.write(result.stdout)\n\n    progress(80, \"summarizing alignment\")\n    lengths = []\n    current = 0\n    n_seqs = 0\n    for line in result.stdout.splitlines():\n        line = line.strip()\n        if not line:\n            continue\n        if line.startswith(\">\"):\n            if n_seqs > 0:\n                lengths.append(current)\n            current = 0\n            n_seqs += 1\n        else:\n            current += len(line)\n    if n_seqs > 0:\n        lengths.append(current)\n    aln_length = lengths[0] if lengths else 0\n    progress(100, f\"done \u2014 {n_seqs} sequences, {aln_length} columns\")\n    return {\"alignment\": out_path, \"n_seqs\": n_seqs, \"aln_length\": aln_length}",
+        "function_name": "mafft_align",
+        "mode": "auto",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/short/ph-s01/alignment.fa"
+      },
+      "kind": "script",
+      "label": "MAFFT: Align",
+      "origin": "custom:node_ph0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fasta",
+          "name": "fasta",
+          "dtype": "file",
+          "description": "FASTA file of unaligned nucleotide or protein sequences (required)",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "MAFFT strategy: auto (default), linsi (most accurate, small sets), or einsi",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink for the aligned FASTA (written in the run work directory)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "aligned FASTA file path"
+        },
+        {
+          "id": "n_seqs",
+          "name": "n_seqs",
+          "dtype": "int",
+          "description": "number of sequences in the alignment"
+        },
+        {
+          "id": "aln_length",
+          "name": "aln_length",
+          "dtype": "int",
+          "description": "alignment length in columns"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "trimal",
+      "ref": "custom:node_ph0002",
+      "title": "trimAl: Trim",
+      "desc": "Trim gappy columns from the MAFFT alignment",
+      "params": {
+        "code": "def trimal_trim(alignment=\"\", mode=\"automated1\", out_file=\"trimmed.fasta\"):\n    import os\n    import shutil\n    import subprocess\n    from Bio import SeqIO\n\n    progress(5, \"validating inputs\")\n    if not alignment:\n        raise ValueError(\"alignment is required \u2014 provide a FASTA multiple sequence alignment (run MAFFT: Align first)\")\n    if not os.path.isfile(alignment):\n        raise ValueError(f\"alignment file not found: {alignment} \u2014 pass a valid path\")\n    if mode not in (\"automated1\", \"gappyout\", \"strict\"):\n        raise ValueError(f\"mode must be one of 'automated1', 'gappyout', 'strict' \u2014 got {mode!r}\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    trimal = shutil.which(\"trimal\")\n    if trimal is None:\n        raise ValueError(\"trimal not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    before = list(SeqIO.parse(alignment, \"fasta\"))\n    if len(before) < 2:\n        raise ValueError(\"alignment must contain at least two sequences\")\n    n_cols_before = len(before[0].seq)\n    if n_cols_before == 0:\n        raise ValueError(\"alignment sequences are empty \u2014 provide a populated alignment\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    cmd = [trimal, \"-in\", alignment, \"-out\", out_path, \"-\" + mode]\n    progress(25, f\"running trimal -{mode}\")\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        stderr = (exc.stderr or \"\").strip()\n        raise ValueError(f\"trimal failed (exit {exc.returncode}): {stderr[-400:]}\")\n    if not os.path.isfile(out_path):\n        raise ValueError(\"trimal did not produce an output file \u2014 check the input is a valid aligned FASTA\")\n\n    after = list(SeqIO.parse(out_path, \"fasta\"))\n    n_cols_after = len(after[0].seq) if after else 0\n    progress(100, f\"done \u2014 trimmed {n_cols_before} -> {n_cols_after} columns\")\n    return {\"trimmed\": out_path, \"n_cols_before\": n_cols_before, \"n_cols_after\": n_cols_after}",
+        "function_name": "trimal_trim",
+        "mode": "automated1",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/short/ph-s01/trimmed.fa"
+      },
+      "kind": "script",
+      "label": "trimAl: Trim",
+      "origin": "custom:node_ph0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "aligned FASTA file to trim (required)",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "trimming mode: automated1 (default, recommended), gappyout, or strict",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink for the trimmed alignment",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed",
+          "name": "trimmed",
+          "dtype": "file",
+          "description": "trimmed alignment FASTA path"
+        },
+        {
+          "id": "n_cols_before",
+          "name": "n_cols_before",
+          "dtype": "int",
+          "description": "alignment columns before trimming"
+        },
+        {
+          "id": "n_cols_after",
+          "name": "n_cols_after",
+          "dtype": "int",
+          "description": "alignment columns after trimming"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "fasttree",
+      "ref": "custom:node_ph0005",
+      "title": "FastTree: Infer",
+      "desc": "Fast approximate ML tree for rapid exploration",
+      "params": {
+        "code": "def fasttree_infer(alignment=\"\", seqtype=\"nt\", out_file=\"fasttree.nwk\"):\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, \"validating inputs\")\n    if not alignment:\n        raise ValueError(\"alignment is required \u2014 provide a trimmed FASTA alignment\")\n    if not os.path.isfile(alignment):\n        raise ValueError(f\"alignment file not found: {alignment} \u2014 pass a valid path\")\n    if seqtype not in (\"nt\", \"aa\"):\n        raise ValueError(f\"seqtype must be 'nt' or 'aa' \u2014 got {seqtype!r}\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    fasttree = shutil.which(\"fasttree\") or shutil.which(\"FastTree\")\n    if fasttree is None:\n        raise ValueError(\"fasttree/FastTree not found on PATH \u2014 install or activate the phylogenetics-biostudio conda environment (see install.sh)\")\n\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    cmd = [fasttree]\n    if seqtype == \"nt\":\n        cmd.extend([\"-nt\", \"-gtr\"])\n    cmd.append(alignment)\n    progress(20, \"running fasttree\")\n    try:\n        result = subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        stderr = (exc.stderr or \"\").strip()\n        raise ValueError(f\"fasttree failed (exit {exc.returncode}): {stderr[-400:]}\")\n\n    tree_text = result.stdout.strip()\n    if not tree_text.startswith(\"(\"):\n        raise ValueError(\"fasttree produced no tree \u2014 check that the input is a valid multi-sequence alignment\")\n    with open(out_path, \"w\") as handle:\n        handle.write(tree_text + \"\\n\")\n    progress(100, \"done\")\n    return {\"treefile\": out_path}",
+        "function_name": "fasttree_infer",
+        "seqtype": "protein",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/short/ph-s01/tree.nwk"
+      },
+      "kind": "script",
+      "label": "FastTree: Infer",
+      "origin": "custom:node_ph0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "trimmed aligned FASTA (required)",
+          "role": "data"
+        },
+        {
+          "id": "seqtype",
+          "name": "seqtype",
+          "dtype": "string",
+          "description": "sequence type: nt (nucleotides, default \u2014 uses -nt -gtr) or aa (proteins)",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "output filename sink for the Newick tree",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "treefile",
+          "name": "treefile",
+          "dtype": "file",
+          "description": "approximate ML tree in Newick format with local support values"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "render",
+      "ref": "custom:node_ph0007",
+      "title": "Tree: Render",
+      "desc": "Render the FastTree cladogram to PNG",
+      "params": {
+        "code": "def tree_render(tree=\"\", highlight=\"\", out_file=\"tree.png\"):\n    import os\n    import tempfile\n\n    progress(5, \"validating inputs\")\n    if not tree:\n        raise ValueError(\"tree is required \u2014 provide a Newick file path or an inline Newick string\")\n    if not out_file:\n        raise ValueError(\"out_file must be a non-empty output filename\")\n    ext = os.path.splitext(out_file)[1].lower()\n    if ext not in (\".png\", \".pdf\"):\n        raise ValueError(f\"out_file must end in .png or .pdf \u2014 got {out_file!r}\")\n\n    tree_value = tree.strip()\n    if os.path.isfile(tree):\n        tree_path = tree\n    elif tree_value.startswith(\"(\") and tree_value.endswith(\";\"):\n        tmp = tempfile.NamedTemporaryFile(\"w\", suffix=\".nwk\", delete=False)\n        tmp.write(tree_value)\n        tmp.close()\n        tree_path = tmp.name\n    else:\n        raise ValueError(f\"tree is neither an existing file nor a Newick string: {tree_value[:80]!r}\")\n\n    from Bio import Phylo\n    try:\n        t = Phylo.read(tree_path, \"newick\")\n    except Exception as exc:\n        raise ValueError(f\"could not parse Newick input: {exc}\")\n\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n\n    terminals = t.get_terminals()\n    n = len(terminals)\n    if n < 2:\n        raise ValueError(\"tree must contain at least two taxa to render\")\n    highlight_set = set()\n    if highlight:\n        highlight_set = set(x.strip() for x in highlight.split(\",\") if x.strip())\n    leaf_names = set(leaf.name for leaf in terminals)\n    missing = sorted(x for x in highlight_set if x not in leaf_names)\n    if missing:\n        progress(10, f\"warning \u2014 highlight taxa not in tree: {missing}\")\n\n    ypos = {}\n    for i, leaf in enumerate(terminals):\n        ypos[id(leaf)] = float(n - i)\n    for clade in t.find_clades(order=\"postorder\"):\n        if clade.clades:\n            ys = [ypos[id(c)] for c in clade.clades]\n            ypos[id(clade)] = sum(ys) / len(ys)\n\n    xpos = {id(t.root): 0.0}\n    stack = [t.root]\n    while stack:\n        clade = stack.pop()\n        for c in clade.clades:\n            xpos[id(c)] = xpos[id(clade)] + (c.branch_length or 0.0)\n            stack.append(c)\n    if max(xpos.values()) == 0:\n        xpos = {id(t.root): 0.0}\n        stack = [t.root]\n        while stack:\n            clade = stack.pop()\n            for c in clade.clades:\n                xpos[id(c)] = xpos[id(clade)] + 1.0\n                stack.append(c)\n    max_x = max(xpos.values())\n\n    progress(40, \"drawing cladogram\")\n    height = max(2.5, 0.4 * n + 1.0)\n    fig, ax = plt.subplots(figsize=(8, height))\n    for clade in t.find_clades():\n        x = xpos[id(clade)]\n        if clade.clades:\n            ys = [ypos[id(c)] for c in clade.clades]\n            ax.plot([x, x], [min(ys), max(ys)], color=\"black\", linewidth=1.2)\n            for c in clade.clades:\n                ax.plot([x, xpos[id(c)]], [ypos[id(c)], ypos[id(c)]], color=\"black\", linewidth=1.2)\n            conf = clade.confidence\n            if conf is not None:\n                if float(conf) == int(conf):\n                    support = str(int(conf))\n                else:\n                    support = f\"{conf:.2f}\"\n                ax.text(x, ypos[id(clade)] + 0.12, support, fontsize=7, ha=\"right\", va=\"bottom\", color=\"dimgray\")\n        else:\n            name = clade.name or \"\"\n            color = \"crimson\" if name in highlight_set else \"black\"\n            ax.text(x + max_x * 0.015, ypos[id(clade)], name, fontsize=9, va=\"center\", color=color)\n\n    ax.set_xlim(0, max_x * 1.45)\n    ax.set_ylim(0.3, n + 0.7)\n    ax.axis(\"off\")\n    fig.tight_layout()\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = os.path.join(work_dir, out_file)\n    fig.savefig(out_path, dpi=200)\n    plt.close(fig)\n    progress(100, \"done\")\n    return {\"figure\": out_path, \"n_taxa\": n}",
+        "function_name": "tree_render",
+        "out_file": "~/workspace/data/phylogenetics-dataset/results/short/ph-s01/tree.png"
+      },
+      "kind": "script",
+      "label": "Tree: Render",
+      "origin": "custom:node_ph0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "tree",
+          "name": "tree",
+          "dtype": "file",
+          "description": "Newick tree to render \u2014 file path or inline Newick string (required)",
+          "role": "data"
+        },
+        {
+          "id": "highlight",
+          "name": "highlight",
+          "dtype": "string",
+          "description": "optional comma-separated taxon names to draw in red (e.g. the outgroup)",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "output filename sink ending in .png or .pdf",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "figure",
+          "name": "figure",
+          "dtype": "file",
+          "description": "rendered tree figure (png or pdf)"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "number of taxa in the rendered tree"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_fasta.value",
+      "to": "mafft.fasta"
+    },
+    {
+      "from": "mafft.alignment",
+      "to": "trimal.alignment"
+    },
+    {
+      "from": "trimal.trimmed",
+      "to": "fasttree.alignment"
+    },
+    {
+      "from": "fasttree.treefile",
+      "to": "render.tree"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

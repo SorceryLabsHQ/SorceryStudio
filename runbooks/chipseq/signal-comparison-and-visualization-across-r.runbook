@@ -1,0 +1,621 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_5058643e91e24d1d",
+  "name": "signal-comparison-and-visualization-across-r",
+  "meta": {
+    "created": "2026-12-06T01:30:59.000Z",
+    "modified": "2026-12-06T01:30:59.000Z",
+    "author": "",
+    "tags": [
+      "chipseq",
+      "deeptools",
+      "visualization",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "bw_treat",
+      "ref": "sys:data:string",
+      "title": "chip_treat.bw",
+      "desc": "Input: ChIP signal track, treatment (bigWig)",
+      "kind": "tool",
+      "label": "chip_treat.bw",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bigwigs/chip_treat.bw"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "bw_input",
+      "ref": "sys:data:string",
+      "title": "chip_input.bw",
+      "desc": "Input: ChIP signal track, input control (bigWig)",
+      "kind": "tool",
+      "label": "chip_input.bw",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bigwigs/chip_input.bw"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 60
+      }
+    },
+    {
+      "id": "col_scores",
+      "ref": "sys:script:python",
+      "title": "Collect Files",
+      "desc": "Join treatment + input bigWig paths for the matrix score list",
+      "kind": "script",
+      "label": "Collect Files",
+      "language": "python",
+      "in": [
+        {
+          "id": "f1",
+          "name": "f1",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f2",
+          "name": "f2",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f3",
+          "name": "f3",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f4",
+          "name": "f4",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "files",
+          "name": "files",
+          "dtype": "any",
+          "description": "list of resolved file paths"
+        },
+        {
+          "id": "joined",
+          "name": "joined",
+          "dtype": "any",
+          "description": "comma-joined paths"
+        },
+        {
+          "id": "n_files",
+          "name": "n_files",
+          "dtype": "int",
+          "description": "count"
+        }
+      ],
+      "params": {
+        "code": "def collect_files(f1='', f2='', f3='', f4=''):\n    import os\n    paths = [str(p) for p in (f1, f2, f3, f4) if p and os.path.isfile(str(p))]\n    if not paths:\n        raise ValueError('collect_files: no input files resolved')\n    print('collected %d files' % len(paths))\n    for p in paths:\n        print('  ' + p)\n    return {'files': paths, 'joined': ','.join(paths), 'n_files': len(paths)}",
+        "function_name": "collect_files"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "prom_bed",
+      "ref": "sys:data:string",
+      "title": "promoters.bed",
+      "desc": "Input: promoter regions (BED) for the signal matrix",
+      "kind": "tool",
+      "label": "promoters.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/promoters.bed"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 120
+      }
+    },
+    {
+      "id": "enh_bed",
+      "ref": "sys:data:string",
+      "title": "enhancers.bed",
+      "desc": "Input: enhancer regions (BED) for the signal matrix",
+      "kind": "tool",
+      "label": "enhancers.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/enhancers.bed"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 180
+      }
+    },
+    {
+      "id": "col_regions",
+      "ref": "sys:script:python",
+      "title": "Collect Files",
+      "desc": "Join promoter + enhancer BED paths for the region list",
+      "kind": "script",
+      "label": "Collect Files",
+      "language": "python",
+      "in": [
+        {
+          "id": "f1",
+          "name": "f1",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f2",
+          "name": "f2",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f3",
+          "name": "f3",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        },
+        {
+          "id": "f4",
+          "name": "f4",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "files",
+          "name": "files",
+          "dtype": "any",
+          "description": "list of resolved file paths"
+        },
+        {
+          "id": "joined",
+          "name": "joined",
+          "dtype": "any",
+          "description": "comma-joined paths"
+        },
+        {
+          "id": "n_files",
+          "name": "n_files",
+          "dtype": "int",
+          "description": "count"
+        }
+      ],
+      "params": {
+        "code": "def collect_files(f1='', f2='', f3='', f4=''):\n    import os\n    paths = [str(p) for p in (f1, f2, f3, f4) if p and os.path.isfile(str(p))]\n    if not paths:\n        raise ValueError('collect_files: no input files resolved')\n    print('collected %d files' % len(paths))\n    for p in paths:\n        print('  ' + p)\n    return {'files': paths, 'joined': ','.join(paths), 'n_files': len(paths)}",
+        "function_name": "collect_files"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "title": "deepTools: Compute Matrix",
+      "ref": "custom:node_dt0002",
+      "language": "python",
+      "code": "def deeptools_compute_matrix(score_files=[], regions_files=[], mode='reference-point', reference_point='center', before_region_start=500, after_region_start=500, region_body_length=1000, bin_size=50, skip_zeros=False, threads=1, out_matrix='matrix.gz', out_values='matrix_values.tab', out_regions='sorted_regions.bed'):\n    \"\"\"Compute a deepTools matrix from bigWig files and BED/GTF regions. For small tests or direct BAM inputs, SAM/BAM score inputs are first converted to unnormalized bigWig tracks with bamCoverage.\"\"\"\n    import os\n    import subprocess\n    import shutil\n    import uuid\n\n    def _as_list(value):\n        if value is None or value == '':\n            return []\n        if isinstance(value, (list, tuple)):\n            return [str(x) for x in value if str(x)]\n        return [x.strip() for x in str(value).split(',') if x.strip()]\n\n    scores_in = _as_list(score_files)\n    regions = _as_list(regions_files)\n    if not scores_in:\n        raise ValueError('score_files is required: provide one or more bigWig files, or SAM/BAM files for automatic conversion')\n    if not regions:\n        raise ValueError('regions_files is required: provide one or more BED/GTF region files')\n    for p in scores_in + regions:\n        if not os.path.isfile(p):\n            raise ValueError('input file does not exist: ' + str(p))\n    if mode not in ('reference-point', 'scale-regions'):\n        raise ValueError('mode must be reference-point or scale-regions')\n    if reference_point not in ('TSS', 'TES', 'center'):\n        raise ValueError('reference_point must be TSS, TES, or center')\n    if int(bin_size) < 1:\n        raise ValueError('bin_size must be at least 1')\n    if int(before_region_start) < 0 or int(after_region_start) < 0:\n        raise ValueError('before/after region lengths must be non-negative')\n    if int(before_region_start) % int(bin_size) != 0 or int(after_region_start) % int(bin_size) != 0:\n        raise ValueError('before_region_start and after_region_start must be multiples of bin_size')\n    if mode == 'reference-point' and int(before_region_start) == 0 and int(after_region_start) == 0:\n        raise ValueError('reference-point mode requires a non-zero upstream or downstream length')\n    if int(region_body_length) < 1:\n        raise ValueError('region_body_length must be positive')\n    if int(threads) < 1:\n        raise ValueError('threads must be at least 1')\n\n    compute = shutil.which('computeMatrix')\n    coverage = shutil.which('bamCoverage')\n    samtools = shutil.which('samtools')\n    if not compute:\n        raise ValueError('computeMatrix binary not found on PATH; run the deeptools pack install.sh first')\n    if any(x.lower().endswith(('.sam', '.bam', '.cram')) for x in scores_in) and (not coverage or not samtools):\n        raise ValueError('bamCoverage and samtools are required when score_files contains SAM/BAM/CRAM; run install.sh')\n\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    matrix_path = os.path.join(workdir, out_matrix)\n    values_path = os.path.join(workdir, out_values)\n    regions_path = os.path.join(workdir, out_regions)\n    for p in (matrix_path, values_path, regions_path):\n        os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)\n\n    def _prepare_bam(path):\n        low = path.lower()\n        has_index = os.path.isfile(path + '.bai') or os.path.isfile(os.path.splitext(path)[0] + '.bai')\n        if low.endswith('.bam') and has_index:\n            return path\n        prepared = os.path.join(workdir, '_cm_input_' + uuid.uuid4().hex[:10] + '.bam')\n        try:\n            subprocess.run([samtools, 'sort', '-O', 'BAM', '-o', prepared, path], check=True, capture_output=True, text=True)\n            subprocess.run([samtools, 'index', prepared], check=True, capture_output=True, text=True)\n        except subprocess.CalledProcessError as e:\n            blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1000:]\n            raise RuntimeError('samtools could not sort/index score alignment ' + str(path) + ': ' + blob)\n        return prepared\n\n    progress(15, 'preparing score tracks')\n    scores = []\n    for i, path in enumerate(scores_in):\n        low = path.lower()\n        if low.endswith(('.bw', '.bigwig')):\n            scores.append(path)\n        elif low.endswith(('.sam', '.bam', '.cram')):\n            bam_use = _prepare_bam(path)\n            bw = os.path.join(workdir, '_cm_score_' + str(i) + '_' + uuid.uuid4().hex[:8] + '.bw')\n            try:\n                subprocess.run([coverage, '--bam', bam_use, '--outFileName', bw, '--outFileFormat', 'bigwig', '--binSize', str(max(1, int(bin_size))), '--numberOfProcessors', str(int(threads))], check=True, capture_output=True, text=True)\n            except subprocess.CalledProcessError as e:\n                blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1000:]\n                raise RuntimeError('bamCoverage conversion failed for ' + str(path) + ': ' + blob)\n            scores.append(bw)\n        else:\n            raise ValueError('score file must end in .bw/.bigwig or be a SAM/BAM/CRAM alignment: ' + str(path))\n\n    cmd = [compute, mode, '--regionsFileName'] + regions + ['--scoreFileName'] + scores + [\n        '--outFileName', matrix_path, '--outFileNameMatrix', values_path, '--outFileSortedRegions', regions_path,\n        '--beforeRegionStartLength', str(int(before_region_start)), '--afterRegionStartLength', str(int(after_region_start)),\n        '--binSize', str(int(bin_size)), '--numberOfProcessors', str(int(threads))]\n    if mode == 'scale-regions':\n        cmd += ['--regionBodyLength', str(int(region_body_length))]\n    else:\n        cmd += ['--referencePoint', reference_point]\n    if bool(skip_zeros):\n        cmd += ['--skipZeros']\n\n    progress(45, 'running computeMatrix')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('computeMatrix failed: ' + blob)\n    for p in (matrix_path, values_path, regions_path):\n        if not os.path.isfile(p) or os.path.getsize(p) == 0:\n            raise RuntimeError('computeMatrix completed but missing expected output ' + p)\n    n_regions = 0\n    for r in regions:\n        with open(r) as fh:\n            n_regions += sum(1 for line in fh if line.strip() and not line.startswith('#'))\n    progress(100, 'matrix complete')\n    return {'matrix': matrix_path, 'values_table': values_path, 'sorted_regions': regions_path, 'n_regions': int(n_regions), 'mode': mode}\n",
+      "in": [
+        {
+          "id": "score_files",
+          "name": "score_files",
+          "dtype": "list",
+          "description": "bigWig files or SAM/BAM alignments",
+          "role": "data"
+        },
+        {
+          "id": "regions_files",
+          "name": "regions_files",
+          "dtype": "list",
+          "description": "BED/GTF region files",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "reference-point or scale-regions",
+          "role": "param"
+        },
+        {
+          "id": "reference_point",
+          "name": "reference_point",
+          "dtype": "string",
+          "description": "TSS, TES, or center",
+          "role": "param"
+        },
+        {
+          "id": "before_region_start",
+          "name": "before_region_start",
+          "dtype": "int",
+          "description": "upstream length in bp",
+          "role": "param"
+        },
+        {
+          "id": "after_region_start",
+          "name": "after_region_start",
+          "dtype": "int",
+          "description": "downstream length in bp",
+          "role": "param"
+        },
+        {
+          "id": "region_body_length",
+          "name": "region_body_length",
+          "dtype": "int",
+          "description": "scaled region body length",
+          "role": "param"
+        },
+        {
+          "id": "bin_size",
+          "name": "bin_size",
+          "dtype": "int",
+          "description": "matrix bin size in bp",
+          "role": "param"
+        },
+        {
+          "id": "skip_zeros",
+          "name": "skip_zeros",
+          "dtype": "bool",
+          "description": "skip all-zero regions",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "processor count",
+          "role": "param"
+        },
+        {
+          "id": "out_matrix",
+          "name": "out_matrix",
+          "dtype": "string",
+          "description": "gzipped computeMatrix output",
+          "role": "sink"
+        },
+        {
+          "id": "out_values",
+          "name": "out_values",
+          "dtype": "string",
+          "description": "plain matrix values table",
+          "role": "sink"
+        },
+        {
+          "id": "out_regions",
+          "name": "out_regions",
+          "dtype": "file",
+          "description": "sorted/filtered regions BED",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "matrix",
+          "name": "matrix",
+          "dtype": "file",
+          "description": "computeMatrix .gz matrix"
+        },
+        {
+          "id": "values_table",
+          "name": "values_table",
+          "dtype": "table",
+          "description": "matrix values table"
+        },
+        {
+          "id": "sorted_regions",
+          "name": "sorted_regions",
+          "dtype": "file",
+          "description": "regions used in matrix order"
+        },
+        {
+          "id": "n_regions",
+          "name": "n_regions",
+          "dtype": "int",
+          "description": "input region count"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "computeMatrix mode used"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "prepared",
+          "name": "prepared",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "path",
+          "name": "path",
+          "dtype": "file",
+          "description": ""
+        }
+      ],
+      "env": {},
+      "params": {
+        "function_name": "deeptools_compute_matrix",
+        "mode": "scale-regions",
+        "region_body_length": 1000,
+        "before_region_start": 2000,
+        "after_region_start": 2000,
+        "bin_size": 50,
+        "threads": 2,
+        "skip_zeros": false,
+        "out_matrix": "~/workspace/data/chipseq-dataset/results/short/T0475/matrix.gz",
+        "out_values": "~/workspace/data/chipseq-dataset/results/short/T0475/values.tab",
+        "out_regions": "~/workspace/data/chipseq-dataset/results/short/T0475/regions.bed"
+      },
+      "id": "d2",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "kind": "script",
+      "type": "script",
+      "label": "deepTools: Compute Matrix",
+      "origin": "custom:node_dt0002",
+      "desc": "deepTools: Compute Matrix"
+    },
+    {
+      "title": "deepTools: Plot Heatmap / Profile",
+      "ref": "custom:node_dt0003",
+      "language": "python",
+      "code": "def deeptools_plot_matrix(matrix_file='', score_files=[], regions_files=[], plot_kind='heatmap', mode='reference-point', reference_point='center', before_region_start=500, after_region_start=500, bin_size=50, color_map='RdYlBu', sort_regions='descend', average_type='mean', out_plot='matrix_plot.png', out_data='plot_data.tab'):\n    \"\"\"Plot a computeMatrix matrix as a heatmap or average profile. If matrix_file is omitted, a temporary matrix is first computed from score_files and regions_files (bigWig, or SAM/BAM auto-converted).\"\"\"\n    import os\n    import subprocess\n    import shutil\n    import uuid\n\n    if plot_kind not in ('heatmap', 'profile'):\n        raise ValueError('plot_kind must be heatmap or profile')\n    if sort_regions not in ('descend', 'ascend', 'no', 'keep'):\n        raise ValueError('sort_regions must be descend, ascend, no, or keep')\n    if average_type not in ('mean', 'median', 'min', 'max', 'std', 'sum'):\n        raise ValueError('average_type must be mean, median, min, max, std, or sum')\n    if int(bin_size) < 1:\n        raise ValueError('bin_size must be at least 1')\n    if int(before_region_start) % int(bin_size) != 0 or int(after_region_start) % int(bin_size) != 0:\n        raise ValueError('before/after lengths must be multiples of bin_size when computing a matrix')\n\n    workdir = os.environ.get('SORCERY_WORK_DIR', '.')\n    plot_path = os.path.join(workdir, out_plot)\n    data_path = os.path.join(workdir, out_data)\n    os.makedirs(os.path.dirname(os.path.abspath(plot_path)), exist_ok=True)\n    os.makedirs(os.path.dirname(os.path.abspath(data_path)), exist_ok=True)\n\n    use_matrix = matrix_file\n    if use_matrix:\n        if not os.path.isfile(use_matrix):\n            raise ValueError('matrix_file is not a file: ' + str(matrix_file))\n    else:\n        def _as_list(value):\n            if value is None or value == '':\n                return []\n            if isinstance(value, (list, tuple)):\n                return [str(x) for x in value if str(x)]\n            return [x.strip() for x in str(value).split(',') if x.strip()]\n        scores_in = _as_list(score_files)\n        regions = _as_list(regions_files)\n        if not scores_in or not regions:\n            raise ValueError('provide matrix_file, or provide both score_files and regions_files for on-the-fly computeMatrix')\n        compute = shutil.which('computeMatrix')\n        coverage = shutil.which('bamCoverage')\n        samtools = shutil.which('samtools')\n        if not compute:\n            raise ValueError('computeMatrix binary not found on PATH; run the deeptools pack install.sh first')\n        scores = []\n        for i, path in enumerate(scores_in):\n            if not os.path.isfile(path):\n                raise ValueError('score file does not exist: ' + str(path))\n            low = path.lower()\n            if low.endswith(('.bw', '.bigwig')):\n                scores.append(path)\n            elif low.endswith(('.sam', '.bam', '.cram')):\n                if not coverage or not samtools:\n                    raise ValueError('bamCoverage and samtools are required for alignment score inputs; run install.sh')\n                prepared = os.path.join(workdir, '_plot_input_' + uuid.uuid4().hex[:8] + '.bam')\n                try:\n                    subprocess.run([samtools, 'sort', '-O', 'BAM', '-o', prepared, path], check=True, capture_output=True, text=True)\n                    subprocess.run([samtools, 'index', prepared], check=True, capture_output=True, text=True)\n                    bw = os.path.join(workdir, '_plot_score_' + str(i) + '_' + uuid.uuid4().hex[:8] + '.bw')\n                    subprocess.run([coverage, '--bam', prepared, '--outFileName', bw, '--outFileFormat', 'bigwig', '--binSize', str(int(bin_size))], check=True, capture_output=True, text=True)\n                except subprocess.CalledProcessError as e:\n                    blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1000:]\n                    raise RuntimeError('alignment-to-bigWig conversion failed: ' + blob)\n                scores.append(bw)\n            else:\n                raise ValueError('score file must be .bw/.bigwig or SAM/BAM/CRAM: ' + str(path))\n        for r in regions:\n            if not os.path.isfile(r):\n                raise ValueError('region file does not exist: ' + str(r))\n        use_matrix = os.path.join(workdir, '_plot_matrix_' + uuid.uuid4().hex[:8] + '.gz')\n        cmd = [compute, mode, '--regionsFileName'] + regions + ['--scoreFileName'] + scores + [\n            '--outFileName', use_matrix, '--beforeRegionStartLength', str(int(before_region_start)),\n            '--afterRegionStartLength', str(int(after_region_start)), '--binSize', str(int(bin_size))]\n        if mode == 'reference-point':\n            cmd += ['--referencePoint', reference_point]\n        elif mode == 'scale-regions':\n            cmd += ['--regionBodyLength', '1000']\n        else:\n            raise ValueError('mode must be reference-point or scale-regions')\n        progress(25, 'computing temporary matrix')\n        try:\n            subprocess.run(cmd, check=True, capture_output=True, text=True)\n        except subprocess.CalledProcessError as e:\n            blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1400:]\n            raise RuntimeError('computeMatrix failed before plotting: ' + blob)\n\n    if plot_kind == 'heatmap':\n        exe = shutil.which('plotHeatmap')\n        if not exe:\n            raise ValueError('plotHeatmap binary not found on PATH; run the deeptools pack install.sh first')\n        cmd = [exe, '--matrixFile', use_matrix, '--outFileName', plot_path,\n               '--colorMap', color_map, '--sortRegions', sort_regions,\n               '--averageTypeSummaryPlot', average_type, '--outFileNameMatrix', data_path]\n    else:\n        exe = shutil.which('plotProfile')\n        if not exe:\n            raise ValueError('plotProfile binary not found on PATH; run the deeptools pack install.sh first')\n        cmd = [exe, '--matrixFile', use_matrix, '--outFileName', plot_path,\n               '--plotType', 'lines', '--averageType', average_type, '--outFileNameData', data_path]\n    progress(65, 'plotting ' + plot_kind)\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob = ((e.stderr or '') + ' ' + (e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('deepTools plotting failed: ' + blob)\n    if not os.path.isfile(plot_path) or os.path.getsize(plot_path) == 0:\n        raise RuntimeError('plotting completed but no non-empty plot was created')\n    progress(100, 'plot complete')\n    return {'plot': plot_path, 'data_table': data_path, 'plot_kind': plot_kind, 'bytes': int(os.path.getsize(plot_path))}\n",
+      "in": [
+        {
+          "id": "matrix_file",
+          "name": "matrix_file",
+          "dtype": "file",
+          "description": "optional computeMatrix .gz matrix",
+          "role": "data"
+        },
+        {
+          "id": "score_files",
+          "name": "score_files",
+          "dtype": "list",
+          "description": "score bigWigs/alignments when no matrix is supplied",
+          "role": "data"
+        },
+        {
+          "id": "regions_files",
+          "name": "regions_files",
+          "dtype": "list",
+          "description": "region files when no matrix is supplied",
+          "role": "data"
+        },
+        {
+          "id": "plot_kind",
+          "name": "plot_kind",
+          "dtype": "string",
+          "description": "heatmap or profile",
+          "role": "sink"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "computeMatrix mode for on-the-fly input",
+          "role": "param"
+        },
+        {
+          "id": "reference_point",
+          "name": "reference_point",
+          "dtype": "string",
+          "description": "TSS, TES, or center",
+          "role": "param"
+        },
+        {
+          "id": "before_region_start",
+          "name": "before_region_start",
+          "dtype": "int",
+          "description": "upstream length in bp",
+          "role": "param"
+        },
+        {
+          "id": "after_region_start",
+          "name": "after_region_start",
+          "dtype": "int",
+          "description": "downstream length in bp",
+          "role": "param"
+        },
+        {
+          "id": "bin_size",
+          "name": "bin_size",
+          "dtype": "int",
+          "description": "matrix bin size in bp",
+          "role": "param"
+        },
+        {
+          "id": "color_map",
+          "name": "color_map",
+          "dtype": "string",
+          "description": "matplotlib colormap for heatmap",
+          "role": "param"
+        },
+        {
+          "id": "sort_regions",
+          "name": "sort_regions",
+          "dtype": "string",
+          "description": "heatmap row ordering",
+          "role": "param"
+        },
+        {
+          "id": "average_type",
+          "name": "average_type",
+          "dtype": "string",
+          "description": "summary statistic",
+          "role": "param"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "output image path",
+          "role": "sink"
+        },
+        {
+          "id": "out_data",
+          "name": "out_data",
+          "dtype": "string",
+          "description": "underlying plotted data table",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "heatmap/profile image"
+        },
+        {
+          "id": "data_table",
+          "name": "data_table",
+          "dtype": "table",
+          "description": "underlying plot data"
+        },
+        {
+          "id": "plot_kind",
+          "name": "plot_kind",
+          "dtype": "string",
+          "description": "heatmap or profile"
+        },
+        {
+          "id": "bytes",
+          "name": "bytes",
+          "dtype": "int",
+          "description": "plot file size in bytes"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "env": {},
+      "params": {
+        "function_name": "deeptools_plot_matrix",
+        "plot_kind": "heatmap",
+        "color_map": "RdYlBu_r",
+        "sort_regions": "desc",
+        "average_type": "mean",
+        "out_plot": "~/workspace/data/chipseq-dataset/results/short/T0475/heatmap.png",
+        "out_data": "~/workspace/data/chipseq-dataset/results/short/T0475/heatmap_data.tab"
+      },
+      "id": "d3",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 210
+      },
+      "kind": "script",
+      "type": "script",
+      "label": "deepTools: Plot Heatmap / Profile",
+      "origin": "custom:node_dt0003",
+      "desc": "deepTools: Plot Heatmap / Profile"
+    }
+  ],
+  "edges": [
+    {
+      "from": "prom_bed.value",
+      "to": "col_regions.f1"
+    },
+    {
+      "from": "enh_bed.value",
+      "to": "col_regions.f2"
+    },
+    {
+      "from": "col_regions.files",
+      "to": "d2.regions_files"
+    },
+    {
+      "from": "bw_treat.value",
+      "to": "col_scores.f1"
+    },
+    {
+      "from": "bw_input.value",
+      "to": "col_scores.f2"
+    },
+    {
+      "from": "col_scores.files",
+      "to": "d2.score_files"
+    },
+    {
+      "from": "d2.matrix",
+      "to": "d3.matrix_file"
+    }
+  ]
+}

@@ -1,0 +1,497 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_614eb34a67a245e5",
+  "name": "rna-velocity-analysis-of-a-differentiating-s",
+  "meta": {
+    "created": "2026-12-06T01:33:13.000Z",
+    "modified": "2026-12-06T01:33:13.000Z",
+    "author": "",
+    "tags": [
+      "single-cell",
+      "rna-velocity",
+      "scvelo",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "velo_in",
+      "ref": "sys:data:string",
+      "title": "demo_velocity_tiny.h5ad",
+      "desc": "Input: spliced/unspliced counts, intestinal epithelium differentiation (400 cells x 300 genes, 4 stages)",
+      "kind": "tool",
+      "label": "demo_velocity_tiny.h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/singlecell-dataset/inputs/demo_velocity_tiny.h5ad"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "sv1",
+      "ref": "custom:node_sv0001",
+      "kind": "script",
+      "title": "scVelo: Preprocess / Moments",
+      "label": "scVelo: Preprocess / Moments",
+      "origin": "custom:node_sv0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "adata",
+          "name": "adata",
+          "dtype": "file",
+          "description": "input h5ad with layers spliced and unspliced",
+          "role": "data"
+        },
+        {
+          "id": "min_shared_counts",
+          "name": "min_shared_counts",
+          "dtype": "int",
+          "description": "minimum shared spliced+unspliced counts per gene; 0 disables",
+          "role": "param"
+        },
+        {
+          "id": "n_neighbors",
+          "name": "n_neighbors",
+          "dtype": "int",
+          "description": "neighbors for moment calculation",
+          "role": "param"
+        },
+        {
+          "id": "n_pcs",
+          "name": "n_pcs",
+          "dtype": "int",
+          "description": "principal components requested",
+          "role": "param"
+        },
+        {
+          "id": "use_highly_variable",
+          "name": "use_highly_variable",
+          "dtype": "bool",
+          "description": "restrict moments PCA input to highly variable genes",
+          "role": "param"
+        },
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "h5ad with Ms/Mu layers"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells retained"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes retained"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "engine and preprocessing provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scvelo_preprocess_moments(adata=\"\", min_shared_counts=3, n_neighbors=15, n_pcs=20, use_highly_variable=False, out_h5ad=\"scvelo_moments.h5ad\"):\n    \"\"\"Filter/normalize a velocity AnnData and compute scVelo first-order moments Ms/Mu.\"\"\"\n    import os\n    import numpy as np\n    if not adata or not os.path.isfile(adata):\n        raise ValueError(f\"adata is not a file: {adata}\")\n    if int(n_neighbors) < 2:\n        raise ValueError(\"n_neighbors must be at least 2\")\n    if int(n_pcs) < 2:\n        raise ValueError(\"n_pcs must be at least 2\")\n    progress(5, \"reading h5ad\")\n    import scanpy as sc\n    import scvelo as scv\n    ad = sc.read_h5ad(adata)\n    missing=[x for x in (\"spliced\",\"unspliced\") if x not in ad.layers]\n    if missing:\n        raise ValueError(\"scVelo requires layers['spliced'] and layers['unspliced'] from velocyto/STARsolo/kb-python; missing \" + \",\".join(missing) + \". Use PAGA/DPT instead for non-velocity h5ad input.\")\n    if ad.n_obs < int(n_neighbors) + 1:\n        raise ValueError(f\"too few cells ({ad.n_obs}) for n_neighbors={n_neighbors}\")\n    progress(25, \"filtering and normalizing\")\n    kw={\"min_shared_counts\":int(min_shared_counts)} if int(min_shared_counts) > 0 else {}\n    scv.pp.filter_and_normalize(ad, **kw)\n    if use_highly_variable and \"highly_variable\" not in ad.var:\n        sc.pp.highly_variable_genes(ad, n_top_genes=min(2000, ad.n_vars))\n    progress(45, \"PCA and neighbors\")\n    max_pc=max(2, min(int(n_pcs), ad.n_obs-1, ad.n_vars-1))\n    if \"X_pca\" not in ad.obsm:\n        sc.pp.pca(ad, n_comps=max_pc)\n    if \"neighbors\" not in ad.uns:\n        sc.pp.neighbors(ad, n_neighbors=int(n_neighbors), n_pcs=max_pc, use_rep=\"X_pca\")\n    progress(70, \"scVelo moments\")\n    scv.pp.moments(ad, n_neighbors=int(n_neighbors), n_pcs=max_pc, use_highly_variable=bool(use_highly_variable))\n    if \"Ms\" not in ad.layers or \"Mu\" not in ad.layers:\n        raise RuntimeError(\"scv.pp.moments completed without adding Ms/Mu layers\")\n    out=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_h5ad) if not os.path.isabs(out_h5ad) else out_h5ad\n    os.makedirs(os.path.dirname(os.path.abspath(out)),exist_ok=True)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    ad.write(out)\n    summary={\"engine\":\"scvelo\",\"scvelo_version\":getattr(scv,\"__version__\",\"unknown\"),\"layers\":sorted(map(str,ad.layers.keys())),\"min_shared_counts\":int(min_shared_counts),\"n_neighbors\":int(n_neighbors),\"n_pcs\":int(max_pc)}\n    result={\"out_h5ad\":os.path.abspath(out),\"n_cells\":int(ad.n_obs),\"n_genes\":int(ad.n_vars),\"summary\":summary}\n    print(result)\n    return result\n",
+        "function_name": "scvelo_preprocess_moments",
+        "min_shared_counts": 3,
+        "n_neighbors": 25,
+        "n_pcs": 20,
+        "use_highly_variable": false,
+        "out_h5ad": "~/workspace/data/singlecell-dataset/results/short/T0398/moments.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "scVelo: Preprocess / Moments",
+      "env": {
+        "python": "~/envs/scvelo-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sv2",
+      "ref": "custom:node_sv0002",
+      "kind": "script",
+      "title": "scVelo: Recover Dynamics + Velocity",
+      "label": "scVelo: Recover Dynamics + Velocity",
+      "origin": "custom:node_sv0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "adata",
+          "name": "adata",
+          "dtype": "file",
+          "description": "velocity-ready h5ad",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "dynamical, stochastic, or deterministic",
+          "role": "param"
+        },
+        {
+          "id": "n_top_genes",
+          "name": "n_top_genes",
+          "dtype": "int",
+          "description": "top velocity genes for dynamical fit",
+          "role": "param"
+        },
+        {
+          "id": "max_iter",
+          "name": "max_iter",
+          "dtype": "int",
+          "description": "maximum EM iterations",
+          "role": "param"
+        },
+        {
+          "id": "min_r2",
+          "name": "min_r2",
+          "dtype": "float",
+          "description": "minimum velocity gene R2",
+          "role": "param"
+        },
+        {
+          "id": "n_jobs",
+          "name": "n_jobs",
+          "dtype": "int",
+          "description": "parallel workers",
+          "role": "param"
+        },
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "h5ad with velocity layer"
+        },
+        {
+          "id": "n_velocity_genes",
+          "name": "n_velocity_genes",
+          "dtype": "int",
+          "description": "genes passing velocity filters"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "mode, fit and engine provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scvelo_recover_velocity(adata=\"\", mode=\"dynamical\", n_top_genes=100, max_iter=5, min_r2=0.001, n_jobs=1, out_h5ad=\"scvelo_velocity.h5ad\"):\n    \"\"\"Run scVelo recover_dynamics when requested and estimate RNA velocity vectors.\"\"\"\n    import os\n    import numpy as np\n    if not adata or not os.path.isfile(adata):\n        raise ValueError(f\"adata is not a file: {adata}\")\n    mode=str(mode).lower()\n    if mode not in (\"dynamical\",\"stochastic\",\"deterministic\"):\n        raise ValueError(\"mode must be one of: dynamical, stochastic, deterministic\")\n    if int(n_top_genes) < 2 or int(max_iter) < 1 or int(n_jobs) < 1:\n        raise ValueError(\"n_top_genes >=2, max_iter >=1 and n_jobs >=1 are required\")\n    progress(5, \"reading h5ad\")\n    import scanpy as sc\n    import scvelo as scv\n    ad=sc.read_h5ad(adata)\n    missing=[x for x in (\"spliced\",\"unspliced\") if x not in ad.layers]\n    if missing:\n        raise ValueError(\"scVelo requires layers['spliced'] and layers['unspliced']; missing \" + \",\".join(missing))\n    progress(20, \"ensuring moments\")\n    if \"Ms\" not in ad.layers or \"Mu\" not in ad.layers:\n        if \"neighbors\" not in ad.uns:\n            if \"X_pca\" not in ad.obsm:\n                sc.pp.pca(ad,n_comps=max(2,min(20,ad.n_obs-1,ad.n_vars-1)))\n            sc.pp.neighbors(ad,n_neighbors=min(15,max(2,ad.n_obs-1)))\n        scv.pp.moments(ad)\n    if mode == \"dynamical\":\n        progress(40, \"recovering dynamics\")\n        scv.tl.recover_dynamics(ad,n_top_genes=int(n_top_genes),max_iter=int(max_iter),n_jobs=int(n_jobs),show_progress_bar=False)\n        if \"fit_alpha\" not in ad.var:\n            raise RuntimeError(\"recover_dynamics did not write fit_alpha; cannot use dynamical mode\")\n    progress(70, \"estimating velocity\")\n    scv.tl.velocity(ad,mode=mode,min_r2=float(min_r2),vkey=\"velocity\")\n    if \"velocity\" not in ad.layers:\n        raise RuntimeError(\"scv.tl.velocity completed without adding layers['velocity']\")\n    nvg=int(np.sum(np.asarray(ad.var.get(\"velocity_genes\",[]),dtype=bool))) if \"velocity_genes\" in ad.var else 0\n    out=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_h5ad) if not os.path.isabs(out_h5ad) else out_h5ad\n    os.makedirs(os.path.dirname(os.path.abspath(out)),exist_ok=True)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    ad.write(out)\n    summary={\"engine\":\"scvelo\",\"mode\":mode,\"n_velocity_genes\":nvg,\"dynamical_fit\":bool(\"fit_alpha\" in ad.var),\"scvelo_version\":getattr(scv,\"__version__\",\"unknown\")}\n    result={\"out_h5ad\":os.path.abspath(out),\"n_velocity_genes\":nvg,\"summary\":summary}\n    print(result)\n    return result\n",
+        "function_name": "scvelo_recover_velocity",
+        "mode": "dynamical",
+        "n_top_genes": 90,
+        "max_iter": 5,
+        "min_r2": 0.001,
+        "n_jobs": 2,
+        "out_h5ad": "~/workspace/data/singlecell-dataset/results/short/T0398/velocity.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "scVelo: Recover Dynamics + Velocity",
+      "env": {
+        "python": "~/envs/scvelo-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sv3",
+      "ref": "custom:node_sv0003",
+      "kind": "script",
+      "title": "scVelo: Velocity Graph + Embedding Stream",
+      "label": "scVelo: Velocity Graph + Embedding Stream",
+      "origin": "custom:node_sv0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "adata",
+          "name": "adata",
+          "dtype": "file",
+          "description": "h5ad with velocity or spliced/unspliced layers",
+          "role": "data"
+        },
+        {
+          "id": "basis",
+          "name": "basis",
+          "dtype": "string",
+          "description": "embedding basis, normally umap",
+          "role": "param"
+        },
+        {
+          "id": "color",
+          "name": "color",
+          "dtype": "string",
+          "description": "obs/var coloring key; blank uses scVelo default",
+          "role": "param"
+        },
+        {
+          "id": "approx",
+          "name": "approx",
+          "dtype": "bool",
+          "description": "use PCA approximation for graph construction",
+          "role": "param"
+        },
+        {
+          "id": "density",
+          "name": "density",
+          "dtype": "float",
+          "description": "streamline density",
+          "role": "param"
+        },
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "destination stream PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "h5ad with velocity graph"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "velocity stream PNG"
+        },
+        {
+          "id": "mean_velocity_confidence",
+          "name": "mean_velocity_confidence",
+          "dtype": "float",
+          "description": "mean per-cell velocity confidence"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "graph and confidence provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scvelo_velocity_graph_stream(adata=\"\", basis=\"umap\", color=\"\", approx=True, density=1.5, out_h5ad=\"scvelo_graph.h5ad\", out_png=\"velocity_stream.png\"):\n    \"\"\"Compute the scVelo transition graph, confidence metrics, and a velocity stream plot.\"\"\"\n    import os\n    import numpy as np\n    if not adata or not os.path.isfile(adata):\n        raise ValueError(f\"adata is not a file: {adata}\")\n    if float(density) <= 0:\n        raise ValueError(\"density must be positive\")\n    progress(5,\"reading h5ad\")\n    import scanpy as sc\n    import scvelo as scv\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    ad=sc.read_h5ad(adata)\n    ad.obs_names = ad.obs_names.astype(str)  # normalize nullable StringDtype index\n    ad.var_names = ad.var_names.astype(str)\n    missing=[x for x in (\"spliced\",\"unspliced\") if x not in ad.layers]\n    if missing:\n        raise ValueError(\"scVelo requires layers['spliced'] and layers['unspliced']; missing \" + \",\".join(missing))\n    bkey=\"X_\" + str(basis).lower()\n    if bkey not in ad.obsm:\n        if str(basis).lower() == \"umap\":\n            if \"neighbors\" not in ad.uns:\n                if \"X_pca\" not in ad.obsm: sc.pp.pca(ad,n_comps=max(2,min(20,ad.n_obs-1,ad.n_vars-1)))\n                sc.pp.neighbors(ad,n_neighbors=min(15,max(2,ad.n_obs-1)))\n            sc.tl.umap(ad)\n        else:\n            raise ValueError(f\"obsm['{bkey}'] not found for basis={basis}\")\n    progress(35,\"velocity graph\")\n    scv.tl.velocity_graph(ad,approx=bool(approx),n_jobs=1,show_progress_bar=False)\n    if \"velocity_graph\" not in ad.uns:\n        raise RuntimeError(\"velocity_graph missing after scv.tl.velocity_graph\")\n    scv.tl.velocity_confidence(ad)\n    conf=ad.obs[\"velocity_confidence\"].astype(float) if \"velocity_confidence\" in ad.obs else ad.obs.get(\"velocity_length\",[])\n    mean_conf=float(np.mean(conf)) if len(conf) else float(\"nan\")\n    progress(70,\"stream plot\")\n    outpng=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_png) if not os.path.isabs(out_png) else out_png\n    os.makedirs(os.path.dirname(os.path.abspath(outpng)),exist_ok=True)\n    ax=scv.pl.velocity_embedding_stream(ad,basis=str(basis).lower(),color=(color or None),density=float(density),show=False)\n    if ax is None:\n        ax=plt.gca()\n    ax.figure.savefig(outpng,dpi=180,bbox_inches=\"tight\")\n    plt.close(ax.figure)\n    out=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_h5ad) if not os.path.isabs(out_h5ad) else out_h5ad\n    os.makedirs(os.path.dirname(os.path.abspath(out)),exist_ok=True)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    ad.write(out)\n    summary={\"engine\":\"scvelo\",\"basis\":str(basis).lower(),\"mean_velocity_confidence\":mean_conf,\"confidence_warning\":\"mean confidence < 0.5: arrows may be noise\" if mean_conf < 0.5 else \"\",\"scvelo_version\":getattr(scv,\"__version__\",\"unknown\")}\n    result={\"out_h5ad\":os.path.abspath(out),\"out_png\":os.path.abspath(outpng),\"mean_velocity_confidence\":mean_conf,\"summary\":summary}\n    print(result)\n    return result\n",
+        "function_name": "scvelo_velocity_graph_stream",
+        "basis": "umap",
+        "color": "cell_type",
+        "approx": true,
+        "density": 1.5,
+        "out_h5ad": "~/workspace/data/singlecell-dataset/results/short/T0398/graph_stream.h5ad",
+        "out_png": "~/workspace/data/singlecell-dataset/results/short/T0398/velocity_stream.png"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "scVelo: Velocity Graph + Embedding Stream",
+      "env": {
+        "python": "~/envs/scvelo-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sv4",
+      "ref": "custom:node_sv0004",
+      "kind": "script",
+      "title": "scVelo: Latent Time",
+      "label": "scVelo: Latent Time",
+      "origin": "custom:node_sv0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "adata",
+          "name": "adata",
+          "dtype": "file",
+          "description": "h5ad after recover_dynamics",
+          "role": "data"
+        },
+        {
+          "id": "min_likelihood",
+          "name": "min_likelihood",
+          "dtype": "float",
+          "description": "minimum gene likelihood",
+          "role": "param"
+        },
+        {
+          "id": "min_confidence",
+          "name": "min_confidence",
+          "dtype": "float",
+          "description": "local coherence confidence threshold",
+          "role": "param"
+        },
+        {
+          "id": "root_key",
+          "name": "root_key",
+          "dtype": "string",
+          "description": "optional root cells obs/uns key",
+          "role": "param"
+        },
+        {
+          "id": "end_key",
+          "name": "end_key",
+          "dtype": "string",
+          "description": "optional terminal cells obs key",
+          "role": "param"
+        },
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination latent-time CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "h5ad with latent_time obs"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "per-cell latent-time CSV"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells exported"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "latent-time range and interpretation warning"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scvelo_latent_time(adata=\"\", min_likelihood=0.1, min_confidence=0.75, root_key=\"\", end_key=\"\", out_h5ad=\"scvelo_latent_time.h5ad\", out_csv=\"latent_time.csv\"):\n    \"\"\"Compute scVelo gene-shared latent time and export per-cell values.\"\"\"\n    import os\n    import pandas as pd\n    if not adata or not os.path.isfile(adata):\n        raise ValueError(f\"adata is not a file: {adata}\")\n    if not (0 <= float(min_likelihood) <= 1) or not (0 <= float(min_confidence) <= 1):\n        raise ValueError(\"min_likelihood and min_confidence must be in [0,1]\")\n    progress(5,\"reading h5ad\")\n    import scanpy as sc\n    import scvelo as scv\n    ad=sc.read_h5ad(adata)\n    if \"fit_t\" not in ad.layers:\n        raise ValueError(\"latent_time requires layers['fit_t'] from scv.tl.recover_dynamics; run scVelo: Recover Dynamics + Velocity first\")\n    progress(35,\"latent time\")\n    scv.tl.latent_time(ad,min_likelihood=float(min_likelihood),min_confidence=float(min_confidence),root_key=(root_key or None),end_key=(end_key or None))\n    if \"latent_time\" not in ad.obs:\n        raise RuntimeError(\"latent_time missing after scv.tl.latent_time\")\n    out=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_h5ad) if not os.path.isabs(out_h5ad) else out_h5ad\n    outcsv=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_csv) if not os.path.isabs(out_csv) else out_csv\n    for p in (out,outcsv): os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n    cols=[\"latent_time\"] + [c for c in (\"velocity_confidence\",\"velocity_length\",\"root_cells\",\"end_points\") if c in ad.obs]\n    tab=ad.obs[cols].copy(); tab.insert(0,\"cell\",ad.obs_names.astype(str)); tab.to_csv(outcsv,index=False)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    ad.write(out)\n    lt=pd.to_numeric(ad.obs[\"latent_time\"],errors=\"coerce\")\n    summary={\"engine\":\"scvelo\",\"latent_time_min\":float(lt.min()),\"latent_time_max\":float(lt.max()),\"n_nan\":int(lt.isna().sum()),\"interpretation\":\"ordering estimate, not elapsed hours\"}\n    result={\"out_h5ad\":os.path.abspath(out),\"out_csv\":os.path.abspath(outcsv),\"n_cells\":int(ad.n_obs),\"summary\":summary}\n    print(result)\n    return result\n",
+        "function_name": "scvelo_latent_time",
+        "min_likelihood": 0.1,
+        "min_confidence": 0.75,
+        "root_key": "",
+        "end_key": "",
+        "out_h5ad": "~/workspace/data/singlecell-dataset/results/short/T0398/latent_time.h5ad",
+        "out_csv": "~/workspace/data/singlecell-dataset/results/short/T0398/latent_time.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "scVelo: Latent Time",
+      "env": {
+        "python": "~/envs/scvelo-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "velo_in.value",
+      "to": "sv1.adata"
+    },
+    {
+      "from": "sv1.out_h5ad",
+      "to": "sv2.adata"
+    },
+    {
+      "from": "sv2.out_h5ad",
+      "to": "sv3.adata"
+    },
+    {
+      "from": "sv3.out_h5ad",
+      "to": "sv4.adata"
+    }
+  ]
+}

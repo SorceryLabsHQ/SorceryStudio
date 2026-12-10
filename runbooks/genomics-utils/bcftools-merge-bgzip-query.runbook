@@ -1,0 +1,253 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499ac3b7fe4d94",
+  "name": "bcftools-merge-bgzip-query",
+  "meta": {
+    "created": "2026-12-06T04:26:49.143Z",
+    "modified": "2026-12-06T04:26:49.143Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Conda env id shared by all genomics-utils bash nodes (intentional shared control)",
+      "id": "env",
+      "params": {
+        "value": "genomics-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "genomics-biostudio",
+      "kind": "tool",
+      "label": "genomics-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input VCFs for the panel merge",
+      "id": "vcfs_in",
+      "params": {
+        "value": "~/workspace/data/gwas-demo/ref_panel.vcf.gz,~/workspace/data/gwas-demo/array_target.vcf.gz"
+      },
+      "ref": "sys:data:string",
+      "title": "input_vcfs",
+      "kind": "tool",
+      "label": "input_vcfs",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Merge the reference-panel and array-target VCFs into one",
+      "id": "merge",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUTS=\"a.vcf.gz,b.vcf.gz\"\nOUTPUT=\"merged.vcf.gz\"\nMERGE_MODE=\"none\"\nFORCE_SAMPLES=\"false\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nIFS=',' read -ra vcfs <<< \"$INPUTS\"\nmargs=()\n[ \"$FORCE_SAMPLES\" = \"true\" ] && margs+=(--force-samples)\nbcftools merge -m \"$MERGE_MODE\" \"${margs[@]}\" -Oz -o \"$OUTPUT\" \"${vcfs[@]}\"\ntabix -p vcf -f \"$OUTPUT\"\nn=$(bcftools view -H \"$OUTPUT\" | wc -l)\necho \"Merged ${#vcfs[@]} files -> $n variants\"\n\necho \"__BASH_OUTPUT__ output_vcf=$OUTPUT\"\necho \"__BASH_OUTPUT__ variant_count=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bcftools_merge_vcfs",
+        "MERGE_MODE": "all",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1057/merged.vcf.gz",
+        "FORCE_SAMPLES": true
+      },
+      "ref": "custom:bcftools_merge_vcfs",
+      "title": "bcftools: Merge VCFs",
+      "kind": "script",
+      "label": "bcftools: Merge VCFs",
+      "origin": "custom:bcftools_merge_vcfs",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUTS",
+          "name": "INPUTS",
+          "dtype": "any",
+          "description": "Comma-separated VCF/BCF list",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "any",
+          "description": "Output VCF.gz (tabix-indexed)",
+          "role": "sink"
+        },
+        {
+          "id": "MERGE_MODE",
+          "name": "MERGE_MODE",
+          "dtype": "any",
+          "description": "none | snps | indels | both | all | id (-m)",
+          "role": "data"
+        },
+        {
+          "id": "FORCE_SAMPLES",
+          "name": "FORCE_SAMPLES",
+          "dtype": "list",
+          "description": "true = allow duplicate sample names",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_vcf",
+          "name": "output_vcf",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "variant_count",
+          "name": "variant_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Extract CHROM/POS/REF/ALT plus INFO quality fields to a TSV",
+      "id": "query",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"input.vcf.gz\"\nFORMAT=\"%CHROM\\t%POS\\t%REF\\t%ALT\\t%QUAL\\n\"\nEXPRESSION=\"\"\nOUTPUT=\"variants.tsv\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nargs=()\n[ -n \"$EXPRESSION\" ] && args+=(-i \"$EXPRESSION\")\n\nbcftools query \"${args[@]}\" -f \"$FORMAT\" \"$INPUT\" > \"$OUTPUT\"\nn=$(wc -l < \"$OUTPUT\")\necho \"Extracted $n rows -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ output_tsv=$OUTPUT\"\necho \"__BASH_OUTPUT__ row_count=$n\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "bcftools_query_vcf_to_tsv",
+        "EXPRESSION": "ID!=\".\"",
+        "FORMAT": "%CHROM\\t%POS\\t%REF\\t%ALT\\t%QUAL\\n",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1057/variants.tsv"
+      },
+      "ref": "custom:bcftools_query_vcf_to_tsv",
+      "title": "bcftools: Query (VCF to TSV)",
+      "kind": "script",
+      "label": "bcftools: Query (VCF to TSV)",
+      "origin": "custom:bcftools_query_vcf_to_tsv",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "any",
+          "description": "Input VCF/BCF",
+          "role": "data"
+        },
+        {
+          "id": "FORMAT",
+          "name": "FORMAT",
+          "dtype": "any",
+          "description": "bcftools -f format string",
+          "role": "data"
+        },
+        {
+          "id": "EXPRESSION",
+          "name": "EXPRESSION",
+          "dtype": "any",
+          "description": "Optional -i filter expression",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output TSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_tsv",
+          "name": "output_tsv",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "row_count",
+          "name": "row_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "env.value",
+      "to": "merge.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "query.CONDA_ENV"
+    },
+    {
+      "from": "vcfs_in.value",
+      "to": "merge.INPUTS"
+    },
+    {
+      "from": "merge.output_vcf",
+      "to": "query.INPUT"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

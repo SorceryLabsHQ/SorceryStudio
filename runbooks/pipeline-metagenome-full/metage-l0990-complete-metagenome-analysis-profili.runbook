@@ -1,0 +1,1744 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24c1dd73f1b9714",
+  "name": "metage-l0990-complete-metagenome-analysis-profili",
+  "meta": {
+    "created": "2026-12-06T16:09:13.791Z",
+    "modified": "2026-12-06T16:09:13.791Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "fastqc_run",
+      "ref": "custom:node_mg0001",
+      "title": "FastQC: Run",
+      "params": {
+        "code": "def fastqc_run(fastq='', out_dir='fastqc_out', out_summary='fastqc_summary.csv'):\n    '''Run FastQC and parse its summary output.'''\n    import os\n    import csv\n    import glob\n    import zipfile\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not out_dir or not out_summary:\n        raise ValueError('out_dir and out_summary are required')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    out_summary_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_summary)\n    os.makedirs(out_dir_path, exist_ok=True)\n    exe = shutil.which('fastqc')\n    if exe is None:\n        raise ValueError('fastqc executable not found on PATH. Install the metagenomics environment before running this node.')\n    cmd = [exe, '--outdir', out_dir_path, fastq]\n    progress(30, 'running FastQC')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('fastqc failed: ' + tail) from exc\n    zips = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.zip')))\n    if not zips:\n        raise ValueError('FastQC completed but no *_fastqc.zip artifact was produced')\n    zip_path = zips[0]\n    html_path = zip_path[:-4] + '.html'\n    if not os.path.isfile(html_path):\n        candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.html')))\n        if candidates:\n            html_path = candidates[0]\n        else:\n            raise ValueError('FastQC zip exists but matching HTML report is missing')\n\n    rows = []\n    n_reads = 0\n    with zipfile.ZipFile(zip_path) as zf:\n        names = zf.namelist()\n        summary_names = [n for n in names if n.endswith('/summary.txt') or n == 'summary.txt']\n        data_names = [n for n in names if n.endswith('/fastqc_data.txt') or n == 'fastqc_data.txt']\n        if not summary_names:\n            raise ValueError('summary.txt missing inside FastQC zip')\n        summary_text = zf.read(summary_names[0]).decode('utf-8', errors='replace')\n        for line in summary_text.splitlines():\n            parts = line.split(chr(9))\n            if len(parts) >= 3:\n                rows.append({'status': parts[0], 'module': parts[1], 'file': parts[2]})\n        if data_names:\n            data_text = zf.read(data_names[0]).decode('utf-8', errors='replace')\n            for line in data_text.splitlines():\n                if line.startswith('Total Sequences'):\n                    parts = line.split(chr(9))\n                    if len(parts) >= 2:\n                        try:\n                            n_reads = int(float(parts[1]))\n                        except ValueError:\n                            n_reads = 0\n                    break\n    if not rows:\n        raise ValueError('FastQC summary.txt contained no parseable module rows')\n    with open(out_summary_path, 'w', newline='') as handle:\n        writer = csv.DictWriter(handle, fieldnames=['status', 'module', 'file'])\n        writer.writeheader()\n        writer.writerows(rows)\n    progress(100, 'FastQC complete')\n    result = {'html': html_path, 'zip': zip_path, 'summary_table': out_summary_path, 'n_reads': int(n_reads)}\n    print(result)\n    return result\n",
+        "function_name": "fastqc_run",
+        "out_dir": "~/workspace/results/T0988/fastqc_run",
+        "out_summary": "~/workspace/results/T0988/fastqc_run.csv"
+      },
+      "desc": "FastQC: Run \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "FastQC: Run",
+      "origin": "custom:node_mg0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input FASTQ or FASTQ.GZ file",
+          "role": "data"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "FastQC output directory name",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "parsed summary CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "html",
+          "name": "html",
+          "dtype": "file",
+          "description": "FastQC HTML report"
+        },
+        {
+          "id": "zip",
+          "name": "zip",
+          "dtype": "file",
+          "description": "FastQC ZIP archive"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "parsed module summary CSV"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total sequences reported by FastQC"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "kraken2_classify",
+      "ref": "custom:node_mg0002",
+      "title": "Kraken2: Classify",
+      "params": {
+        "code": "def kraken2_classify(fastq='', fastq_r2=None, db_path='', confidence=0.0, threads=4, out_report='kraken_report.txt', out_output='kraken_output.txt'):\n    '''Classify reads with Kraken2 against a user-supplied database.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    use_pair = bool(fastq_r2) and fastq_r2 != 'none'\n    if use_pair and not os.path.isfile(fastq_r2):\n        raise ValueError('fastq_r2 is not a file: ' + str(fastq_r2))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Kraken2 database directory: ' + str(db_path) + '. Download a prebuilt index or build one with kraken2-build before running classification.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    confidence = float(confidence)\n    if confidence < 0 or confidence > 1:\n        raise ValueError('confidence must be between 0 and 1')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_report or not out_output:\n        raise ValueError('out_report and out_output are required')\n    exe = shutil.which('kraken2')\n    if exe is None:\n        raise ValueError('kraken2 executable not found on PATH. Install the metagenomics environment before running this node.')\n    report_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_report)\n    output_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_output)\n    cmd = [exe, '--db', db_path, '--report', report_path, '--output', output_path, '--threads', str(threads)]\n    if confidence > 0:\n        cmd.extend(['--confidence', str(confidence)])\n    if fastq.lower().endswith('.gz') or (use_pair and fastq_r2.lower().endswith('.gz')):\n        cmd.append('--gzip-compressed')\n    if use_pair:\n        cmd.extend(['--paired', fastq, fastq_r2])\n    else:\n        cmd.append(fastq)\n    progress(30, 'running kraken2')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('kraken2 failed: ' + tail) from exc\n    if not os.path.isfile(report_path) or not os.path.isfile(output_path):\n        raise ValueError('kraken2 completed but did not create both report and output files')\n    total_reads = 0\n    classified = 0\n    with open(output_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip():\n                continue\n            total_reads += 1\n            first = line.split(chr(9))[0]\n            if first == 'C' or line.startswith('C '):\n                classified += 1\n    progress(100, 'kraken2 complete')\n    result = {'report': report_path, 'output': output_path, 'classified_reads': int(classified), 'total_reads': int(total_reads)}\n    print(result)\n    return result\n",
+        "function_name": "kraken2_classify",
+        "confidence": 0.1,
+        "threads": 2,
+        "out_output": "~/workspace/results/T0988/kraken2_classify.txt",
+        "out_report": "~/workspace/results/T0988/kraken2_classify.txt"
+      },
+      "desc": "Kraken2: Classify \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "Kraken2: Classify",
+      "origin": "custom:node_mg0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "forward or single-end FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "optional reverse FASTQ; leave unset for single-end",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Kraken2 database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "confidence",
+          "name": "confidence",
+          "dtype": "float",
+          "description": "Kraken2 confidence score 0-1",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "classification threads",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "Kraken report output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_output",
+          "name": "out_output",
+          "dtype": "file",
+          "description": "read-level output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "Kraken2 report"
+        },
+        {
+          "id": "output",
+          "name": "output",
+          "dtype": "file",
+          "description": "read-level classifications"
+        },
+        {
+          "id": "classified_reads",
+          "name": "classified_reads",
+          "dtype": "int",
+          "description": "reads labeled classified"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "read records in output"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 242
+      }
+    },
+    {
+      "id": "bracken_abundance",
+      "ref": "custom:node_mg0003",
+      "title": "Bracken: Abundance",
+      "params": {
+        "code": "def bracken_abund(kraken_report='', db_path='', read_length=100, level='S', threshold=10, out_table='bracken_abundance.txt'):\n    '''Run Bracken abundance re-estimation on a Kraken report.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not kraken_report or not os.path.isfile(kraken_report):\n        raise ValueError('kraken_report is not a file: ' + str(kraken_report))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Bracken/Kraken database directory: ' + str(db_path) + '. Build it with kraken2-build plus bracken-build before running this node.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    read_length = int(read_length)\n    if read_length < 20:\n        raise ValueError('read_length must be at least 20')\n    kmer_distrib = os.path.join(db_path, 'database' + str(read_length) + 'mers.kmer_distrib')\n    if not os.path.isfile(kmer_distrib):\n        raise ValueError('Bracken distribution file missing for this read length: ' + kmer_distrib + '. Run bracken-build with matching read length or choose a supported -r value.')\n    level = str(level).upper()\n    if level not in ('D', 'K', 'P', 'C', 'O', 'F', 'G', 'S'):\n        raise ValueError('level must be one of D,K,P,C,O,F,G,S')\n    threshold = int(threshold)\n    if threshold < 0:\n        raise ValueError('threshold must be nonnegative')\n    if not out_table:\n        raise ValueError('out_table is required')\n    exe = shutil.which('bracken')\n    if exe is None:\n        raise ValueError('bracken executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    cmd = [exe, '-d', db_path, '-i', kraken_report, '-o', out_path, '-r', str(read_length), '-l', level, '-t', str(threshold)]\n    progress(35, 'running bracken')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('bracken failed: ' + tail) from exc\n    if not os.path.isfile(out_path):\n        raise ValueError('bracken completed but did not create the output table')\n    n_lines = 0\n    with open(out_path, errors='replace') as handle:\n        for line in handle:\n            if line.strip():\n                n_lines += 1\n    n_taxa = max(n_lines - 1, 0)\n    progress(100, 'bracken complete')\n    result = {'table': out_path, 'n_taxa': int(n_taxa)}\n    print(result)\n    return result\n",
+        "function_name": "bracken_abund",
+        "read_length": 100,
+        "level": "species",
+        "threshold": 10,
+        "out_table": "~/workspace/results/T0988/bracken_abundance.csv"
+      },
+      "desc": "Bracken: Abundance \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "Bracken: Abundance",
+      "origin": "custom:node_mg0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "kraken_report",
+          "name": "kraken_report",
+          "dtype": "file",
+          "description": "input Kraken report",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Bracken/Kraken database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "read_length",
+          "name": "read_length",
+          "dtype": "int",
+          "description": "read length used for Bracken distributions",
+          "role": "param"
+        },
+        {
+          "id": "level",
+          "name": "level",
+          "dtype": "string",
+          "description": "taxonomic level D/K/P/C/O/F/G/S",
+          "role": "param"
+        },
+        {
+          "id": "threshold",
+          "name": "threshold",
+          "dtype": "int",
+          "description": "minimum reads required before re-estimation",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "Bracken output table name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "Bracken abundance table"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "data rows in abundance table"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "spades_metaspades_assemble_s",
+      "ref": "custom:node_as0001",
+      "title": "SPAdes/metaSPAdes: Assemble Short Reads",
+      "params": {
+        "code": "def spades_assemble(reads_r1='', reads_r2='', unpaired='', mode='isolate', careful=False, kmer_list='', threads=4, memory_gb=8, out_dir='spades_out'):\n    import os, re, shutil, subprocess\n    def fasta_stats(path):\n        n=0; total=0; seq=[]\n        opener=open\n        if path.endswith('.gz'):\n            import gzip; opener=gzip.open\n        with opener(path,'rt') as fh:\n            for line in fh:\n                if line.startswith('>'):\n                    if seq: total += sum(map(len,seq)); seq=[]\n                    n += 1\n                else: seq.append(line.strip())\n        if seq: total += sum(map(len,seq))\n        return n,total\n    mode=str(mode or 'isolate').lower()\n    if mode not in {'isolate','meta','sc','plasmid'}: raise ValueError('mode must be one of isolate, meta, sc, plasmid')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if float(memory_gb)<=0: raise ValueError('memory_gb must be positive')\n    for label,path in [('reads_r1',reads_r1),('reads_r2',reads_r2),('unpaired',unpaired)]:\n        if path and not os.path.isfile(path): raise ValueError(label+' is not a file: '+str(path))\n    if bool(reads_r1) != bool(reads_r2): raise ValueError('paired-end assembly requires both reads_r1 and reads_r2')\n    if mode=='meta' and not (reads_r1 and reads_r2): raise ValueError('metaSPAdes currently requires one paired-end library; provide reads_r1 and reads_r2')\n    if mode in {'meta','isolate'} and careful: raise ValueError('SPAdes careful mode is incompatible with --meta and --isolate in the source CLI; use careful=False for these modes')\n    if not (reads_r1 or unpaired): raise ValueError('provide paired reads_r1/reads_r2 or an unpaired reads file')\n    if kmer_list:\n        try: kvals=[int(x) for x in str(kmer_list).split(',')]\n        except Exception: raise ValueError('kmer_list must be comma-separated odd integers, for example 21,33,55')\n        if any(v<1 or v>=128 or v%2==0 for v in kvals) or kvals!=sorted(kvals): raise ValueError('kmer_list must be ascending odd integers below 128')\n    if not float(memory_gb).is_integer(): raise ValueError('memory_gb must be an integer number of GB for SPAdes -m')\n    exe=shutil.which('spades.py') or shutil.which('spades')\n    if not exe: raise ValueError('spades.py executable not found on PATH; run the assembly pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    os.makedirs(outdir,exist_ok=True)\n    cmd=[exe,'-o',outdir,'-t',str(int(threads)),'-m',str(int(memory_gb)),'--'+mode]\n    if careful: cmd.append('--careful')\n    if reads_r1: cmd += ['-1',reads_r1,'-2',reads_r2]\n    if unpaired: cmd += ['-s',unpaired]\n    if kmer_list: cmd += ['-k',str(kmer_list)]\n    progress(10,'running SPAdes '+mode)\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('SPAdes failed: '+blob)\n    log_file=os.path.join(outdir,'spades_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    scaffolds=os.path.join(outdir,'scaffolds.fasta'); contigs=os.path.join(outdir,'contigs.fasta')\n    assembly=scaffolds if os.path.isfile(scaffolds) and os.path.getsize(scaffolds)>0 else contigs\n    if not os.path.isfile(assembly) or os.path.getsize(assembly)==0: raise RuntimeError('SPAdes exited 0 but produced no nonempty contigs/scaffolds FASTA; treat this as a failed assembly stage')\n    ncontigs,bases=fasta_stats(assembly)\n    if ncontigs<1 or bases<1: raise RuntimeError('SPAdes output FASTA contains no sequences')\n    graph=os.path.join(outdir,'assembly_graph_with_scaffolds.gfa')\n    if not os.path.isfile(graph): graph=os.path.join(outdir,'assembly_graph.fastg')\n    progress(100,'assembly complete')\n    return {'assembly_fasta':assembly,'contigs_fasta':contigs if os.path.isfile(contigs) else '', 'scaffolds_fasta':scaffolds if os.path.isfile(scaffolds) else '', 'assembly_graph':graph if os.path.isfile(graph) else '', 'log_file':log_file,'output_dir':outdir,'n_contigs':int(ncontigs),'total_bases':int(bases),'status':'ok'}\n",
+        "function_name": "spades_assemble",
+        "mode": "meta",
+        "threads": 4,
+        "memory_gb": 8,
+        "out_dir": "~/workspace/results/T0988/spades_metaspades_assemble_sho"
+      },
+      "desc": "SPAdes/metaSPAdes: Assemble Short Reads \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "SPAdes/metaSPAdes: Assemble Short Reads",
+      "origin": "custom:node_as0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "reads_r1",
+          "name": "reads_r1",
+          "dtype": "file",
+          "description": "forward paired-end FASTQ/FASTA, optionally gzipped",
+          "role": "data"
+        },
+        {
+          "id": "reads_r2",
+          "name": "reads_r2",
+          "dtype": "file",
+          "description": "reverse paired-end FASTQ/FASTA, optionally gzipped",
+          "role": "data"
+        },
+        {
+          "id": "unpaired",
+          "name": "unpaired",
+          "dtype": "file",
+          "description": "unpaired/single-end reads",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "SPAdes mode: isolate, meta, sc, or plasmid",
+          "role": "param"
+        },
+        {
+          "id": "careful",
+          "name": "careful",
+          "dtype": "bool",
+          "description": "enable careful mismatch correction where compatible (not isolate/meta)",
+          "role": "param"
+        },
+        {
+          "id": "kmer_list",
+          "name": "kmer_list",
+          "dtype": "string",
+          "description": "optional comma-separated odd k-mer sizes",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "memory_gb",
+          "name": "memory_gb",
+          "dtype": "int",
+          "description": "memory limit in GB passed to SPAdes -m",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory inside the node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "assembly_fasta",
+          "name": "assembly_fasta",
+          "dtype": "file",
+          "description": "preferred assembly FASTA (scaffolds when available, otherwise contigs)"
+        },
+        {
+          "id": "contigs_fasta",
+          "name": "contigs_fasta",
+          "dtype": "file",
+          "description": "SPAdes contigs.fasta"
+        },
+        {
+          "id": "scaffolds_fasta",
+          "name": "scaffolds_fasta",
+          "dtype": "file",
+          "description": "SPAdes scaffolds.fasta"
+        },
+        {
+          "id": "assembly_graph",
+          "name": "assembly_graph",
+          "dtype": "string",
+          "description": "assembly graph in GFA or FASTG format"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr log"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "full SPAdes output directory"
+        },
+        {
+          "id": "n_contigs",
+          "name": "n_contigs",
+          "dtype": "int",
+          "description": "number of sequences in assembly_fasta"
+        },
+        {
+          "id": "total_bases",
+          "name": "total_bases",
+          "dtype": "int",
+          "description": "total assembled bases"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "n",
+          "name": "n",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "total",
+          "name": "total",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 536
+      }
+    },
+    {
+      "id": "quast_assembly_qc",
+      "ref": "custom:node_as0004",
+      "title": "QUAST: Assembly QC",
+      "params": {
+        "code": "def quast_qc(assembly='', reference='', expected_genome_size=0, min_contig=0, threads=2, out_dir='quast_out'):\n    import os, shutil, subprocess, csv, json\n    if not assembly or not os.path.isfile(assembly): raise ValueError('assembly is not a file: '+str(assembly))\n    if reference and not os.path.isfile(reference): raise ValueError('reference is not a file: '+str(reference))\n    if int(min_contig)<0: raise ValueError('min_contig must be >= 0')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if int(expected_genome_size)<0: raise ValueError('expected_genome_size must be >= 0')\n    exe=shutil.which('quast.py') or shutil.which('quast')\n    if not exe: raise ValueError('quast.py executable not found on PATH; run the assembly pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    cmd=[exe,assembly,'-o',outdir,'-t',str(int(threads)),'-m',str(int(min_contig)),'--no-plots','--no-html']\n    if reference: cmd += ['-r',reference]\n    elif int(expected_genome_size)>0: cmd += ['--est-ref-size',str(int(expected_genome_size))]\n    progress(10,'running QUAST')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n        raise RuntimeError('QUAST failed: '+blob)\n    report=os.path.join(outdir,'report.tsv'); txt=os.path.join(outdir,'report.txt')\n    if not os.path.isfile(report) or os.path.getsize(report)==0: raise RuntimeError('QUAST exited 0 but report.tsv is missing or empty')\n    metrics={}\n    with open(report,newline='') as fh:\n        rows=list(csv.reader(fh,delimiter='\\t'))\n    for row in rows:\n        if len(row)>=2 and row[0] not in {'Assembly',''}: metrics[row[0]]=row[1]\n    def num(key,default=0.0):\n        try: return float(str(metrics.get(key,default)).replace(',',''))\n        except Exception: return float(default)\n    summary={'n_contigs':int(num('# contigs')),'total_length':int(num('Total length')),'n50':num('N50'),'l50':num('L50'),'largest_contig':num('Largest contig'),'gc_percent':num('GC (%)'),'misassemblies':num('# misassemblies'),'genome_fraction_percent':num('Genome fraction (%)'),'duplication_ratio':num('Duplication ratio',1.0),'nga50':num('NGA50')}\n    metrics_csv=os.path.join(outdir,'quast_metrics.csv')\n    with open(metrics_csv,'w',newline='') as fh:\n        w=csv.writer(fh); w.writerow(['metric','value'])\n        for k,v in summary.items(): w.writerow([k,v])\n    metrics_json=os.path.join(outdir,'quast_metrics.json')\n    with open(metrics_json,'w') as fh: json.dump({'metrics':summary,'raw_metrics':metrics},fh,indent=2)\n    log_file=os.path.join(outdir,'quast_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'QUAST complete')\n    return {'report_tsv':report,'report_txt':txt if os.path.isfile(txt) else '', 'metrics_csv':metrics_csv,'metrics_json':metrics_json,'log_file':log_file,'output_dir':outdir,'n_contigs':summary['n_contigs'],'total_length':summary['total_length'],'n50':summary['n50'],'misassemblies':summary['misassemblies'],'genome_fraction_percent':summary['genome_fraction_percent'],'status':'ok'}\n",
+        "function_name": "quast_qc",
+        "threads": 2,
+        "min_contig": 250,
+        "out_dir": "~/workspace/results/T0988/quast_assembly_qc"
+      },
+      "desc": "QUAST: Assembly QC \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "QUAST: Assembly QC",
+      "origin": "custom:node_as0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "assembly",
+          "name": "assembly",
+          "dtype": "file",
+          "description": "assembly FASTA to evaluate",
+          "role": "data"
+        },
+        {
+          "id": "reference",
+          "name": "reference",
+          "dtype": "file",
+          "description": "optional reference FASTA for reference-aware metrics",
+          "role": "data"
+        },
+        {
+          "id": "expected_genome_size",
+          "name": "expected_genome_size",
+          "dtype": "int",
+          "description": "optional estimated reference size when no reference is supplied",
+          "role": "param"
+        },
+        {
+          "id": "min_contig",
+          "name": "min_contig",
+          "dtype": "int",
+          "description": "minimum contig length threshold",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory inside the node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report_tsv",
+          "name": "report_tsv",
+          "dtype": "file",
+          "description": "QUAST report.tsv"
+        },
+        {
+          "id": "report_txt",
+          "name": "report_txt",
+          "dtype": "file",
+          "description": "QUAST report.txt"
+        },
+        {
+          "id": "metrics_csv",
+          "name": "metrics_csv",
+          "dtype": "file",
+          "description": "parsed key metrics as CSV"
+        },
+        {
+          "id": "metrics_json",
+          "name": "metrics_json",
+          "dtype": "file",
+          "description": "parsed key and raw metrics as JSON"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr log"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "QUAST output directory"
+        },
+        {
+          "id": "n_contigs",
+          "name": "n_contigs",
+          "dtype": "int",
+          "description": "number of contigs"
+        },
+        {
+          "id": "total_length",
+          "name": "total_length",
+          "dtype": "int",
+          "description": "total assembly length"
+        },
+        {
+          "id": "n50",
+          "name": "n50",
+          "dtype": "float",
+          "description": "assembly N50"
+        },
+        {
+          "id": "misassemblies",
+          "name": "misassemblies",
+          "dtype": "float",
+          "description": "reference-aware misassembly count; zero without reference"
+        },
+        {
+          "id": "genome_fraction_percent",
+          "name": "genome_fraction_percent",
+          "dtype": "float",
+          "description": "reference genome fraction percent; zero without reference"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 1246
+      }
+    },
+    {
+      "id": "busco_assess_completeness",
+      "ref": "custom:node_bu0001",
+      "title": "BUSCO: Assess Completeness",
+      "params": {
+        "code": "def busco_assess(input_fasta='', lineage='bacteria_odb12', mode='genome', auto_lineage='', offline=False, download_path='', threads=2, out_dir='busco_out'):\n    import os, re, json, glob, shutil, subprocess\n    if not input_fasta or not os.path.isfile(input_fasta): raise ValueError('input_fasta is not a file: '+str(input_fasta))\n    mode=str(mode or 'genome').lower()\n    aliases={'genome':'genome','geno':'genome','transcriptome':'transcriptome','tran':'transcriptome','proteins':'proteins','prot':'proteins'}\n    if mode not in aliases: raise ValueError('mode must be genome, transcriptome, or proteins (aliases geno/tran/prot accepted)')\n    mode=aliases[mode]\n    auto=str(auto_lineage or '').lower()\n    if auto not in {'','auto','prok','euk'}: raise ValueError(\"auto_lineage must be '', auto, prok, or euk\")\n    if auto and lineage: raise ValueError('choose either an explicit lineage or auto_lineage, not both; use empty lineage for auto selection')\n    if not auto and not lineage: raise ValueError('lineage is required unless auto_lineage is set')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if download_path and os.path.exists(download_path) and not os.path.isdir(download_path): raise ValueError('download_path exists but is not a directory')\n    exe=shutil.which('busco')\n    if not exe: raise ValueError('busco executable not found on PATH; run the busco pack install.sh first')\n    root=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(root): shutil.rmtree(root)\n    os.makedirs(root,exist_ok=True)\n    cmd=[exe,'-i',input_fasta,'-o','run','--out_path',root,'-m',mode,'-c',str(int(threads))]\n    if auto: cmd.append('--auto-lineage' if auto=='auto' else '--auto-lineage-'+auto)\n    else: cmd += ['-l',lineage]\n    if offline: cmd.append('--offline')\n    if download_path: cmd += ['--download_path',download_path]\n    progress(10,'running BUSCO '+mode)\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('BUSCO failed. Offline runs require a pre-populated lineage dataset under download_path; network runs require BUSCO data access. Last output: '+blob)\n    summaries=sorted(glob.glob(os.path.join(root,'**','short_summary*.json'),recursive=True))\n    txts=sorted(glob.glob(os.path.join(root,'**','short_summary*.txt'),recursive=True))\n    if not summaries and not txts: raise RuntimeError('BUSCO exited 0 but no short_summary*.json/txt artifact was produced')\n    one=''; data={}\n    if summaries:\n        summary_file=summaries[0]\n        try:\n            data=json.load(open(summary_file)); one=str(data.get('results',{}).get('one_line_summary',''))\n        except Exception: pass\n    else: summary_file=txts[0]\n    if not one:\n        for sf in txts:\n            for line in open(sf,errors='replace'):\n                if re.match(r'^C:[\\d.]+%\\[S:',line.strip()): one=line.strip(); break\n            if one: break\n    m=re.match(r'^C:([\\d.]+)%\\[S:([\\d.]+)%,D:([\\d.]+)%\\],F:([\\d.]+)%,M:([\\d.]+)%,n:(\\d+)',one)\n    vals={'complete_percent':0.0,'single_copy_percent':0.0,'duplicated_percent':0.0,'fragmented_percent':0.0,'missing_percent':0.0,'n_markers':0}\n    if m: vals={'complete_percent':float(m.group(1)),'single_copy_percent':float(m.group(2)),'duplicated_percent':float(m.group(3)),'fragmented_percent':float(m.group(4)),'missing_percent':float(m.group(5)),'n_markers':int(m.group(6))}\n    full=sorted(glob.glob(os.path.join(root,'**','full_table.tsv'),recursive=True))\n    missing=sorted(glob.glob(os.path.join(root,'**','missing_busco_list.tsv'),recursive=True))\n    log_file=os.path.join(root,'busco_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    lineage_name=str(data.get('lineage_dataset',{}).get('name',lineage or auto))\n    progress(100,'BUSCO complete')\n    return {'summary_file':summary_file,'full_table':full[0] if full else '', 'missing_buscos':missing[0] if missing else '', 'log_file':log_file,'output_dir':root,'lineage':lineage_name,'mode':mode,'one_line_summary':one,'complete_percent':vals['complete_percent'],'single_copy_percent':vals['single_copy_percent'],'duplicated_percent':vals['duplicated_percent'],'fragmented_percent':vals['fragmented_percent'],'missing_percent':vals['missing_percent'],'n_markers':vals['n_markers'],'status':'ok'}\n",
+        "function_name": "busco_assess",
+        "lineage": "bacteria_odb10",
+        "mode": "genome",
+        "threads": 2,
+        "auto_lineage": "auto",
+        "out_dir": "~/workspace/results/T0988/busco_assess_completeness"
+      },
+      "desc": "BUSCO: Assess Completeness \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "BUSCO: Assess Completeness",
+      "origin": "custom:node_bu0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_fasta",
+          "name": "input_fasta",
+          "dtype": "file",
+          "description": "genome FASTA, transcriptome FASTA, or proteins .faa",
+          "role": "data"
+        },
+        {
+          "id": "lineage",
+          "name": "lineage",
+          "dtype": "string",
+          "description": "BUSCO lineage such as bacteria_odb12; empty when auto_lineage is set",
+          "role": "param"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "genome, transcriptome, or proteins",
+          "role": "param"
+        },
+        {
+          "id": "auto_lineage",
+          "name": "auto_lineage",
+          "dtype": "string",
+          "description": "empty, auto, prok, or euk",
+          "role": "param"
+        },
+        {
+          "id": "offline",
+          "name": "offline",
+          "dtype": "bool",
+          "description": "offline mode requiring pre-populated lineage cache",
+          "role": "param"
+        },
+        {
+          "id": "download_path",
+          "name": "download_path",
+          "dtype": "string",
+          "description": "BUSCO lineage cache directory",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "output directory inside node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "short_summary JSON or TXT"
+        },
+        {
+          "id": "full_table",
+          "name": "full_table",
+          "dtype": "table",
+          "description": "full_table.tsv when produced"
+        },
+        {
+          "id": "missing_buscos",
+          "name": "missing_buscos",
+          "dtype": "file",
+          "description": "missing_busco_list.tsv when produced"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "BUSCO output root"
+        },
+        {
+          "id": "lineage",
+          "name": "lineage",
+          "dtype": "string",
+          "description": "lineage dataset reported"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "BUSCO mode"
+        },
+        {
+          "id": "one_line_summary",
+          "name": "one_line_summary",
+          "dtype": "string",
+          "description": "canonical C/S/D/F/M/n summary"
+        },
+        {
+          "id": "complete_percent",
+          "name": "complete_percent",
+          "dtype": "float",
+          "description": "complete percent"
+        },
+        {
+          "id": "single_copy_percent",
+          "name": "single_copy_percent",
+          "dtype": "float",
+          "description": "single-copy complete percent"
+        },
+        {
+          "id": "duplicated_percent",
+          "name": "duplicated_percent",
+          "dtype": "float",
+          "description": "duplicated complete percent"
+        },
+        {
+          "id": "fragmented_percent",
+          "name": "fragmented_percent",
+          "dtype": "float",
+          "description": "fragmented percent"
+        },
+        {
+          "id": "missing_percent",
+          "name": "missing_percent",
+          "dtype": "float",
+          "description": "missing percent"
+        },
+        {
+          "id": "n_markers",
+          "name": "n_markers",
+          "dtype": "int",
+          "description": "number of lineage markers"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 268
+      }
+    },
+    {
+      "id": "bakta_annotate_genome",
+      "ref": "custom:node_an0001",
+      "title": "Bakta: Annotate Genome",
+      "params": {
+        "code": "def bakta_annotate(genome='', db_path='', prefix='sample', metagenome=False, translation_table=11, keep_contig_headers=False, compliant=False, sanitize_headers=True, threads=2, out_dir='bakta_out'):\n    import os, re, csv, json, shutil, subprocess\n    if not genome or not os.path.isfile(genome): raise ValueError('genome is not a file: '+str(genome))\n    if os.path.getsize(genome)==0: raise ValueError('genome FASTA is empty')\n    if int(translation_table) not in {11,4,25}: raise ValueError('Bakta supports translation_table 11, 4, or 25; use 4 for Mycoplasma-class genomes, never silently assume 11')\n    if not db_path or not os.path.isdir(db_path): raise ValueError('Bakta requires a database directory; db_path is missing or not a directory: '+str(db_path)+'. Download one with bakta_db download or supply BAKTA_DB externally.')\n    if not os.path.isfile(os.path.join(db_path,'version.json')): raise ValueError('db_path does not look like a Bakta database: version.json is absent')\n    if int(threads)<1: raise ValueError('threads must be >= 1')\n    if not re.fullmatch(r'[A-Za-z0-9_.-]+',str(prefix)): raise ValueError('prefix may contain only letters, digits, underscore, dot, and hyphen')\n    exe=shutil.which('bakta')\n    if not exe: raise ValueError('bakta executable not found on PATH; run the annotation pack install.sh first')\n    outdir=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.isdir(outdir): shutil.rmtree(outdir)\n    os.makedirs(outdir,exist_ok=True)\n    infa=genome; mapping_file=''\n    if sanitize_headers:\n        clean=os.path.join(outdir,'input_sanitized.fasta'); mapping_file=os.path.join(outdir,'contig_header_mapping.csv')\n        changed=False; n=0\n        with open(genome) as inp, open(clean,'w') as out, open(mapping_file,'w',newline='') as mf:\n            w=csv.writer(mf); w.writerow(['original_header','sanitized_header'])\n            for line in inp:\n                if line.startswith('>'):\n                    n+=1; old=line[1:].strip().split()[0]; new=old\n                    if (not re.fullmatch(r'[A-Za-z0-9_.-]+',old)) or len(line[1:].strip().split())>1:\n                        new='contig_%07d'%n; changed=True\n                    w.writerow([line[1:].strip(),new]); out.write('>'+new+'\\n')\n                else: out.write(line)\n        if n==0: raise ValueError('genome FASTA contains no records')\n        if keep_contig_headers: infa=genome\n        else: infa=clean\n    cmd=[exe,infa,'--db',db_path,'--output',outdir,'--prefix',prefix,'--force','--threads',str(int(threads)),'--translation-table',str(int(translation_table))]\n    if metagenome: cmd.append('--meta')\n    if keep_contig_headers: cmd.append('--keep-contig-headers')\n    if compliant: cmd.append('--compliant')\n    progress(10,'running Bakta')\n    try: cp=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('Bakta failed: '+blob)\n    def p(ext): return os.path.join(outdir,prefix+ext)\n    required=[p('.gff3'),p('.faa'),p('.ffn'),p('.fna'),p('.json')]\n    missing=[x for x in required if not os.path.isfile(x) or os.path.getsize(x)==0]\n    if missing: raise RuntimeError('Bakta exited 0 but required output artifact(s) missing/empty: '+', '.join(missing))\n    stats={}; feature_counts={}\n    try:\n        data=json.load(open(p('.json'))); stats=data.get('stats',{}) or data.get('genome',{})\n        feats=data.get('features',[])\n        for ft in feats:\n            typ=str(ft.get('type',ft.get('feature','unknown'))).lower(); feature_counts[typ]=feature_counts.get(typ,0)+1\n    except Exception: pass\n    log_file=os.path.join(outdir,'bakta_stdout.log')\n    with open(log_file,'w') as fh: fh.write((cp.stdout or '')+'\\n--- stderr ---\\n'+(cp.stderr or ''))\n    progress(100,'Bakta complete')\n    return {'gff3':p('.gff3'),'gbff':p('.gbff') if os.path.isfile(p('.gbff')) else '', 'faa':p('.faa'),'ffn':p('.ffn'),'fna':p('.fna'),'json_report':p('.json'),'header_mapping':mapping_file,'log_file':log_file,'output_dir':outdir,'n_cds':int(feature_counts.get('cds',0)),'n_trna':int(feature_counts.get('trna',0)),'n_rrna':int(feature_counts.get('rrna',0)),'status':'ok'}\n",
+        "function_name": "bakta_annotate",
+        "prefix": "an_s0604",
+        "threads": 2,
+        "metagenome": true,
+        "compliant": true,
+        "sanitize_headers": true,
+        "db_path": "",
+        "translation_table": 11,
+        "keep_contig_headers": true,
+        "out_dir": "~/workspace/results/T0988/bakta_annotate_genome"
+      },
+      "desc": "Bakta: Annotate Genome \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "Bakta: Annotate Genome",
+      "origin": "custom:node_an0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "genome",
+          "name": "genome",
+          "dtype": "file",
+          "description": "assembled genome/contigs FASTA",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "string",
+          "description": "Bakta database directory containing version.json",
+          "role": "param"
+        },
+        {
+          "id": "prefix",
+          "name": "prefix",
+          "dtype": "string",
+          "description": "output file prefix",
+          "role": "param"
+        },
+        {
+          "id": "metagenome",
+          "name": "metagenome",
+          "dtype": "bool",
+          "description": "Bakta metagenome mode for MAGs/bins/uncertain completeness",
+          "role": "param"
+        },
+        {
+          "id": "translation_table",
+          "name": "translation_table",
+          "dtype": "int",
+          "description": "11, 4, or 25; use 4 for Mycoplasma-class genomes",
+          "role": "param"
+        },
+        {
+          "id": "keep_contig_headers",
+          "name": "keep_contig_headers",
+          "dtype": "bool",
+          "description": "pass --keep-contig-headers",
+          "role": "param"
+        },
+        {
+          "id": "compliant",
+          "name": "compliant",
+          "dtype": "bool",
+          "description": "pass --compliant for INSDC-compliant output",
+          "role": "param"
+        },
+        {
+          "id": "sanitize_headers",
+          "name": "sanitize_headers",
+          "dtype": "bool",
+          "description": "sanitize whitespace/special-character FASTA headers and emit a mapping",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "output directory inside node work directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "gff3",
+          "name": "gff3",
+          "dtype": "file",
+          "description": "Bakta GFF3 annotation with sequences"
+        },
+        {
+          "id": "gbff",
+          "name": "gbff",
+          "dtype": "file",
+          "description": "Bakta GenBank output"
+        },
+        {
+          "id": "faa",
+          "name": "faa",
+          "dtype": "file",
+          "description": "protein FASTA"
+        },
+        {
+          "id": "ffn",
+          "name": "ffn",
+          "dtype": "file",
+          "description": "nucleotide CDS FASTA"
+        },
+        {
+          "id": "fna",
+          "name": "fna",
+          "dtype": "file",
+          "description": "replicon FASTA"
+        },
+        {
+          "id": "json_report",
+          "name": "json_report",
+          "dtype": "file",
+          "description": "Bakta structured JSON output"
+        },
+        {
+          "id": "header_mapping",
+          "name": "header_mapping",
+          "dtype": "file",
+          "description": "original-to-sanitized contig header mapping"
+        },
+        {
+          "id": "log_file",
+          "name": "log_file",
+          "dtype": "file",
+          "description": "captured stdout/stderr"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "Bakta output directory"
+        },
+        {
+          "id": "n_cds",
+          "name": "n_cds",
+          "dtype": "int",
+          "description": "CDS count parsed from JSON"
+        },
+        {
+          "id": "n_trna",
+          "name": "n_trna",
+          "dtype": "int",
+          "description": "tRNA count parsed from JSON"
+        },
+        {
+          "id": "n_rrna",
+          "name": "n_rrna",
+          "dtype": "int",
+          "description": "rRNA count parsed from JSON"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "completion status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 770
+      }
+    },
+    {
+      "id": "amrfinderplus_scan",
+      "ref": "custom:node_af0003",
+      "title": "AMRFinderPlus: Scan",
+      "params": {
+        "code": "def amr_amrfinderplus_scan(protein='', nucleotide='', gff='', organism='', database='', plus=False, ident_min=0.0, coverage_min=0.0, translation_table=11, threads=1, out_file='amrfinder.tsv'):\n    import os, csv, shutil, subprocess\n    if not protein and not nucleotide:\n        raise ValueError('either protein or nucleotide input is required')\n    if protein and not os.path.isfile(protein): raise ValueError('protein is not a file: ' + str(protein))\n    if nucleotide and not os.path.isfile(nucleotide): raise ValueError('nucleotide is not a file: ' + str(nucleotide))\n    if protein and nucleotide and not gff:\n        raise ValueError('gff is required when both protein and nucleotide inputs are supplied')\n    if gff and not os.path.isfile(gff): raise ValueError('gff is not a file: ' + str(gff))\n    if database and not os.path.isdir(database):\n        raise ValueError('database is not a directory: ' + str(database) + '; download the AMRFinderPlus database first')\n    if float(ident_min)<0 or float(ident_min)>1: raise ValueError('ident_min must be between 0 and 1')\n    if float(coverage_min)<0 or float(coverage_min)>1: raise ValueError('coverage_min must be between 0 and 1')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    exe=shutil.which('amrfinder')\n    if not exe:\n        raise ValueError('amrfinder executable not found on PATH; run the amr pack install.sh first')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cmd=[exe,'-o',out_path,'-t',str(int(translation_table)),'--threads',str(int(threads))]\n    if protein: cmd += ['-p',protein]\n    if nucleotide: cmd += ['-n',nucleotide]\n    if gff: cmd += ['-g',gff]\n    if organism: cmd += ['-O',organism]\n    if database: cmd += ['-d',database]\n    if plus: cmd.append('--plus')\n    if float(ident_min)>0: cmd += ['-i',str(float(ident_min))]\n    if float(coverage_min)>0: cmd += ['-c',str(float(coverage_min))]\n    progress(25,'running AMRFinderPlus')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('AMRFinderPlus failed: ' + blob)\n    if not os.path.isfile(out_path):\n        raise RuntimeError('AMRFinderPlus completed but did not write ' + out_path)\n    n=0; namr=0; nplus=0\n    with open(out_path,newline='',errors='replace') as fh:\n        rd=csv.DictReader(fh,delimiter='\\t')\n        for rec in rd:\n            n+=1\n            if rec.get('Type')=='AMR': namr+=1\n            else: nplus+=1\n    return {'status':'ok','table':os.path.abspath(out_path),'n_hits':n,'n_amr':namr,'n_plus':nplus}\n",
+        "function_name": "amr_amrfinderplus_scan",
+        "organism": "Escherichia_coli",
+        "threads": 2,
+        "plus": true,
+        "ident_min": 0.9,
+        "coverage_min": 0.9,
+        "database": "",
+        "translation_table": 11,
+        "out_file": "~/workspace/results/T0988/amrfinderplus_scan.txt"
+      },
+      "desc": "AMRFinderPlus: Scan \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "AMRFinderPlus: Scan",
+      "origin": "custom:node_af0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "protein",
+          "name": "protein",
+          "dtype": "file",
+          "description": "optional protein FASTA",
+          "role": "data"
+        },
+        {
+          "id": "nucleotide",
+          "name": "nucleotide",
+          "dtype": "file",
+          "description": "optional nucleotide FASTA",
+          "role": "data"
+        },
+        {
+          "id": "gff",
+          "name": "gff",
+          "dtype": "file",
+          "description": "protein-location GFF required when both inputs are used",
+          "role": "data"
+        },
+        {
+          "id": "organism",
+          "name": "organism",
+          "dtype": "string",
+          "description": "optional organism group for mutation screening",
+          "role": "param"
+        },
+        {
+          "id": "database",
+          "name": "database",
+          "dtype": "string",
+          "description": "AMRFinderPlus database directory",
+          "role": "param"
+        },
+        {
+          "id": "plus",
+          "name": "plus",
+          "dtype": "bool",
+          "description": "include plus genes",
+          "role": "param"
+        },
+        {
+          "id": "ident_min",
+          "name": "ident_min",
+          "dtype": "float",
+          "description": "minimum identity fraction",
+          "role": "param"
+        },
+        {
+          "id": "coverage_min",
+          "name": "coverage_min",
+          "dtype": "float",
+          "description": "minimum coverage fraction",
+          "role": "param"
+        },
+        {
+          "id": "translation_table",
+          "name": "translation_table",
+          "dtype": "int",
+          "description": "translation table",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "worker threads",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "AMRFinder report output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "AMRFinder report"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "report rows"
+        },
+        {
+          "id": "n_amr",
+          "name": "n_amr",
+          "dtype": "int",
+          "description": "rows of Type AMR"
+        },
+        {
+          "id": "n_plus",
+          "name": "n_plus",
+          "dtype": "int",
+          "description": "non-AMR/plus rows"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "amrfinderplus_parse_report",
+      "ref": "custom:node_af0004",
+      "title": "AMRFinderPlus: Parse Report",
+      "params": {
+        "code": "def amr_amrfinderplus_parse(report='', only_amr=True, min_identity=0.0, min_coverage=0.0, out_file='amrfinder_hits.csv'):\n    import os, csv\n    if not report or not os.path.isfile(report):\n        raise ValueError('report is not a file: ' + str(report))\n    if float(min_identity)<0 or float(min_identity)>100: raise ValueError('min_identity must be a percentage between 0 and 100')\n    if float(min_coverage)<0 or float(min_coverage)>100: raise ValueError('min_coverage must be a percentage between 0 and 100')\n    rows=[]; total=0; namr=0; nplus=0; ncore=0\n    with open(report,newline='',errors='replace') as fh:\n        rd=csv.DictReader(fh,delimiter='\\t')\n        need=['Protein id','Element symbol','Type','Subtype','Class','Subclass','% Coverage of reference','% Identity to reference','Scope']\n        missing=[x for x in need if x not in (rd.fieldnames or [])]\n        if missing: raise ValueError('AMRFinder report missing required columns: ' + ', '.join(missing))\n        for rec in rd:\n            total+=1\n            if rec.get('Type')=='AMR': namr+=1\n            else: nplus+=1\n            if rec.get('Scope')=='core': ncore+=1\n            try: ident=float(rec.get('% Identity to reference') or 0); cov=float(rec.get('% Coverage of reference') or 0)\n            except Exception: ident=0.0; cov=0.0\n            if only_amr and rec.get('Type')!='AMR': continue\n            if ident<float(min_identity) or cov<float(min_coverage): continue\n            rows.append({'protein_id':rec.get('Protein id',''),'contig_id':rec.get('Contig id',''),'start':rec.get('Start',''),'stop':rec.get('Stop',''),'strand':rec.get('Strand',''),'element_symbol':rec.get('Element symbol',''),'element_name':rec.get('Element name',''),'scope':rec.get('Scope',''),'type':rec.get('Type',''),'subtype':rec.get('Subtype',''),'class':rec.get('Class',''),'subclass':rec.get('Subclass',''),'method':rec.get('Method',''),'coverage_percent':rec.get('% Coverage of reference',''),'identity_percent':rec.get('% Identity to reference',''),'closest_reference':rec.get('Closest reference accession',''),'hierarchy_node':rec.get('Hierarchy node','')})\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cols=['protein_id','contig_id','start','stop','strand','element_symbol','element_name','scope','type','subtype','class','subclass','method','coverage_percent','identity_percent','closest_reference','hierarchy_node']\n    with open(out_path,'w',newline='') as out:\n        wr=csv.DictWriter(out,fieldnames=cols); wr.writeheader(); wr.writerows(rows)\n    return {'status':'ok','table':os.path.abspath(out_path),'n_rows':len(rows),'n_input_hits':total,'n_amr':namr,'n_plus':nplus,'n_core_scope':ncore}\n",
+        "function_name": "amr_amrfinderplus_parse",
+        "min_coverage": 0.7,
+        "min_identity": 0.95,
+        "only_amr": true,
+        "out_file": "~/workspace/results/T0988/amrfinderplus_parse_report.txt"
+      },
+      "desc": "AMRFinderPlus: Parse Report \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "AMRFinderPlus: Parse Report",
+      "origin": "custom:node_af0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "AMRFinderPlus TSV report",
+          "role": "data"
+        },
+        {
+          "id": "only_amr",
+          "name": "only_amr",
+          "dtype": "bool",
+          "description": "retain only Type AMR rows",
+          "role": "param"
+        },
+        {
+          "id": "min_identity",
+          "name": "min_identity",
+          "dtype": "float",
+          "description": "minimum percent identity",
+          "role": "param"
+        },
+        {
+          "id": "min_coverage",
+          "name": "min_coverage",
+          "dtype": "float",
+          "description": "minimum percent reference coverage",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "standardized CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "parse status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "standardized hit CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "rows retained"
+        },
+        {
+          "id": "n_input_hits",
+          "name": "n_input_hits",
+          "dtype": "int",
+          "description": "input rows read"
+        },
+        {
+          "id": "n_amr",
+          "name": "n_amr",
+          "dtype": "int",
+          "description": "AMR rows observed"
+        },
+        {
+          "id": "n_plus",
+          "name": "n_plus",
+          "dtype": "int",
+          "description": "plus/non-AMR rows observed"
+        },
+        {
+          "id": "n_core_scope",
+          "name": "n_core_scope",
+          "dtype": "int",
+          "description": "core-scope rows observed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "humann_pathways",
+      "ref": "custom:node_mg0005",
+      "title": "HUMAnN: Pathways",
+      "params": {
+        "code": "def humann_pathways(fastq='', db_path='', nucleotide_db='chocophlan', protein_db='uniref', metaphlan_db=None, metaphlan_index='auto', threads=4, out_dir='humann_out'):\n    '''Run HUMAnN pathway abundance profiling with explicit database paths.'''\n    import os\n    import glob\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a HUMAnN database parent directory: ' + str(db_path) + '. Download databases with humann_databases before running this node.')\n    nuc_path = os.path.join(db_path, nucleotide_db)\n    prot_path = os.path.join(db_path, protein_db)\n    if not os.path.isdir(nuc_path) or not os.path.isdir(prot_path):\n        raise ValueError('db_path must contain nucleotide_db and protein_db subdirectories; missing ' + nucleotide_db + ' or ' + protein_db)\n    if metaphlan_db and not os.path.isdir(metaphlan_db):\n        raise ValueError('metaphlan_db is not a directory: ' + str(metaphlan_db) + '. HUMAnN needs a compatible MetaPhlAn marker database in addition to ChocoPhlAn/UniRef.')\n    if metaphlan_db:\n        mpa_indexes = [name for name in os.listdir(metaphlan_db) if name.lower().endswith('.bt2') or name.lower().endswith('.bt2l')]\n        if not mpa_indexes:\n            raise ValueError('metaphlan_db contains no bowtie2 .bt2/.bt2l marker index files')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_dir:\n        raise ValueError('out_dir is required')\n    exe = shutil.which('humann')\n    if exe is None:\n        raise ValueError('humann executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    os.makedirs(out_dir_path, exist_ok=True)\n    cmd = [exe, '--input', fastq, '--output', out_dir_path, '--nucleotide-database', nuc_path, '--protein-database', prot_path, '--threads', str(threads)]\n    if metaphlan_db:\n        mpa_exe = shutil.which('metaphlan')\n        mpa_flag = '--bowtie2db'\n        if mpa_exe:\n            mpa_help = subprocess.run([mpa_exe, '--help'], capture_output=True, text=True)\n            mpa_help_text = (mpa_help.stdout or '') + (mpa_help.stderr or '')\n            if '--db_dir' in mpa_help_text:\n                mpa_flag = '--db_dir'\n        if metaphlan_index == 'auto':\n            detected_index = ''\n            suffixes = ('.rev.1.bt2l', '.rev.2.bt2l', '.rev.1.bt2', '.rev.2.bt2', '.1.bt2l', '.2.bt2l', '.3.bt2l', '.4.bt2l', '.1.bt2', '.2.bt2', '.3.bt2', '.4.bt2')\n            for name in sorted(os.listdir(metaphlan_db)):\n                lower_name = name.lower()\n                for suffix in suffixes:\n                    if lower_name.endswith(suffix):\n                        detected_index = name[:-len(suffix)]\n                        break\n                if detected_index:\n                    break\n            metaphlan_index = detected_index\n        mpa_opt = '-t rel_ab_w_read_stats ' + mpa_flag + ' ' + os.path.abspath(metaphlan_db)\n        if metaphlan_index:\n            mpa_opt += ' -x ' + metaphlan_index\n        cmd.extend(['--metaphlan-options', mpa_opt])\n    progress(25, 'running HUMAnN')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1600:]\n        raise ValueError('humann failed: ' + tail) from exc\n    candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_pathabundance.tsv')))\n    if not candidates:\n        raise ValueError('HUMAnN completed but no *_pathabundance.tsv file was produced')\n    pathways_path = candidates[0]\n    n_pathways = 0\n    with open(pathways_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip() or line.startswith('#'):\n                continue\n            first = line.split(chr(9))[0]\n            if first not in ('UNMAPPED', 'UNINTEGRATED'):\n                n_pathways += 1\n    progress(100, 'HUMAnN complete')\n    result = {'pathways': pathways_path, 'outdir': out_dir_path, 'n_pathways': int(n_pathways)}\n    print(result)\n    return result\n",
+        "function_name": "humann_pathways",
+        "nucleotide_db": "chocophlan",
+        "protein_db": "uniref",
+        "metaphlan_index": "mpa_vJan25_CHOCOPhlAnSGB_202503",
+        "threads": 2,
+        "out_dir": "~/workspace/results/T0988/humann_pathways"
+      },
+      "desc": "HUMAnN: Pathways \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "HUMAnN: Pathways",
+      "origin": "custom:node_mg0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input metagenomic FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "parent of HUMAnN database directories; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "nucleotide_db",
+          "name": "nucleotide_db",
+          "dtype": "string",
+          "description": "ChocoPhlAn subdirectory name",
+          "role": "param"
+        },
+        {
+          "id": "protein_db",
+          "name": "protein_db",
+          "dtype": "string",
+          "description": "UniRef subdirectory name",
+          "role": "param"
+        },
+        {
+          "id": "metaphlan_db",
+          "name": "metaphlan_db",
+          "dtype": "file",
+          "description": "optional compatible MetaPhlAn marker database directory",
+          "role": "data"
+        },
+        {
+          "id": "metaphlan_index",
+          "name": "metaphlan_index",
+          "dtype": "string",
+          "description": "optional MetaPhlAn index name or 'auto'",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "HUMAnN threads",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "HUMAnN output directory name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "pathways",
+          "name": "pathways",
+          "dtype": "file",
+          "description": "pathway abundance TSV"
+        },
+        {
+          "id": "outdir",
+          "name": "outdir",
+          "dtype": "file",
+          "description": "full HUMAnN output directory"
+        },
+        {
+          "id": "n_pathways",
+          "name": "n_pathways",
+          "dtype": "int",
+          "description": "pathway rows excluding UNMAPPED/UNINTEGRATED"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 934
+      }
+    },
+    {
+      "id": "mag_diversity_stats",
+      "ref": "custom:node_mg0008",
+      "title": "MAG: Diversity Stats",
+      "params": {
+        "code": "def mag_diversity(abundance_table='', metrics='shannon,simpson,richness', out_table='mag_alpha_diversity.csv'):\n    '''Compute alpha diversity and richness for metagenomic abundance tables.'''\n    import os\n    import math\n    import pandas as pd\n\n    progress(5, 'validating inputs')\n    if not abundance_table or not os.path.isfile(abundance_table):\n        raise ValueError('abundance_table is not a file: ' + str(abundance_table))\n    if not out_table:\n        raise ValueError('out_table is required')\n    requested = []\n    for item in metrics.split(','):\n        item = item.strip().lower()\n        if item and item not in requested:\n            requested.append(item)\n    valid = ('shannon', 'simpson', 'richness', 'chao1')\n    for item in requested:\n        if item not in valid:\n            raise ValueError('unknown metric: ' + item + '. Valid metrics: shannon, simpson, richness, chao1')\n    if not requested:\n        raise ValueError('at least one metric is required')\n    df = pd.read_csv(abundance_table, sep=None, engine='python')\n    if len(df.columns) < 2:\n        raise ValueError('abundance_table must have one feature column and at least one sample column')\n    df = df.rename(columns={df.columns[0]: 'feature'})\n    numeric_cols = []\n    for col in df.columns[1:]:\n        vals = pd.to_numeric(df[col], errors='coerce')\n        if vals.notna().sum() > 0:\n            numeric_cols.append(col)\n    if not numeric_cols:\n        raise ValueError('no numeric sample columns found in abundance_table')\n    workdf = df[['feature'] + numeric_cols].copy()\n    for col in numeric_cols:\n        workdf[col] = pd.to_numeric(workdf[col], errors='coerce').fillna(0.0)\n    if (workdf[numeric_cols] < 0).any().any():\n        raise ValueError('negative abundance values are not valid for diversity statistics')\n\n    rows = []\n    for col in numeric_cols:\n        counts = [float(x) for x in workdf[col].tolist()]\n        total = float(sum(counts))\n        probs = []\n        for count in counts:\n            if count > 0 and total > 0:\n                probs.append(count / total)\n        nonzero = [count for count in counts if count > 0]\n        richness = len(nonzero)\n        row = {'sample': col}\n        if 'shannon' in requested:\n            row['shannon'] = float(-sum(p * math.log(p) for p in probs)) if probs else 0.0\n        if 'simpson' in requested:\n            row['simpson'] = float(1.0 - sum(p * p for p in probs)) if probs else 0.0\n        if 'richness' in requested:\n            row['richness'] = int(richness)\n        if 'chao1' in requested:\n            f1 = float(sum(1 for count in counts if count == 1))\n            f2 = float(sum(1 for count in counts if count == 2))\n            if f2 > 0:\n                chao = richness + (f1 * f1) / (2.0 * f2)\n            else:\n                chao = richness + (f1 * (f1 - 1.0)) / 2.0\n            row['chao1'] = float(chao)\n        rows.append(row)\n\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    pd.DataFrame(rows).to_csv(out_path, index=False)\n    progress(100, 'diversity stats complete')\n    result = {'table': out_path, 'n_samples': int(len(rows)), 'metrics_computed': ','.join(requested)}\n    print(result)\n    return result\n",
+        "function_name": "mag_diversity",
+        "metrics": "shannon,simpson,richness",
+        "out_table": "~/workspace/results/T0988/mag_diversity_stats.csv"
+      },
+      "desc": "MAG: Diversity Stats \u2014 T0990 stage node",
+      "kind": "script",
+      "label": "MAG: Diversity Stats",
+      "origin": "custom:node_mg0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "abundance_table",
+          "name": "abundance_table",
+          "dtype": "file",
+          "description": "feature-rows abundance table",
+          "role": "data"
+        },
+        {
+          "id": "metrics",
+          "name": "metrics",
+          "dtype": "string",
+          "description": "comma-separated shannon,simpson,richness,chao1",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "output alpha diversity CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "per-sample diversity CSV"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "samples scored"
+        },
+        {
+          "id": "metrics_computed",
+          "name": "metrics_computed",
+          "dtype": "string",
+          "description": "metrics written"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_fastq",
+      "ref": "sys:data:string",
+      "title": "input_fastq",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_1_R1.fastq"
+      },
+      "desc": "input_fastq \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_fastq_2",
+      "ref": "sys:data:string",
+      "title": "input_fastq",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_1_R1.fastq"
+      },
+      "desc": "input_fastq \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "id": "input_fastq_r2",
+      "ref": "sys:data:string",
+      "title": "input_fastq_r2",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R2.fastq"
+      },
+      "desc": "input_fastq_r2 \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_fastq_r2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "id": "input_db_path",
+      "ref": "sys:data:string",
+      "title": "input_db_path",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/kraken2_db"
+      },
+      "desc": "input_db_path \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_db_path",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "id": "input_db_path_2",
+      "ref": "sys:data:string",
+      "title": "input_db_path",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/kraken2_db"
+      },
+      "desc": "input_db_path \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_db_path",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "id": "input_reads_r1",
+      "ref": "sys:data:string",
+      "title": "input_reads_r1",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_1_R1.fastq"
+      },
+      "desc": "input_reads_r1 \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_reads_r1",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 690
+      }
+    },
+    {
+      "id": "input_reads_r2",
+      "ref": "sys:data:string",
+      "title": "input_reads_r2",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_2_R1.fastq"
+      },
+      "desc": "input_reads_r2 \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_reads_r2",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 828
+      }
+    },
+    {
+      "id": "input_reference",
+      "ref": "sys:data:string",
+      "title": "input_reference",
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "desc": "input_reference \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_reference",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 966
+      }
+    },
+    {
+      "id": "input_fastq_3",
+      "ref": "sys:data:string",
+      "title": "input_fastq",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_1_R1.fastq"
+      },
+      "desc": "input_fastq \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1104
+      }
+    },
+    {
+      "id": "input_db_path_3",
+      "ref": "sys:data:string",
+      "title": "input_db_path",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/humann_db"
+      },
+      "desc": "input_db_path \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_db_path",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1242
+      }
+    },
+    {
+      "id": "input_metaphlan_db",
+      "ref": "sys:data:string",
+      "title": "input_metaphlan_db",
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/metaphlan_db"
+      },
+      "desc": "input_metaphlan_db \u2014 T0990 stage node",
+      "kind": "tool",
+      "label": "input_metaphlan_db",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 1380
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_fastq.value",
+      "to": "fastqc_run.fastq"
+    },
+    {
+      "from": "input_fastq_2.value",
+      "to": "kraken2_classify.fastq"
+    },
+    {
+      "from": "input_fastq_r2.value",
+      "to": "kraken2_classify.fastq_r2"
+    },
+    {
+      "from": "input_db_path.value",
+      "to": "kraken2_classify.db_path"
+    },
+    {
+      "from": "kraken2_classify.report",
+      "to": "bracken_abundance.kraken_report"
+    },
+    {
+      "from": "input_db_path_2.value",
+      "to": "bracken_abundance.db_path"
+    },
+    {
+      "from": "input_reads_r1.value",
+      "to": "spades_metaspades_assemble_s.reads_r1"
+    },
+    {
+      "from": "input_reads_r2.value",
+      "to": "spades_metaspades_assemble_s.reads_r2"
+    },
+    {
+      "from": "spades_metaspades_assemble_s.contigs_fasta",
+      "to": "quast_assembly_qc.assembly"
+    },
+    {
+      "from": "input_reference.value",
+      "to": "quast_assembly_qc.reference"
+    },
+    {
+      "from": "spades_metaspades_assemble_s.assembly_fasta",
+      "to": "busco_assess_completeness.input_fasta"
+    },
+    {
+      "from": "spades_metaspades_assemble_s.contigs_fasta",
+      "to": "bakta_annotate_genome.genome"
+    },
+    {
+      "from": "bakta_annotate_genome.faa",
+      "to": "amrfinderplus_scan.protein"
+    },
+    {
+      "from": "bakta_annotate_genome.ffn",
+      "to": "amrfinderplus_scan.nucleotide"
+    },
+    {
+      "from": "bakta_annotate_genome.gff3",
+      "to": "amrfinderplus_scan.gff"
+    },
+    {
+      "from": "amrfinderplus_scan.table",
+      "to": "amrfinderplus_parse_report.report"
+    },
+    {
+      "from": "input_fastq_3.value",
+      "to": "humann_pathways.fastq"
+    },
+    {
+      "from": "input_db_path_3.value",
+      "to": "humann_pathways.db_path"
+    },
+    {
+      "from": "input_metaphlan_db.value",
+      "to": "humann_pathways.metaphlan_db"
+    },
+    {
+      "from": "amrfinderplus_parse_report.table",
+      "to": "mag_diversity_stats.abundance_table"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,476 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_e7b0a4aea44544eb",
+  "name": "spatial-deconvolution-with-a-single-cell-ref",
+  "meta": {
+    "created": "2026-12-06T01:55:27.000Z",
+    "modified": "2026-12-06T01:55:27.000Z",
+    "author": "",
+    "tags": [
+      "spatial",
+      "deconvolution",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "visium_in",
+      "ref": "sys:data:string",
+      "title": "demo_visium_tiny.h5ad",
+      "desc": "Input: raw spatial counts for deconvolution (400 spots, 5 planted domains)",
+      "kind": "tool",
+      "label": "demo_visium_tiny.h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_visium_tiny.h5ad"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ref_in",
+      "ref": "sys:data:string",
+      "title": "demo_sc_reference.h5ad",
+      "desc": "Input: single-cell reference, raw counts with cell_type labels (300 cells, 6 types)",
+      "kind": "tool",
+      "label": "demo_sc_reference.h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_sc_reference.h5ad"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "coords_in",
+      "ref": "sys:data:string",
+      "title": "demo_coords.csv",
+      "desc": "Input: spot coordinates CSV (barcode,x,y)",
+      "kind": "tool",
+      "label": "demo_coords.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_coords.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "dc3",
+      "ref": "custom:node_dc0003",
+      "kind": "script",
+      "title": "Tangram: Map Single Cells",
+      "label": "Tangram: Map Single Cells",
+      "origin": "custom:node_dc0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "sc_h5ad",
+          "name": "sc_h5ad",
+          "dtype": "file",
+          "description": "raw-count single-cell .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "spatial_h5ad",
+          "name": "spatial_h5ad",
+          "dtype": "file",
+          "description": "raw-count spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV carried into spatial output",
+          "role": "data"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "cells or clusters",
+          "role": "param"
+        },
+        {
+          "id": "cluster_key",
+          "name": "cluster_key",
+          "dtype": "string",
+          "description": "single-cell obs label required for clusters mode",
+          "role": "param"
+        },
+        {
+          "id": "annotation_key",
+          "name": "annotation_key",
+          "dtype": "string",
+          "description": "single-cell annotation to project; empty uses cluster_key",
+          "role": "param"
+        },
+        {
+          "id": "training_genes",
+          "name": "training_genes",
+          "dtype": "string",
+          "description": "optional comma-separated training genes; empty uses all shared genes",
+          "role": "param"
+        },
+        {
+          "id": "gene_to_lowercase",
+          "name": "gene_to_lowercase",
+          "dtype": "bool",
+          "description": "lowercase gene symbols during Tangram preprocessing",
+          "role": "param"
+        },
+        {
+          "id": "num_epochs",
+          "name": "num_epochs",
+          "dtype": "int",
+          "description": "optimizer epochs",
+          "role": "param"
+        },
+        {
+          "id": "learning_rate",
+          "name": "learning_rate",
+          "dtype": "float",
+          "description": "optimizer learning rate",
+          "role": "param"
+        },
+        {
+          "id": "density_prior",
+          "name": "density_prior",
+          "dtype": "string",
+          "description": "rna_count_based, uniform, or empty",
+          "role": "param"
+        },
+        {
+          "id": "scale",
+          "name": "scale",
+          "dtype": "bool",
+          "description": "weight cluster expression by cell counts in clusters mode",
+          "role": "param"
+        },
+        {
+          "id": "random_state",
+          "name": "random_state",
+          "dtype": "int",
+          "description": "torch initialization seed",
+          "role": "param"
+        },
+        {
+          "id": "device",
+          "name": "device",
+          "dtype": "string",
+          "description": "cpu or cuda device",
+          "role": "param"
+        },
+        {
+          "id": "out_map_file",
+          "name": "out_map_file",
+          "dtype": "file",
+          "description": "destination mapping .h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_mapping_csv",
+          "name": "out_mapping_csv",
+          "dtype": "file",
+          "description": "destination mapping matrix CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_spatial_file",
+          "name": "out_spatial_file",
+          "dtype": "file",
+          "description": "destination spatial .h5ad with annotation proportions",
+          "role": "sink"
+        },
+        {
+          "id": "out_proportions_csv",
+          "name": "out_proportions_csv",
+          "dtype": "file",
+          "description": "destination per-spot proportions CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_train_scores_csv",
+          "name": "out_train_scores_csv",
+          "dtype": "file",
+          "description": "destination training-gene score CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "map_h5ad",
+          "name": "map_h5ad",
+          "dtype": "file",
+          "description": "mapping h5ad; rows cells/clusters, columns spots"
+        },
+        {
+          "id": "mapping_csv",
+          "name": "mapping_csv",
+          "dtype": "file",
+          "description": "mapping probability matrix CSV"
+        },
+        {
+          "id": "spatial_h5ad",
+          "name": "spatial_h5ad",
+          "dtype": "file",
+          "description": "spatial h5ad carrying tangram_ct_pred and dominant type/share"
+        },
+        {
+          "id": "proportions_csv",
+          "name": "proportions_csv",
+          "dtype": "file",
+          "description": "per-spot annotation proportions"
+        },
+        {
+          "id": "train_scores_csv",
+          "name": "train_scores_csv",
+          "dtype": "float",
+          "description": "per-training-gene cosine scores"
+        },
+        {
+          "id": "mean_train_score",
+          "name": "mean_train_score",
+          "dtype": "float",
+          "description": "mean training-gene cosine similarity"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "mapping dimensions, overlap, matrix provenance, and loss"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "_agg",
+          "name": "_agg",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def tangram_map_cells(sc_h5ad=\"\", spatial_h5ad=\"\", coords_csv=\"\", mode=\"clusters\", cluster_key=\"leiden\", annotation_key=\"\", training_genes=\"\", gene_to_lowercase=True, num_epochs=200, learning_rate=0.1, density_prior=\"rna_count_based\", scale=True, random_state=0, device=\"cpu\", out_map_file=\"tangram_map.h5ad\", out_mapping_csv=\"tangram_mapping.csv\", out_spatial_file=\"tangram_spatial.h5ad\", out_proportions_csv=\"tangram_proportions.csv\", out_train_scores_csv=\"tangram_train_scores.csv\"):\n    \"\"\"Align single-cell or cluster-level expression to spatial spots with Tangram.\n    Inputs should carry raw counts (layers['counts'] preferred); the node uses Tangram's pp_adatas handshake, map_cells_to_space optimizer, writes the cell/cluster x spot matrix, per-spot annotation proportions, train-gene scores, and a spatial h5ad carrying coordinates plus tangram_ct_pred.\"\"\"\n    import os\n    import json\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import torch\n    import tangram as tg\n    from scipy import sparse\n\n    if not sc_h5ad or not os.path.isfile(sc_h5ad):\n        raise ValueError(f\"sc_h5ad is not a file: {sc_h5ad}\")\n    if not spatial_h5ad or not os.path.isfile(spatial_h5ad):\n        raise ValueError(f\"spatial_h5ad is not a file: {spatial_h5ad}\")\n    if mode not in (\"cells\", \"clusters\"):\n        raise ValueError(\"mode must be 'cells' or 'clusters' (constrained mode is intentionally not exposed)\")\n    if mode == \"clusters\" and not cluster_key:\n        raise ValueError(\"cluster_key is required when mode='clusters'\")\n    if int(num_epochs) < 1:\n        raise ValueError(\"num_epochs must be >= 1\")\n    if float(learning_rate) <= 0:\n        raise ValueError(\"learning_rate must be > 0\")\n    if density_prior not in (\"rna_count_based\", \"uniform\", \"\"):\n        raise ValueError(\"density_prior must be 'rna_count_based', 'uniform', or empty for none\")\n    if str(device).startswith(\"cuda\") and not bool(torch.cuda.is_available()):\n        raise ValueError(\"CUDA device requested but torch.cuda.is_available() is false; use device='cpu'\")\n    progress(5, \"loading h5ads\")\n    ad_sc = sc.read_h5ad(sc_h5ad)\n    ad_sp = sc.read_h5ad(spatial_h5ad)\n    ad_sc.obs_names = ad_sc.obs_names.astype(str)\n    ad_sc.var_names = ad_sc.var_names.astype(str)\n    ad_sp.obs_names = ad_sp.obs_names.astype(str)\n    ad_sp.var_names = ad_sp.var_names.astype(str)  # normalize nullable StringDtype indexes so obs/obsm assignments match\n    if cluster_key and cluster_key not in ad_sc.obs.columns:\n        raise ValueError(f\"cluster_key '{cluster_key}' is not in single-cell obs (have {list(ad_sc.obs.columns)})\")\n    ann_key = annotation_key or cluster_key\n    if ann_key and ann_key not in ad_sc.obs.columns:\n        raise ValueError(f\"annotation_key '{ann_key}' is not in single-cell obs\")\n    coords = None\n    coord_source = \"not supplied\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns; saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        obs_ids = ad_sp.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            if float(ids.isin(set(obs_ids)).mean()) > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(f\"coords_csv is missing {len(missing)} spatial obs (first: {missing[:5]})\")\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(ad_sp.n_obs):\n                coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n                coord_source = \"coords_csv row order\"\n            else:\n                raise ValueError(\"coords_csv ids do not match spatial obs_names and row count differs from n_obs\")\n        else:\n            if len(cdf) != int(ad_sp.n_obs):\n                raise ValueError(f\"coords_csv without an id column must have n_obs rows; got {len(cdf)} vs {int(ad_sp.n_obs)}\")\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    elif \"spatial\" in ad_sp.obsm:\n        coords = np.asarray(ad_sp.obsm[\"spatial\"], dtype=float).copy()\n        coord_source = \"obsm['spatial']\"\n    if coords is not None:\n        if coords.ndim != 2 or coords.shape[0] != int(ad_sp.n_obs) or coords.shape[1] < 2:\n            raise ValueError(f\"spatial coordinates must be n_obs x 2; got {getattr(coords, 'shape', None)}\")\n        coords = coords[:, :2].copy()\n        if not bool(np.all(np.isfinite(coords))):\n            raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n        ad_sp.obsm[\"spatial\"] = coords.copy()\n    if \"counts\" in ad_sc.layers:\n        ad_sc.X = ad_sc.layers[\"counts\"].copy()\n        sc_matrix_source = \"layers['counts']\"\n    else:\n        sc_matrix_source = \"X\"\n    if \"counts\" in ad_sp.layers:\n        ad_sp.X = ad_sp.layers[\"counts\"].copy()\n        sp_matrix_source = \"layers['counts']\"\n    else:\n        sp_matrix_source = \"X\"\n    for name, mat in ((\"single-cell\", ad_sc.X), (\"spatial\", ad_sp.X)):\n        vals = mat.data if sparse.issparse(mat) else np.asarray(mat[: min(100, mat.shape[0]), :]).ravel()\n        vals = np.asarray(vals, dtype=float).copy()\n        vals = vals[np.isfinite(vals)]\n        if vals.size == 0 or float(np.min(vals)) < 0:\n            raise ValueError(f\"{name} matrix is empty or negative; use raw non-negative counts\")\n        nonint = float(np.mean(np.abs(vals - np.round(vals)) > 1e-6))\n        if nonint > 0.05:\n            raise ValueError(\n                f\"{name} matrix appears non-integer ({nonint:.1%} fractional); \"\n                \"use raw counts or layers['counts'] rather than log-normalized/scaled X\"\n            )\n    if not sparse.issparse(ad_sc.X):\n        ad_sc.X = sparse.csr_matrix(ad_sc.X)\n    if not sparse.issparse(ad_sp.X):\n        ad_sp.X = sparse.csr_matrix(ad_sp.X)\n    ad_sc_work = ad_sc.copy()\n    ad_sp_work = ad_sp.copy()\n    # Vanilla Tangram does not need coordinates. pp_adatas imports squidpy only\n    # when obsm['spatial'] exists, so hide it in the working copy to keep this\n    # pack independent of squidpy; coordinates remain on ad_sp for output.\n    if \"spatial\" in ad_sp_work.obsm:\n        del ad_sp_work.obsm[\"spatial\"]\n    genes = [g.strip() for g in str(training_genes).split(\",\") if g.strip()]\n    progress(15, \"preparing shared training genes\")\n    tg.pp_adatas(ad_sc_work, ad_sp_work, genes=genes or None, gene_to_lowercase=bool(gene_to_lowercase))\n    train_genes = list(ad_sc_work.uns.get(\"training_genes\", []))\n    overlap_genes = list(ad_sc_work.uns.get(\"overlap_genes\", []))\n    if len(train_genes) == 0:\n        raise ValueError(\"no shared non-zero training genes after Tangram preprocessing; check gene id overlap\")\n    progress(25, f\"mapping with Tangram mode={mode}\")\n    # Source inspection exposed an upstream dense-matrix bug: clusters mode\n    # aggregates into a dense ndarray but the tensor-allocation ndarray branch\n    # calls .toarray(). Wrap mapping_utils.adata_to_cluster_expression so its\n    # aggregate is csr before tensor allocation, then restore the function.\n    import tangram.mapping_utils as _tg_mu\n    _orig_cluster_expression = _tg_mu.adata_to_cluster_expression\n\n    def _cluster_expression_sparse(adata, cluster_label, scale=True, add_density=True):\n        _agg = _orig_cluster_expression(adata, cluster_label, scale=scale, add_density=add_density)\n        if not sparse.issparse(_agg.X):\n            _agg.X = sparse.csr_matrix(_agg.X)\n        return _agg\n\n    _tg_mu.adata_to_cluster_expression = _cluster_expression_sparse\n    try:\n        ad_map = tg.map_cells_to_space(\n            adata_sc=ad_sc_work,\n            adata_sp=ad_sp_work,\n            cluster_label=cluster_key or None,\n            mode=mode,\n            device=device,\n            learning_rate=float(learning_rate),\n            num_epochs=int(num_epochs),\n            scale=bool(scale),\n            random_state=int(random_state),\n            verbose=False,\n            density_prior=density_prior or None,\n        )\n    finally:\n        _tg_mu.adata_to_cluster_expression = _orig_cluster_expression\n    M = np.asarray(ad_map.X, dtype=float).copy()\n    if M.ndim != 2 or M.shape[1] != int(ad_sp.n_obs):\n        raise ValueError(f\"Tangram returned malformed mapping matrix with shape {M.shape}\")\n    train_df = ad_map.uns.get(\"train_genes_df\")\n    if train_df is None or len(train_df) == 0:\n        train_df = pd.DataFrame({\"train_score\": np.nan}, index=pd.Index(train_genes, name=\"gene\"))\n    mean_train_score = float(np.nanmean(train_df[\"train_score\"].to_numpy(dtype=float))) if \"train_score\" in train_df else float(\"nan\")\n    progress(70, \"projecting annotation proportions\")\n    rows = []\n    prop_df = pd.DataFrame(index=ad_sp.obs_names.astype(str))\n    annotation_projected = False\n    if ann_key:\n        labels = ad_map.obs[ann_key].astype(str)\n        onehot = pd.get_dummies(labels)\n        ct = M.T @ onehot.to_numpy(dtype=float)\n        prop_df = pd.DataFrame(ct, index=ad_map.var_names.astype(str), columns=[str(c) for c in onehot.columns])\n        prop_df = prop_df.reindex(ad_sp.obs_names.astype(str))\n        rs = prop_df.sum(axis=1).replace(0.0, np.nan)\n        prop_df = prop_df.div(rs, axis=0).fillna(0.0)\n        ad_sp.obsm[\"tangram_ct_pred\"] = prop_df.copy()\n        ad_sp.obs[\"tangram_dominant_type\"] = prop_df.idxmax(axis=1).astype(str)\n        ad_sp.obs[\"tangram_dominant_share\"] = prop_df.max(axis=1).astype(float)\n        annotation_projected = True\n    progress(80, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    map_path = out_map_file if os.path.isabs(out_map_file) else os.path.join(work_dir, out_map_file)\n    mapping_path = out_mapping_csv if os.path.isabs(out_mapping_csv) else os.path.join(work_dir, out_mapping_csv)\n    sp_path = out_spatial_file if os.path.isabs(out_spatial_file) else os.path.join(work_dir, out_spatial_file)\n    prop_path = out_proportions_csv if os.path.isabs(out_proportions_csv) else os.path.join(work_dir, out_proportions_csv)\n    score_path = out_train_scores_csv if os.path.isabs(out_train_scores_csv) else os.path.join(work_dir, out_train_scores_csv)\n    for p in (map_path, mapping_path, sp_path, prop_path, score_path):\n        os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)\n    mapping_df = pd.DataFrame(M, index=ad_map.obs_names.astype(str), columns=ad_map.var_names.astype(str))\n    mapping_df.to_csv(mapping_path, index_label=\"map_id\")\n    prop_df.to_csv(prop_path, index_label=\"spot\")\n    train_df.to_csv(score_path, index_label=\"gene\")\n    hist = ad_map.uns.get(\"training_history\", {})\n    hist_simple = {}\n    if isinstance(hist, dict):\n        for k, v in hist.items():\n            try:\n                hist_simple[str(k)] = [float(x) for x in list(v)]\n            except Exception:\n                hist_simple[str(k)] = str(v)\n    map_out = ad_map.copy()\n    map_out.uns.clear()\n    map_out.uns[\"training_genes_json\"] = json.dumps([str(g) for g in train_df.index])\n    map_out.uns[\"training_history_json\"] = json.dumps(hist_simple)\n    map_out.uns[\"tangram_mode\"] = mode\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    map_out.write(map_path)\n    ad_sp.write(sp_path)\n    final_loss = None\n    if \"main_loss\" in hist_simple and hist_simple[\"main_loss\"]:\n        try:\n            final_loss = float(hist_simple[\"main_loss\"][-1])\n        except Exception:\n            final_loss = None\n    summary = {\n        \"mode\": mode,\n        \"cluster_key\": cluster_key or None,\n        \"annotation_key\": ann_key or None,\n        \"annotation_projected\": annotation_projected,\n        \"n_mapping_rows\": int(M.shape[0]),\n        \"n_spots\": int(M.shape[1]),\n        \"n_training_genes\": int(len(train_genes)),\n        \"n_overlap_genes\": int(len(overlap_genes)),\n        \"mean_train_score\": mean_train_score,\n        \"final_main_loss\": final_loss,\n        \"sc_matrix_source\": sc_matrix_source,\n        \"sp_matrix_source\": sp_matrix_source,\n        \"coord_source\": coord_source,\n        \"device\": device,\n    }\n    progress(100, \"done\")\n    result = {\n        \"map_h5ad\": map_path,\n        \"mapping_csv\": mapping_path,\n        \"spatial_h5ad\": sp_path,\n        \"proportions_csv\": prop_path,\n        \"train_scores_csv\": score_path,\n        \"mean_train_score\": mean_train_score,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "tangram_map_cells",
+        "mode": "cells",
+        "cluster_key": "cell_type",
+        "num_epochs": 200,
+        "device": "cpu",
+        "out_map_file": "~/workspace/data/spatial-demo/results/short/T0731/out_map_file.h5ad",
+        "out_mapping_csv": "~/workspace/data/spatial-demo/results/short/T0731/out_mapping_csv.csv",
+        "out_spatial_file": "~/workspace/data/spatial-demo/results/short/T0731/out_spatial_file.h5ad",
+        "out_proportions_csv": "~/workspace/data/spatial-demo/results/short/T0731/out_proportions_csv.csv",
+        "out_train_scores_csv": "~/workspace/data/spatial-demo/results/short/T0731/out_train_scores_csv.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Tangram: Map Single Cells",
+      "env": {
+        "python": "~/envs/spatial-deconv-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "dc4",
+      "ref": "custom:node_dc0004",
+      "kind": "script",
+      "title": "Tangram: Project Genes / Score",
+      "label": "Tangram: Project Genes / Score",
+      "origin": "custom:node_dc0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "mapping",
+          "name": "mapping",
+          "dtype": "file",
+          "description": "Tangram map .h5ad or mapping matrix CSV rows=cells/clusters, columns=spots",
+          "role": "data"
+        },
+        {
+          "id": "sc_h5ad",
+          "name": "sc_h5ad",
+          "dtype": "file",
+          "description": "raw-count single-cell .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "spatial_h5ad",
+          "name": "spatial_h5ad",
+          "dtype": "file",
+          "description": "raw-count spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV carried into projected output",
+          "role": "data"
+        },
+        {
+          "id": "cluster_key",
+          "name": "cluster_key",
+          "dtype": "string",
+          "description": "cluster obs key used in clusters-mode mapping; empty for cells mode",
+          "role": "param"
+        },
+        {
+          "id": "scale",
+          "name": "scale",
+          "dtype": "bool",
+          "description": "must match the scale argument used during mapping",
+          "role": "param"
+        },
+        {
+          "id": "gene_to_lowercase",
+          "name": "gene_to_lowercase",
+          "dtype": "bool",
+          "description": "must match preprocessing used during mapping",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination projected spatial .h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_scores_csv",
+          "name": "out_scores_csv",
+          "dtype": "file",
+          "description": "destination per-gene score CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "projected spatial expression h5ad"
+        },
+        {
+          "id": "scores_csv",
+          "name": "scores_csv",
+          "dtype": "float",
+          "description": "per-gene cosine similarity/sparsity table"
+        },
+        {
+          "id": "mean_score",
+          "name": "mean_score",
+          "dtype": "float",
+          "description": "mean cosine score over overlapping genes"
+        },
+        {
+          "id": "mean_training_score",
+          "name": "mean_training_score",
+          "dtype": "float",
+          "description": "mean cosine score over training genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "projection dimensions, score provenance, and coordinate source"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def tangram_project_genes(mapping=\"\", sc_h5ad=\"\", spatial_h5ad=\"\", coords_csv=\"\", cluster_key=\"\", scale=True, gene_to_lowercase=True, out_file=\"tangram_projected.h5ad\", out_scores_csv=\"tangram_gene_scores.csv\"):\n    \"\"\"Project single-cell gene expression into space from a Tangram mapping and score projected vs measured spatial expression.\n    mapping may be the map_h5ad emitted by Tangram: Map Single Cells or a mapping CSV with rows in Tangram cell/cluster order and columns named by spatial obs_names. Scores are cosine similarity per overlapping gene, with is_training flags.\"\"\"\n    import os\n    import json\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import anndata as ad\n    import tangram as tg\n    from scipy import sparse\n\n    if not mapping or not os.path.isfile(mapping):\n        raise ValueError(f\"mapping is not a file: {mapping}\")\n    if not sc_h5ad or not os.path.isfile(sc_h5ad):\n        raise ValueError(f\"sc_h5ad is not a file: {sc_h5ad}\")\n    if not spatial_h5ad or not os.path.isfile(spatial_h5ad):\n        raise ValueError(f\"spatial_h5ad is not a file: {spatial_h5ad}\")\n    progress(5, \"loading inputs\")\n    ad_sc = sc.read_h5ad(sc_h5ad)\n    ad_sp = sc.read_h5ad(spatial_h5ad)\n    ad_sc.obs_names = ad_sc.obs_names.astype(str)  # normalize nullable StringDtype index from anndata 0.11\n    ad_sp.obs_names = ad_sp.obs_names.astype(str)\n    ad_sc.var_names = ad_sc.var_names.astype(str)\n    ad_sp.var_names = ad_sp.var_names.astype(str)\n    if cluster_key and cluster_key not in ad_sc.obs.columns:\n        raise ValueError(f\"cluster_key '{cluster_key}' is not in single-cell obs\")\n    coords = None\n    coord_source = \"not supplied\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns; saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        obs_ids = ad_sp.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            if float(ids.isin(set(obs_ids)).mean()) > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(f\"coords_csv is missing {len(missing)} spatial obs (first: {missing[:5]})\")\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(ad_sp.n_obs):\n                coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n                coord_source = \"coords_csv row order\"\n            else:\n                raise ValueError(\"coords_csv ids do not match spatial obs_names and row count differs from n_obs\")\n        else:\n            if len(cdf) != int(ad_sp.n_obs):\n                raise ValueError(f\"coords_csv without an id column must have n_obs rows; got {len(cdf)} vs {int(ad_sp.n_obs)}\")\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    elif \"spatial\" in ad_sp.obsm:\n        coords = np.asarray(ad_sp.obsm[\"spatial\"], dtype=float).copy()\n        coord_source = \"obsm['spatial']\"\n    if coords is not None:\n        if coords.ndim != 2 or coords.shape[0] != int(ad_sp.n_obs) or coords.shape[1] < 2:\n            raise ValueError(f\"spatial coordinates must be n_obs x 2; got {getattr(coords, 'shape', None)}\")\n        coords = coords[:, :2].copy()\n        if not bool(np.all(np.isfinite(coords))):\n            raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n        ad_sp.obsm[\"spatial\"] = coords.copy()\n    lower = str(mapping).lower()\n    if lower.endswith(\".h5ad\"):\n        ad_map = sc.read_h5ad(mapping)\n    elif lower.endswith((\".csv\", \".tsv\", \".txt\")):\n        sep = \"\t\" if lower.endswith((\".tsv\", \".txt\")) else \",\"\n        mdf = pd.read_csv(mapping, sep=sep, index_col=0)\n        if mdf.shape[0] < 1 or mdf.shape[1] < 1:\n            raise ValueError(\"mapping CSV must have at least one row and one spot column\")\n        try:\n            mvals = mdf.apply(pd.to_numeric, errors=\"raise\").to_numpy(dtype=float)\n        except Exception as exc:\n            raise ValueError(f\"mapping CSV contains non-numeric values: {exc}\")\n        if float(np.min(mvals)) < 0:\n            raise ValueError(\"mapping matrix contains negative probabilities\")\n        ad_map = ad.AnnData(\n            X=mvals,\n            obs=pd.DataFrame(index=mdf.index.astype(str)),\n            var=pd.DataFrame(index=mdf.columns.astype(str)),\n        )\n    else:\n        raise ValueError(\"mapping must be a .h5ad, .csv, .tsv, or .txt file\")\n    if int(ad_map.n_vars) != int(ad_sp.n_obs) or set(ad_map.var_names.astype(str)) != set(ad_sp.obs_names.astype(str)):\n        raise ValueError(\n            f\"mapping columns must exactly match spatial obs_names; mapping has {int(ad_map.n_vars)} columns \"\n            f\"and spatial data has {int(ad_sp.n_obs)} observations\"\n        )\n    order = [str(x) for x in ad_map.var_names]\n    ad_sp = ad_sp[order].copy()\n    if coords is not None:\n        original_order = [str(x) for x in sc.read_h5ad(spatial_h5ad).obs_names]\n        pos = {name: i for i, name in enumerate(original_order)}\n        coords = np.vstack([coords[pos[name], :] for name in order])\n        ad_sp.obsm[\"spatial\"] = coords.copy()\n    if \"counts\" in ad_sc.layers:\n        ad_sc.X = ad_sc.layers[\"counts\"].copy()\n    if \"counts\" in ad_sp.layers:\n        ad_sp.X = ad_sp.layers[\"counts\"].copy()\n    for name, mat in ((\"single-cell\", ad_sc.X), (\"spatial\", ad_sp.X)):\n        vals = mat.data if sparse.issparse(mat) else np.asarray(mat[: min(100, mat.shape[0]), :]).ravel()\n        vals = np.asarray(vals, dtype=float).copy()\n        vals = vals[np.isfinite(vals)]\n        if vals.size == 0 or float(np.min(vals)) < 0:\n            raise ValueError(f\"{name} matrix is empty or negative; use raw counts\")\n        nonint = float(np.mean(np.abs(vals - np.round(vals)) > 1e-6))\n        if nonint > 0.05:\n            raise ValueError(f\"{name} matrix appears non-integer; use raw counts or layers['counts']\")\n    if not sparse.issparse(ad_sc.X):\n        ad_sc.X = sparse.csr_matrix(ad_sc.X)\n    if not sparse.issparse(ad_sp.X):\n        ad_sp.X = sparse.csr_matrix(ad_sp.X)\n    ad_sc_work = ad_sc.copy()\n    ad_sp_work = ad_sp.copy()\n    if \"spatial\" in ad_sp_work.obsm:\n        del ad_sp_work.obsm[\"spatial\"]\n    progress(15, \"preparing overlap genes\")\n    tg.pp_adatas(ad_sc_work, ad_sp_work, genes=None, gene_to_lowercase=bool(gene_to_lowercase))\n    train_genes = []\n    if \"training_genes_json\" in ad_map.uns:\n        try:\n            train_genes = [str(x) for x in json.loads(ad_map.uns[\"training_genes_json\"])]\n        except Exception:\n            train_genes = []\n    if not train_genes:\n        train_genes = [str(x) for x in ad_sc_work.uns.get(\"training_genes\", [])]\n    if not train_genes:\n        raise ValueError(\"no training genes available in mapping or after pp_adatas\")\n    ad_map.uns[\"train_genes_df\"] = pd.DataFrame(index=pd.Index(train_genes, name=\"gene\"))\n    progress(30, \"projecting genes\")\n    # Tangram's cluster-mode map rows are positional (0..n_clusters-1), because\n    # adata_to_cluster_expression creates a RangeIndex. Reproduce that ordering\n    # explicitly here and then call project_genes in non-cluster mode; this avoids\n    # brittle string-vs-integer index equality inside upstream project_genes.\n    if cluster_key:\n        ad_sc_proj = tg.adata_to_cluster_expression(ad_sc_work, cluster_key, scale=bool(scale))\n        if int(ad_sc_proj.n_obs) != int(ad_map.n_obs):\n            raise ValueError(\n                f\"mapping has {int(ad_map.n_obs)} rows but cluster_key '{cluster_key}' aggregates \"\n                f\"to {int(ad_sc_proj.n_obs)} clusters; use the cluster_key and scale value used during mapping\"\n            )\n        ad_sc_proj.obs_names = ad_map.obs_names.astype(str)\n    else:\n        missing_rows = [x for x in ad_map.obs_names.astype(str) if x not in set(ad_sc_work.obs_names.astype(str))]\n        if missing_rows:\n            raise ValueError(\n                f\"cells-mode mapping rows are absent from single-cell obs_names (first: {missing_rows[:5]}); \"\n                \"use the same sc_h5ad that produced the mapping\"\n            )\n        ad_sc_proj = ad_sc_work[list(ad_map.obs_names.astype(str))].copy()\n    ad_ge = tg.project_genes(\n        adata_map=ad_map,\n        adata_sc=ad_sc_proj,\n        cluster_label=None,\n        scale=bool(scale),\n    )\n    progress(65, \"scoring projected expression\")\n    scores = tg.compare_spatial_geneexp(ad_ge, ad_sp_work, ad_sc_work)\n    if scores is None or len(scores) == 0:\n        raise ValueError(\"Tangram returned no gene scores\")\n    # Carry spatial spot metadata/coordinates into the projected object when rows align.\n    if list(ad_ge.obs_names.astype(str)) == list(ad_sp.obs_names.astype(str)):\n        for col in ad_sp.obs.columns:\n            ad_ge.obs[col] = ad_sp.obs[col].values\n        if \"spatial\" in ad_sp.obsm:\n            ad_ge.obsm[\"spatial\"] = np.asarray(ad_sp.obsm[\"spatial\"], dtype=float).copy()\n    progress(82, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(work_dir, out_file)\n    csv_path = out_scores_csv if os.path.isabs(out_scores_csv) else os.path.join(work_dir, out_scores_csv)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    scores.to_csv(csv_path, index_label=\"gene\")\n    # uns gene lists are schema-less object arrays in some anndata versions; JSON strings are stable.\n    train_list = [str(x) for x in ad_ge.uns.get(\"training_genes\", [])]\n    overlap_list = [str(x) for x in ad_ge.uns.get(\"overlap_genes\", [])]\n    ad_ge.uns.clear()\n    ad_ge.uns[\"training_genes_json\"] = json.dumps(train_list)\n    ad_ge.uns[\"overlap_genes_json\"] = json.dumps(overlap_list)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    ad_ge.write(out_path)\n    mean_score = float(np.nanmean(scores[\"score\"].to_numpy(dtype=float))) if \"score\" in scores else float(\"nan\")\n    if \"is_training\" in scores and bool(scores[\"is_training\"].any()):\n        mean_training_score = float(np.nanmean(scores.loc[scores[\"is_training\"], \"score\"].to_numpy(dtype=float)))\n    else:\n        mean_training_score = float(\"nan\")\n    summary = {\n        \"n_spots\": int(ad_ge.n_obs),\n        \"n_projected_genes\": int(ad_ge.n_vars),\n        \"n_scored_genes\": int(len(scores)),\n        \"cluster_key\": cluster_key or None,\n        \"mean_score\": mean_score,\n        \"mean_training_score\": mean_training_score,\n        \"coord_source\": coord_source,\n        \"mapping_type\": os.path.splitext(str(mapping))[1].lower(),\n    }\n    progress(100, \"done\")\n    result = {\n        \"h5ad\": out_path,\n        \"scores_csv\": csv_path,\n        \"mean_score\": mean_score,\n        \"mean_training_score\": mean_training_score,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "tangram_project_genes",
+        "cluster_key": "cell_type",
+        "out_file": "~/workspace/data/spatial-demo/results/short/T0731/out_file.h5ad",
+        "out_scores_csv": "~/workspace/data/spatial-demo/results/short/T0731/out_scores_csv.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Tangram: Project Genes / Score",
+      "env": {
+        "python": "~/envs/spatial-deconv-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "ref_in.value",
+      "to": "dc3.sc_h5ad"
+    },
+    {
+      "from": "visium_in.value",
+      "to": "dc3.spatial_h5ad"
+    },
+    {
+      "from": "coords_in.value",
+      "to": "dc3.coords_csv"
+    },
+    {
+      "from": "dc3.map_h5ad",
+      "to": "dc4.mapping"
+    },
+    {
+      "from": "ref_in.value",
+      "to": "dc4.sc_h5ad"
+    },
+    {
+      "from": "visium_in.value",
+      "to": "dc4.spatial_h5ad"
+    },
+    {
+      "from": "coords_in.value",
+      "to": "dc4.coords_csv"
+    }
+  ]
+}

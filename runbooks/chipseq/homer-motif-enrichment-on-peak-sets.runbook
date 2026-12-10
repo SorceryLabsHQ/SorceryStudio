@@ -1,0 +1,486 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_5a8fff1bfaa642ae",
+  "name": "homer-motif-enrichment-on-peak-sets",
+  "meta": {
+    "created": "2026-12-06T01:30:59.000Z",
+    "modified": "2026-12-06T01:30:59.000Z",
+    "author": "",
+    "tags": [
+      "chipseq",
+      "homer",
+      "motifs",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "treat_bed",
+      "ref": "sys:data:string",
+      "title": "chip_treat.bed",
+      "desc": "Input: aligned reads as BED for HOMER tag directory",
+      "kind": "tool",
+      "label": "chip_treat.bed",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bams/chip_treat.bed"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ref_fa",
+      "ref": "sys:data:string",
+      "title": "demo_ref.fa",
+      "desc": "Input: reference genome FASTA (HOMER custom genome)",
+      "kind": "tool",
+      "label": "demo_ref.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 60
+      }
+    },
+    {
+      "id": "genes_gtf",
+      "ref": "sys:data:string",
+      "title": "demo_genes.gtf",
+      "desc": "Input: gene annotation GTF for peak annotation",
+      "kind": "tool",
+      "label": "demo_genes.gtf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/demo_genes.gtf"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 120
+      }
+    },
+    {
+      "title": "HOMER: makeTagDirectory/makeUCSCfile",
+      "ref": "custom:node_ho0004",
+      "language": "python",
+      "code": "def homer_tag_directory(alignment='', alignment_format='sam', frag_length=150, tags_per_bp=0.0, single_file=True, make_ucsc=False, out_dir='homer_tags', out_bedgraph='homer_tags.bedGraph.gz'):\n    import os, glob, shutil, subprocess\n    if not alignment or not os.path.isfile(alignment):\n        raise ValueError('alignment is not a file: ' + str(alignment))\n    allowed=('auto','sam','bed','bowtie','eland_result','eland_export','eland_extended')\n    if alignment_format not in allowed:\n        raise ValueError('alignment_format must be one of: ' + ', '.join(allowed))\n    if int(frag_length)<1: raise ValueError('frag_length must be positive')\n    if float(tags_per_bp)<0: raise ValueError('tags_per_bp cannot be negative')\n    mtd=shutil.which('makeTagDirectory')\n    if not mtd:\n        raise ValueError('makeTagDirectory executable not found on PATH; install HOMER with the homer pack install.sh')\n    mucsc=shutil.which('makeUCSCfile')\n    if make_ucsc and not mucsc:\n        raise ValueError('makeUCSCfile executable not found on PATH; install HOMER with the homer pack install.sh')\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    tag_path=os.path.join(work,out_dir)\n    if os.path.exists(tag_path) and os.listdir(tag_path):\n        raise ValueError('out_dir already exists and is not empty: ' + tag_path)\n    os.makedirs(os.path.dirname(os.path.abspath(tag_path)),exist_ok=True)\n    cmd=[mtd,tag_path,alignment,'-fragLength',str(int(frag_length))]\n    if alignment_format!='auto': cmd += ['-format',alignment_format]\n    if single_file: cmd.append('-single')\n    if float(tags_per_bp)>0: cmd += ['-tbp',str(float(tags_per_bp))]\n    progress(20,'creating HOMER tag directory')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('makeTagDirectory failed: ' + blob)\n    if not os.path.isdir(tag_path):\n        raise RuntimeError('makeTagDirectory completed but did not create ' + tag_path)\n    bed_path=''\n    if make_ucsc:\n        bed_path=os.path.join(work,out_bedgraph)\n        os.makedirs(os.path.dirname(os.path.abspath(bed_path)),exist_ok=True)\n        cmd=[mucsc,tag_path,'-o',bed_path,'-fragLength',str(int(frag_length)),'-res','1']\n        progress(65,'creating HOMER UCSC bedGraph')\n        try:\n            subprocess.run(cmd,check=True,capture_output=True,text=True)\n        except subprocess.CalledProcessError as e:\n            blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n            raise RuntimeError('makeUCSCfile failed: ' + blob)\n        if not os.path.isfile(bed_path):\n            raise RuntimeError('makeUCSCfile completed but did not write ' + bed_path)\n    info=os.path.join(tag_path,'tagInfo.txt')\n    total=0.0\n    if os.path.isfile(info):\n        with open(info,errors='replace') as fh:\n            for line in fh:\n                if line.startswith('genome'):\n                    p=line.rstrip('\\n').split('\\t')\n                    if len(p)>=3:\n                        try: total=float(p[2])\n                        except Exception: pass\n                    break\n    return {'status':'ok','tag_dir':os.path.abspath(tag_path),'bedgraph':os.path.abspath(bed_path) if bed_path else '','n_tag_files':len(glob.glob(os.path.join(tag_path,'*.tags.tsv'))),'total_tags':total}\n",
+      "in": [
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "file",
+          "description": "input SAM/BED or supported alignment file",
+          "role": "data"
+        },
+        {
+          "id": "alignment_format",
+          "name": "alignment_format",
+          "dtype": "string",
+          "description": "alignment format or auto",
+          "role": "param"
+        },
+        {
+          "id": "frag_length",
+          "name": "frag_length",
+          "dtype": "int",
+          "description": "fragment length estimate",
+          "role": "param"
+        },
+        {
+          "id": "tags_per_bp",
+          "name": "tags_per_bp",
+          "dtype": "float",
+          "description": "maximum tags per bp; zero disables clipping",
+          "role": "param"
+        },
+        {
+          "id": "single_file",
+          "name": "single_file",
+          "dtype": "bool",
+          "description": "write one genome.tags.tsv file",
+          "role": "param"
+        },
+        {
+          "id": "make_ucsc",
+          "name": "make_ucsc",
+          "dtype": "bool",
+          "description": "also run makeUCSCfile",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "tag directory output",
+          "role": "sink"
+        },
+        {
+          "id": "out_bedgraph",
+          "name": "out_bedgraph",
+          "dtype": "string",
+          "description": "UCSC bedGraph output when requested",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "tag_dir",
+          "name": "tag_dir",
+          "dtype": "file",
+          "description": "HOMER tag directory"
+        },
+        {
+          "id": "bedgraph",
+          "name": "bedgraph",
+          "dtype": "file",
+          "description": "bedGraph path or empty string"
+        },
+        {
+          "id": "n_tag_files",
+          "name": "n_tag_files",
+          "dtype": "int",
+          "description": "tag TSV files created"
+        },
+        {
+          "id": "total_tags",
+          "name": "total_tags",
+          "dtype": "float",
+          "description": "total tags parsed from tagInfo.txt"
+        }
+      ],
+      "env": {},
+      "params": {
+        "function_name": "homer_tag_directory",
+        "alignment_format": "bed",
+        "make_ucsc": true,
+        "out_dir": "~/workspace/data/chipseq-dataset/results/short/T0472/tagdir",
+        "out_bedgraph": "~/workspace/data/chipseq-dataset/results/short/T0472/tagdir.bedgraph"
+      },
+      "id": "h4",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "kind": "script",
+      "type": "script",
+      "label": "HOMER: makeTagDirectory/makeUCSCfile",
+      "origin": "custom:node_ho0004",
+      "desc": "HOMER: makeTagDirectory/makeUCSCfile"
+    },
+    {
+      "title": "HOMER: annotatePeaks",
+      "ref": "custom:node_ho0003",
+      "language": "python",
+      "code": "def homer_annotate_peaks(peaks='', genome='', gtf='', use_gene_id=False, no_annotation=False, no_gene=False, region_size=300, threads=1, out_file='homer_annotation.tsv'):\n    import os, shutil, subprocess\n    if not peaks or not os.path.isfile(peaks):\n        raise ValueError('peaks is not a file: ' + str(peaks))\n    if not genome:\n        raise ValueError('genome is required; use an installed HOMER genome name or a FASTA path')\n    if os.sep in genome and not os.path.exists(genome):\n        raise ValueError('genome looks like a path but does not exist: ' + genome)\n    if gtf and not os.path.isfile(gtf):\n        raise ValueError('gtf is not a file: ' + str(gtf))\n    if int(region_size)<1: raise ValueError('region_size must be positive')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    exe=shutil.which('annotatePeaks.pl') or shutil.which('annotatePeaks')\n    if not exe:\n        raise ValueError('annotatePeaks.pl executable not found on PATH; install HOMER with the homer pack install.sh')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cmd=[exe,peaks,genome,'-size',str(int(region_size)),'-cpu',str(int(threads))]\n    if gtf:\n        cmd += ['-gtf',gtf]\n        if use_gene_id: cmd.append('-gid')\n    if no_annotation: cmd.append('-noann')\n    if no_gene: cmd.append('-nogene')\n    progress(20,'running HOMER annotatePeaks')\n    try:\n        res=subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('HOMER annotatePeaks failed: ' + blob)\n    text=res.stdout or ''\n    if not text.strip():\n        raise RuntimeError('annotatePeaks exited successfully but emitted no annotation table on stdout')\n    with open(out_path,'w') as fh: fh.write(text)\n    rows=[x for x in text.splitlines() if x.strip()]\n    return {'status':'ok','table':os.path.abspath(out_path),'n_rows':max(0,len(rows)-1)}\n",
+      "in": [
+        {
+          "id": "peaks",
+          "name": "peaks",
+          "dtype": "file",
+          "description": "HOMER peak or BED input",
+          "role": "data"
+        },
+        {
+          "id": "genome",
+          "name": "genome",
+          "dtype": "string",
+          "description": "installed HOMER genome name or FASTA path",
+          "role": "param"
+        },
+        {
+          "id": "gtf",
+          "name": "gtf",
+          "dtype": "file",
+          "description": "optional custom GTF/GFF annotation",
+          "role": "data"
+        },
+        {
+          "id": "use_gene_id",
+          "name": "use_gene_id",
+          "dtype": "bool",
+          "description": "parse GTF by gene_id rather than transcript_id",
+          "role": "param"
+        },
+        {
+          "id": "no_annotation",
+          "name": "no_annotation",
+          "dtype": "bool",
+          "description": "skip genome annotation",
+          "role": "param"
+        },
+        {
+          "id": "no_gene",
+          "name": "no_gene",
+          "dtype": "bool",
+          "description": "skip gene/TSS annotation",
+          "role": "param"
+        },
+        {
+          "id": "region_size",
+          "name": "region_size",
+          "dtype": "int",
+          "description": "region size for peak-centered analysis",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "annotatePeaks CPU count",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "annotation table output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "annotation table"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "annotation rows excluding header"
+        }
+      ],
+      "env": {},
+      "params": {
+        "function_name": "homer_annotate_peaks",
+        "genome": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa",
+        "gtf": "~/workspace/data/chipseq-dataset/inputs/demo_genes.gtf",
+        "region_size": 200,
+        "threads": 2,
+        "out_file": "~/workspace/data/chipseq-dataset/results/short/T0472/annotation.tsv"
+      },
+      "id": "h3",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "kind": "script",
+      "type": "script",
+      "label": "HOMER: annotatePeaks",
+      "origin": "custom:node_ho0003",
+      "desc": "HOMER: annotatePeaks"
+    },
+    {
+      "title": "HOMER: findMotifsGenome",
+      "ref": "custom:node_ho0002",
+      "language": "python",
+      "code": "def homer_find_motifs(peaks='', genome='', region_size=200, use_given_size=False, motif_lengths='8,10,12', threads=1, mask=False, nomotif=False, noknown=False, background='', preparsed_dir='', out_dir='homer_motifs'):\n    import os, re, shutil, subprocess, glob\n    if not peaks or not os.path.isfile(peaks):\n        raise ValueError('peaks is not a file: ' + str(peaks))\n    if not genome:\n        raise ValueError('genome is required: use an installed HOMER genome name or a reference FASTA path')\n    if os.sep in genome and not os.path.exists(genome):\n        raise ValueError('genome looks like a path but does not exist: ' + genome)\n    if background and not os.path.isfile(background):\n        raise ValueError('background is not a file: ' + str(background))\n    lengths=[]\n    for x in str(motif_lengths).split(','):\n        x=x.strip()\n        if not x:\n            continue\n        try: v=int(x)\n        except Exception: raise ValueError('motif_lengths must be comma-separated integers, got ' + str(motif_lengths))\n        if v<4 or v>30: raise ValueError('each motif length must be between 4 and 30')\n        lengths.append(str(v))\n    if not lengths:\n        raise ValueError('at least one motif length is required')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    if int(region_size)<1: raise ValueError('region_size must be positive')\n    exe=shutil.which('findMotifsGenome.pl') or shutil.which('findMotifsGenome')\n    if not exe:\n        raise ValueError('findMotifsGenome.pl executable not found on PATH; install HOMER with the homer pack install.sh')\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    out_path=os.path.join(work,out_dir)\n    if os.path.exists(out_path) and os.listdir(out_path):\n        raise ValueError('out_dir already exists and is not empty: ' + out_path)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    pre=preparsed_dir if preparsed_dir else os.path.join(work,'homer_preparsed')\n    os.makedirs(pre,exist_ok=True)\n    cmd=[exe,peaks,genome,out_path,'-size','given' if use_given_size else str(int(region_size)),'-len',','.join(lengths),'-p',str(int(threads)),'-preparsedDir',pre]\n    if mask: cmd.append('-mask')\n    if nomotif: cmd.append('-nomotif')\n    if noknown: cmd.append('-noknown')\n    if background: cmd += ['-bg',background]\n    progress(20,'running HOMER findMotifsGenome')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('HOMER findMotifsGenome failed: ' + blob)\n    if not os.path.isdir(out_path):\n        raise RuntimeError('HOMER completed but did not create output directory ' + out_path)\n    known=os.path.join(out_path,'knownResults.txt')\n    denovo=os.path.join(out_path,'homerResults.html')\n    nknown=0\n    if os.path.isfile(known):\n        with open(known,errors='replace') as fh:\n            nknown=max(0,sum(1 for line in fh if line.strip())-1)\n    nde=0\n    for f in glob.glob(os.path.join(out_path,'homerResults','motif*.motif')):\n        if re.match(r'motif\\d+\\.motif$',os.path.basename(f)):\n            nde+=1\n    return {'status':'ok','result_dir':os.path.abspath(out_path),'known_results':os.path.abspath(known) if os.path.isfile(known) else '','denovo_html':os.path.abspath(denovo) if os.path.isfile(denovo) else '','n_known_motifs':nknown,'n_denovo_motifs':nde}\n",
+      "in": [
+        {
+          "id": "peaks",
+          "name": "peaks",
+          "dtype": "file",
+          "description": "HOMER peak or BED input",
+          "role": "data"
+        },
+        {
+          "id": "genome",
+          "name": "genome",
+          "dtype": "string",
+          "description": "installed HOMER genome name or FASTA path",
+          "role": "param"
+        },
+        {
+          "id": "region_size",
+          "name": "region_size",
+          "dtype": "int",
+          "description": "peak region size used unless use_given_size is true",
+          "role": "param"
+        },
+        {
+          "id": "use_given_size",
+          "name": "use_given_size",
+          "dtype": "bool",
+          "description": "use input peak sizes exactly (-size given)",
+          "role": "param"
+        },
+        {
+          "id": "motif_lengths",
+          "name": "motif_lengths",
+          "dtype": "string",
+          "description": "comma-separated de novo motif lengths",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "HOMER CPU count",
+          "role": "param"
+        },
+        {
+          "id": "mask",
+          "name": "mask",
+          "dtype": "bool",
+          "description": "mask repeats",
+          "role": "param"
+        },
+        {
+          "id": "nomotif",
+          "name": "nomotif",
+          "dtype": "bool",
+          "description": "skip de novo motif search",
+          "role": "param"
+        },
+        {
+          "id": "noknown",
+          "name": "noknown",
+          "dtype": "bool",
+          "description": "skip known motif enrichment",
+          "role": "param"
+        },
+        {
+          "id": "background",
+          "name": "background",
+          "dtype": "file",
+          "description": "optional background positions file",
+          "role": "data"
+        },
+        {
+          "id": "preparsed_dir",
+          "name": "preparsed_dir",
+          "dtype": "string",
+          "description": "optional writable HOMER preparsed cache directory",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "HOMER output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "result_dir",
+          "name": "result_dir",
+          "dtype": "file",
+          "description": "HOMER motif result directory"
+        },
+        {
+          "id": "known_results",
+          "name": "known_results",
+          "dtype": "file",
+          "description": "knownResults.txt path when produced"
+        },
+        {
+          "id": "denovo_html",
+          "name": "denovo_html",
+          "dtype": "file",
+          "description": "homerResults.html path when produced"
+        },
+        {
+          "id": "n_known_motifs",
+          "name": "n_known_motifs",
+          "dtype": "int",
+          "description": "rows in knownResults.txt"
+        },
+        {
+          "id": "n_denovo_motifs",
+          "name": "n_denovo_motifs",
+          "dtype": "int",
+          "description": "nonredundant de novo motif matrices counted"
+        }
+      ],
+      "env": {},
+      "params": {
+        "function_name": "homer_find_motifs",
+        "genome": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa",
+        "region_size": 200,
+        "use_given_size": true,
+        "motif_lengths": "8,10,12",
+        "threads": 2,
+        "out_dir": "~/workspace/data/chipseq-dataset/results/short/T0472/motifs"
+      },
+      "id": "h2",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 210
+      },
+      "kind": "script",
+      "type": "script",
+      "label": "HOMER: findMotifsGenome",
+      "origin": "custom:node_ho0002",
+      "desc": "HOMER: findMotifsGenome"
+    }
+  ],
+  "edges": [
+    {
+      "from": "treat_bed.value",
+      "to": "h4.alignment"
+    },
+    {
+      "from": "treat_bed.value",
+      "to": "h3.peaks"
+    },
+    {
+      "from": "treat_bed.value",
+      "to": "h2.peaks"
+    }
+  ]
+}

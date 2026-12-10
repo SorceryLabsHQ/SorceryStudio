@@ -1,0 +1,1673 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_ee0730e78a374373",
+  "name": "mg-m0581-taxonomic-profiling-of-shotgun-metagenomes",
+  "meta": {
+    "created": "2026-12-06T02:02:30.000Z",
+    "modified": "2026-12-06T02:02:30.000Z",
+    "author": "",
+    "tags": [
+      "metagenomics",
+      "kraken2",
+      "diversity",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "disease_1_in",
+      "ref": "sys:data:string",
+      "title": "disease_1_R1.fastq",
+      "desc": "Input: shotgun metagenome reads for disease_1",
+      "kind": "tool",
+      "label": "disease_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "disease_2_in",
+      "ref": "sys:data:string",
+      "title": "disease_2_R1.fastq",
+      "desc": "Input: shotgun metagenome reads for disease_2",
+      "kind": "tool",
+      "label": "disease_2_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/disease_2_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "control_1_in",
+      "ref": "sys:data:string",
+      "title": "control_1_R1.fastq",
+      "desc": "Input: shotgun metagenome reads for control_1",
+      "kind": "tool",
+      "label": "control_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/control_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "control_2_in",
+      "ref": "sys:data:string",
+      "title": "control_2_R1.fastq",
+      "desc": "Input: shotgun metagenome reads for control_2",
+      "kind": "tool",
+      "label": "control_2_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/control_2_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "kdb_in",
+      "ref": "sys:data:string",
+      "title": "kraken2_db",
+      "desc": "Input: Kraken2 database directory (demo reference build)",
+      "kind": "tool",
+      "label": "kraken2_db",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/kraken2_db"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "meta_in",
+      "ref": "sys:data:string",
+      "title": "metadata.csv",
+      "desc": "Input: sample metadata sheet (sample,group)",
+      "kind": "tool",
+      "label": "metadata.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/metagenomics-demo/metadata.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "fastqc_disease_1",
+      "ref": "custom:node_mg0001",
+      "kind": "script",
+      "title": "FastQC: Run",
+      "label": "FastQC: Run",
+      "origin": "custom:node_mg0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input FASTQ or FASTQ.GZ file",
+          "role": "data"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "FastQC output directory name",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "parsed summary CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "html",
+          "name": "html",
+          "dtype": "file",
+          "description": "FastQC HTML report"
+        },
+        {
+          "id": "zip",
+          "name": "zip",
+          "dtype": "file",
+          "description": "FastQC ZIP archive"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "parsed module summary CSV"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total sequences reported by FastQC"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def fastqc_run(fastq='', out_dir='fastqc_out', out_summary='fastqc_summary.csv'):\n    '''Run FastQC and parse its summary output.'''\n    import os\n    import csv\n    import glob\n    import zipfile\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not out_dir or not out_summary:\n        raise ValueError('out_dir and out_summary are required')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    out_summary_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_summary)\n    os.makedirs(out_dir_path, exist_ok=True)\n    exe = shutil.which('fastqc')\n    if exe is None:\n        raise ValueError('fastqc executable not found on PATH. Install the metagenomics environment before running this node.')\n    cmd = [exe, '--outdir', out_dir_path, fastq]\n    progress(30, 'running FastQC')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('fastqc failed: ' + tail) from exc\n    zips = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.zip')))\n    if not zips:\n        raise ValueError('FastQC completed but no *_fastqc.zip artifact was produced')\n    zip_path = zips[0]\n    html_path = zip_path[:-4] + '.html'\n    if not os.path.isfile(html_path):\n        candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.html')))\n        if candidates:\n            html_path = candidates[0]\n        else:\n            raise ValueError('FastQC zip exists but matching HTML report is missing')\n\n    rows = []\n    n_reads = 0\n    with zipfile.ZipFile(zip_path) as zf:\n        names = zf.namelist()\n        summary_names = [n for n in names if n.endswith('/summary.txt') or n == 'summary.txt']\n        data_names = [n for n in names if n.endswith('/fastqc_data.txt') or n == 'fastqc_data.txt']\n        if not summary_names:\n            raise ValueError('summary.txt missing inside FastQC zip')\n        summary_text = zf.read(summary_names[0]).decode('utf-8', errors='replace')\n        for line in summary_text.splitlines():\n            parts = line.split(chr(9))\n            if len(parts) >= 3:\n                rows.append({'status': parts[0], 'module': parts[1], 'file': parts[2]})\n        if data_names:\n            data_text = zf.read(data_names[0]).decode('utf-8', errors='replace')\n            for line in data_text.splitlines():\n                if line.startswith('Total Sequences'):\n                    parts = line.split(chr(9))\n                    if len(parts) >= 2:\n                        try:\n                            n_reads = int(float(parts[1]))\n                        except ValueError:\n                            n_reads = 0\n                    break\n    if not rows:\n        raise ValueError('FastQC summary.txt contained no parseable module rows')\n    with open(out_summary_path, 'w', newline='') as handle:\n        writer = csv.DictWriter(handle, fieldnames=['status', 'module', 'file'])\n        writer.writeheader()\n        writer.writerows(rows)\n    progress(100, 'FastQC complete')\n    result = {'html': html_path, 'zip': zip_path, 'summary_table': out_summary_path, 'n_reads': int(n_reads)}\n    print(result)\n    return result\n",
+        "function_name": "fastqc_run",
+        "out_dir": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/disease_1",
+        "out_summary": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/disease_1/summary.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "FastQC: Run",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "kraken_disease_1",
+      "ref": "custom:node_mg0002",
+      "kind": "script",
+      "title": "Kraken2: Classify",
+      "label": "Kraken2: Classify",
+      "origin": "custom:node_mg0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "forward or single-end FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "optional reverse FASTQ; leave unset for single-end",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Kraken2 database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "confidence",
+          "name": "confidence",
+          "dtype": "float",
+          "description": "Kraken2 confidence score 0-1",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "classification threads",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "Kraken report output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_output",
+          "name": "out_output",
+          "dtype": "file",
+          "description": "read-level output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "Kraken2 report"
+        },
+        {
+          "id": "output",
+          "name": "output",
+          "dtype": "file",
+          "description": "read-level classifications"
+        },
+        {
+          "id": "classified_reads",
+          "name": "classified_reads",
+          "dtype": "int",
+          "description": "reads labeled classified"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "read records in output"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def kraken2_classify(fastq='', fastq_r2=None, db_path='', confidence=0.0, threads=4, out_report='kraken_report.txt', out_output='kraken_output.txt'):\n    '''Classify reads with Kraken2 against a user-supplied database.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    use_pair = bool(fastq_r2) and fastq_r2 != 'none'\n    if use_pair and not os.path.isfile(fastq_r2):\n        raise ValueError('fastq_r2 is not a file: ' + str(fastq_r2))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Kraken2 database directory: ' + str(db_path) + '. Download a prebuilt index or build one with kraken2-build before running classification.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    confidence = float(confidence)\n    if confidence < 0 or confidence > 1:\n        raise ValueError('confidence must be between 0 and 1')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_report or not out_output:\n        raise ValueError('out_report and out_output are required')\n    exe = shutil.which('kraken2')\n    if exe is None:\n        raise ValueError('kraken2 executable not found on PATH. Install the metagenomics environment before running this node.')\n    report_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_report)\n    output_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_output)\n    cmd = [exe, '--db', db_path, '--report', report_path, '--output', output_path, '--threads', str(threads)]\n    if confidence > 0:\n        cmd.extend(['--confidence', str(confidence)])\n    if fastq.lower().endswith('.gz') or (use_pair and fastq_r2.lower().endswith('.gz')):\n        cmd.append('--gzip-compressed')\n    if use_pair:\n        cmd.extend(['--paired', fastq, fastq_r2])\n    else:\n        cmd.append(fastq)\n    progress(30, 'running kraken2')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('kraken2 failed: ' + tail) from exc\n    if not os.path.isfile(report_path) or not os.path.isfile(output_path):\n        raise ValueError('kraken2 completed but did not create both report and output files')\n    total_reads = 0\n    classified = 0\n    with open(output_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip():\n                continue\n            total_reads += 1\n            first = line.split(chr(9))[0]\n            if first == 'C' or line.startswith('C '):\n                classified += 1\n    progress(100, 'kraken2 complete')\n    result = {'report': report_path, 'output': output_path, 'classified_reads': int(classified), 'total_reads': int(total_reads)}\n    print(result)\n    return result\n",
+        "function_name": "kraken2_classify",
+        "confidence": 0.2,
+        "threads": 2,
+        "out_report": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/disease_1_report.txt",
+        "out_output": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/disease_1_output.txt"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Kraken2: Classify",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "bracken_disease_1",
+      "ref": "custom:node_mg0003",
+      "kind": "script",
+      "title": "Bracken: Abundance",
+      "label": "Bracken: Abundance",
+      "origin": "custom:node_mg0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "kraken_report",
+          "name": "kraken_report",
+          "dtype": "file",
+          "description": "input Kraken report",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Bracken/Kraken database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "read_length",
+          "name": "read_length",
+          "dtype": "int",
+          "description": "read length used for Bracken distributions",
+          "role": "param"
+        },
+        {
+          "id": "level",
+          "name": "level",
+          "dtype": "string",
+          "description": "taxonomic level D/K/P/C/O/F/G/S",
+          "role": "param"
+        },
+        {
+          "id": "threshold",
+          "name": "threshold",
+          "dtype": "int",
+          "description": "minimum reads required before re-estimation",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "Bracken output table name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "Bracken abundance table"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "data rows in abundance table"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def bracken_abund(kraken_report='', db_path='', read_length=100, level='S', threshold=10, out_table='bracken_abundance.txt'):\n    '''Run Bracken abundance re-estimation on a Kraken report.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not kraken_report or not os.path.isfile(kraken_report):\n        raise ValueError('kraken_report is not a file: ' + str(kraken_report))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Bracken/Kraken database directory: ' + str(db_path) + '. Build it with kraken2-build plus bracken-build before running this node.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    read_length = int(read_length)\n    if read_length < 20:\n        raise ValueError('read_length must be at least 20')\n    kmer_distrib = os.path.join(db_path, 'database' + str(read_length) + 'mers.kmer_distrib')\n    if not os.path.isfile(kmer_distrib):\n        raise ValueError('Bracken distribution file missing for this read length: ' + kmer_distrib + '. Run bracken-build with matching read length or choose a supported -r value.')\n    level = str(level).upper()\n    if level not in ('D', 'K', 'P', 'C', 'O', 'F', 'G', 'S'):\n        raise ValueError('level must be one of D,K,P,C,O,F,G,S')\n    threshold = int(threshold)\n    if threshold < 0:\n        raise ValueError('threshold must be nonnegative')\n    if not out_table:\n        raise ValueError('out_table is required')\n    exe = shutil.which('bracken')\n    if exe is None:\n        raise ValueError('bracken executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    cmd = [exe, '-d', db_path, '-i', kraken_report, '-o', out_path, '-r', str(read_length), '-l', level, '-t', str(threshold)]\n    progress(35, 'running bracken')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('bracken failed: ' + tail) from exc\n    if not os.path.isfile(out_path):\n        raise ValueError('bracken completed but did not create the output table')\n    n_lines = 0\n    with open(out_path, errors='replace') as handle:\n        for line in handle:\n            if line.strip():\n                n_lines += 1\n    n_taxa = max(n_lines - 1, 0)\n    progress(100, 'bracken complete')\n    result = {'table': out_path, 'n_taxa': int(n_taxa)}\n    print(result)\n    return result\n",
+        "function_name": "bracken_abund",
+        "read_length": 100,
+        "level": "genus",
+        "threshold": 10,
+        "out_table": "~/workspace/data/metagenomics-demo/results/medium/T0581/bracken/disease_1.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "Bracken: Abundance",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "fastqc_disease_2",
+      "ref": "custom:node_mg0001",
+      "kind": "script",
+      "title": "FastQC: Run",
+      "label": "FastQC: Run",
+      "origin": "custom:node_mg0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input FASTQ or FASTQ.GZ file",
+          "role": "data"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "FastQC output directory name",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "parsed summary CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "html",
+          "name": "html",
+          "dtype": "file",
+          "description": "FastQC HTML report"
+        },
+        {
+          "id": "zip",
+          "name": "zip",
+          "dtype": "file",
+          "description": "FastQC ZIP archive"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "parsed module summary CSV"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total sequences reported by FastQC"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def fastqc_run(fastq='', out_dir='fastqc_out', out_summary='fastqc_summary.csv'):\n    '''Run FastQC and parse its summary output.'''\n    import os\n    import csv\n    import glob\n    import zipfile\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not out_dir or not out_summary:\n        raise ValueError('out_dir and out_summary are required')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    out_summary_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_summary)\n    os.makedirs(out_dir_path, exist_ok=True)\n    exe = shutil.which('fastqc')\n    if exe is None:\n        raise ValueError('fastqc executable not found on PATH. Install the metagenomics environment before running this node.')\n    cmd = [exe, '--outdir', out_dir_path, fastq]\n    progress(30, 'running FastQC')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('fastqc failed: ' + tail) from exc\n    zips = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.zip')))\n    if not zips:\n        raise ValueError('FastQC completed but no *_fastqc.zip artifact was produced')\n    zip_path = zips[0]\n    html_path = zip_path[:-4] + '.html'\n    if not os.path.isfile(html_path):\n        candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.html')))\n        if candidates:\n            html_path = candidates[0]\n        else:\n            raise ValueError('FastQC zip exists but matching HTML report is missing')\n\n    rows = []\n    n_reads = 0\n    with zipfile.ZipFile(zip_path) as zf:\n        names = zf.namelist()\n        summary_names = [n for n in names if n.endswith('/summary.txt') or n == 'summary.txt']\n        data_names = [n for n in names if n.endswith('/fastqc_data.txt') or n == 'fastqc_data.txt']\n        if not summary_names:\n            raise ValueError('summary.txt missing inside FastQC zip')\n        summary_text = zf.read(summary_names[0]).decode('utf-8', errors='replace')\n        for line in summary_text.splitlines():\n            parts = line.split(chr(9))\n            if len(parts) >= 3:\n                rows.append({'status': parts[0], 'module': parts[1], 'file': parts[2]})\n        if data_names:\n            data_text = zf.read(data_names[0]).decode('utf-8', errors='replace')\n            for line in data_text.splitlines():\n                if line.startswith('Total Sequences'):\n                    parts = line.split(chr(9))\n                    if len(parts) >= 2:\n                        try:\n                            n_reads = int(float(parts[1]))\n                        except ValueError:\n                            n_reads = 0\n                    break\n    if not rows:\n        raise ValueError('FastQC summary.txt contained no parseable module rows')\n    with open(out_summary_path, 'w', newline='') as handle:\n        writer = csv.DictWriter(handle, fieldnames=['status', 'module', 'file'])\n        writer.writeheader()\n        writer.writerows(rows)\n    progress(100, 'FastQC complete')\n    result = {'html': html_path, 'zip': zip_path, 'summary_table': out_summary_path, 'n_reads': int(n_reads)}\n    print(result)\n    return result\n",
+        "function_name": "fastqc_run",
+        "out_dir": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/disease_2",
+        "out_summary": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/disease_2/summary.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "FastQC: Run",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "kraken_disease_2",
+      "ref": "custom:node_mg0002",
+      "kind": "script",
+      "title": "Kraken2: Classify",
+      "label": "Kraken2: Classify",
+      "origin": "custom:node_mg0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "forward or single-end FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "optional reverse FASTQ; leave unset for single-end",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Kraken2 database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "confidence",
+          "name": "confidence",
+          "dtype": "float",
+          "description": "Kraken2 confidence score 0-1",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "classification threads",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "Kraken report output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_output",
+          "name": "out_output",
+          "dtype": "file",
+          "description": "read-level output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "Kraken2 report"
+        },
+        {
+          "id": "output",
+          "name": "output",
+          "dtype": "file",
+          "description": "read-level classifications"
+        },
+        {
+          "id": "classified_reads",
+          "name": "classified_reads",
+          "dtype": "int",
+          "description": "reads labeled classified"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "read records in output"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def kraken2_classify(fastq='', fastq_r2=None, db_path='', confidence=0.0, threads=4, out_report='kraken_report.txt', out_output='kraken_output.txt'):\n    '''Classify reads with Kraken2 against a user-supplied database.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    use_pair = bool(fastq_r2) and fastq_r2 != 'none'\n    if use_pair and not os.path.isfile(fastq_r2):\n        raise ValueError('fastq_r2 is not a file: ' + str(fastq_r2))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Kraken2 database directory: ' + str(db_path) + '. Download a prebuilt index or build one with kraken2-build before running classification.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    confidence = float(confidence)\n    if confidence < 0 or confidence > 1:\n        raise ValueError('confidence must be between 0 and 1')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_report or not out_output:\n        raise ValueError('out_report and out_output are required')\n    exe = shutil.which('kraken2')\n    if exe is None:\n        raise ValueError('kraken2 executable not found on PATH. Install the metagenomics environment before running this node.')\n    report_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_report)\n    output_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_output)\n    cmd = [exe, '--db', db_path, '--report', report_path, '--output', output_path, '--threads', str(threads)]\n    if confidence > 0:\n        cmd.extend(['--confidence', str(confidence)])\n    if fastq.lower().endswith('.gz') or (use_pair and fastq_r2.lower().endswith('.gz')):\n        cmd.append('--gzip-compressed')\n    if use_pair:\n        cmd.extend(['--paired', fastq, fastq_r2])\n    else:\n        cmd.append(fastq)\n    progress(30, 'running kraken2')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('kraken2 failed: ' + tail) from exc\n    if not os.path.isfile(report_path) or not os.path.isfile(output_path):\n        raise ValueError('kraken2 completed but did not create both report and output files')\n    total_reads = 0\n    classified = 0\n    with open(output_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip():\n                continue\n            total_reads += 1\n            first = line.split(chr(9))[0]\n            if first == 'C' or line.startswith('C '):\n                classified += 1\n    progress(100, 'kraken2 complete')\n    result = {'report': report_path, 'output': output_path, 'classified_reads': int(classified), 'total_reads': int(total_reads)}\n    print(result)\n    return result\n",
+        "function_name": "kraken2_classify",
+        "confidence": 0.2,
+        "threads": 2,
+        "out_report": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/disease_2_report.txt",
+        "out_output": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/disease_2_output.txt"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "Kraken2: Classify",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "bracken_disease_2",
+      "ref": "custom:node_mg0003",
+      "kind": "script",
+      "title": "Bracken: Abundance",
+      "label": "Bracken: Abundance",
+      "origin": "custom:node_mg0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "kraken_report",
+          "name": "kraken_report",
+          "dtype": "file",
+          "description": "input Kraken report",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Bracken/Kraken database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "read_length",
+          "name": "read_length",
+          "dtype": "int",
+          "description": "read length used for Bracken distributions",
+          "role": "param"
+        },
+        {
+          "id": "level",
+          "name": "level",
+          "dtype": "string",
+          "description": "taxonomic level D/K/P/C/O/F/G/S",
+          "role": "param"
+        },
+        {
+          "id": "threshold",
+          "name": "threshold",
+          "dtype": "int",
+          "description": "minimum reads required before re-estimation",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "Bracken output table name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "Bracken abundance table"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "data rows in abundance table"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def bracken_abund(kraken_report='', db_path='', read_length=100, level='S', threshold=10, out_table='bracken_abundance.txt'):\n    '''Run Bracken abundance re-estimation on a Kraken report.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not kraken_report or not os.path.isfile(kraken_report):\n        raise ValueError('kraken_report is not a file: ' + str(kraken_report))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Bracken/Kraken database directory: ' + str(db_path) + '. Build it with kraken2-build plus bracken-build before running this node.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    read_length = int(read_length)\n    if read_length < 20:\n        raise ValueError('read_length must be at least 20')\n    kmer_distrib = os.path.join(db_path, 'database' + str(read_length) + 'mers.kmer_distrib')\n    if not os.path.isfile(kmer_distrib):\n        raise ValueError('Bracken distribution file missing for this read length: ' + kmer_distrib + '. Run bracken-build with matching read length or choose a supported -r value.')\n    level = str(level).upper()\n    if level not in ('D', 'K', 'P', 'C', 'O', 'F', 'G', 'S'):\n        raise ValueError('level must be one of D,K,P,C,O,F,G,S')\n    threshold = int(threshold)\n    if threshold < 0:\n        raise ValueError('threshold must be nonnegative')\n    if not out_table:\n        raise ValueError('out_table is required')\n    exe = shutil.which('bracken')\n    if exe is None:\n        raise ValueError('bracken executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    cmd = [exe, '-d', db_path, '-i', kraken_report, '-o', out_path, '-r', str(read_length), '-l', level, '-t', str(threshold)]\n    progress(35, 'running bracken')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('bracken failed: ' + tail) from exc\n    if not os.path.isfile(out_path):\n        raise ValueError('bracken completed but did not create the output table')\n    n_lines = 0\n    with open(out_path, errors='replace') as handle:\n        for line in handle:\n            if line.strip():\n                n_lines += 1\n    n_taxa = max(n_lines - 1, 0)\n    progress(100, 'bracken complete')\n    result = {'table': out_path, 'n_taxa': int(n_taxa)}\n    print(result)\n    return result\n",
+        "function_name": "bracken_abund",
+        "read_length": 100,
+        "level": "genus",
+        "threshold": 10,
+        "out_table": "~/workspace/data/metagenomics-demo/results/medium/T0581/bracken/disease_2.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "Bracken: Abundance",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "fastqc_control_1",
+      "ref": "custom:node_mg0001",
+      "kind": "script",
+      "title": "FastQC: Run",
+      "label": "FastQC: Run",
+      "origin": "custom:node_mg0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input FASTQ or FASTQ.GZ file",
+          "role": "data"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "FastQC output directory name",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "parsed summary CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "html",
+          "name": "html",
+          "dtype": "file",
+          "description": "FastQC HTML report"
+        },
+        {
+          "id": "zip",
+          "name": "zip",
+          "dtype": "file",
+          "description": "FastQC ZIP archive"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "parsed module summary CSV"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total sequences reported by FastQC"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def fastqc_run(fastq='', out_dir='fastqc_out', out_summary='fastqc_summary.csv'):\n    '''Run FastQC and parse its summary output.'''\n    import os\n    import csv\n    import glob\n    import zipfile\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not out_dir or not out_summary:\n        raise ValueError('out_dir and out_summary are required')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    out_summary_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_summary)\n    os.makedirs(out_dir_path, exist_ok=True)\n    exe = shutil.which('fastqc')\n    if exe is None:\n        raise ValueError('fastqc executable not found on PATH. Install the metagenomics environment before running this node.')\n    cmd = [exe, '--outdir', out_dir_path, fastq]\n    progress(30, 'running FastQC')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('fastqc failed: ' + tail) from exc\n    zips = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.zip')))\n    if not zips:\n        raise ValueError('FastQC completed but no *_fastqc.zip artifact was produced')\n    zip_path = zips[0]\n    html_path = zip_path[:-4] + '.html'\n    if not os.path.isfile(html_path):\n        candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.html')))\n        if candidates:\n            html_path = candidates[0]\n        else:\n            raise ValueError('FastQC zip exists but matching HTML report is missing')\n\n    rows = []\n    n_reads = 0\n    with zipfile.ZipFile(zip_path) as zf:\n        names = zf.namelist()\n        summary_names = [n for n in names if n.endswith('/summary.txt') or n == 'summary.txt']\n        data_names = [n for n in names if n.endswith('/fastqc_data.txt') or n == 'fastqc_data.txt']\n        if not summary_names:\n            raise ValueError('summary.txt missing inside FastQC zip')\n        summary_text = zf.read(summary_names[0]).decode('utf-8', errors='replace')\n        for line in summary_text.splitlines():\n            parts = line.split(chr(9))\n            if len(parts) >= 3:\n                rows.append({'status': parts[0], 'module': parts[1], 'file': parts[2]})\n        if data_names:\n            data_text = zf.read(data_names[0]).decode('utf-8', errors='replace')\n            for line in data_text.splitlines():\n                if line.startswith('Total Sequences'):\n                    parts = line.split(chr(9))\n                    if len(parts) >= 2:\n                        try:\n                            n_reads = int(float(parts[1]))\n                        except ValueError:\n                            n_reads = 0\n                    break\n    if not rows:\n        raise ValueError('FastQC summary.txt contained no parseable module rows')\n    with open(out_summary_path, 'w', newline='') as handle:\n        writer = csv.DictWriter(handle, fieldnames=['status', 'module', 'file'])\n        writer.writeheader()\n        writer.writerows(rows)\n    progress(100, 'FastQC complete')\n    result = {'html': html_path, 'zip': zip_path, 'summary_table': out_summary_path, 'n_reads': int(n_reads)}\n    print(result)\n    return result\n",
+        "function_name": "fastqc_run",
+        "out_dir": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/control_1",
+        "out_summary": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/control_1/summary.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 0
+      },
+      "desc": "FastQC: Run",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "kraken_control_1",
+      "ref": "custom:node_mg0002",
+      "kind": "script",
+      "title": "Kraken2: Classify",
+      "label": "Kraken2: Classify",
+      "origin": "custom:node_mg0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "forward or single-end FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "optional reverse FASTQ; leave unset for single-end",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Kraken2 database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "confidence",
+          "name": "confidence",
+          "dtype": "float",
+          "description": "Kraken2 confidence score 0-1",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "classification threads",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "Kraken report output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_output",
+          "name": "out_output",
+          "dtype": "file",
+          "description": "read-level output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "Kraken2 report"
+        },
+        {
+          "id": "output",
+          "name": "output",
+          "dtype": "file",
+          "description": "read-level classifications"
+        },
+        {
+          "id": "classified_reads",
+          "name": "classified_reads",
+          "dtype": "int",
+          "description": "reads labeled classified"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "read records in output"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def kraken2_classify(fastq='', fastq_r2=None, db_path='', confidence=0.0, threads=4, out_report='kraken_report.txt', out_output='kraken_output.txt'):\n    '''Classify reads with Kraken2 against a user-supplied database.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    use_pair = bool(fastq_r2) and fastq_r2 != 'none'\n    if use_pair and not os.path.isfile(fastq_r2):\n        raise ValueError('fastq_r2 is not a file: ' + str(fastq_r2))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Kraken2 database directory: ' + str(db_path) + '. Download a prebuilt index or build one with kraken2-build before running classification.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    confidence = float(confidence)\n    if confidence < 0 or confidence > 1:\n        raise ValueError('confidence must be between 0 and 1')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_report or not out_output:\n        raise ValueError('out_report and out_output are required')\n    exe = shutil.which('kraken2')\n    if exe is None:\n        raise ValueError('kraken2 executable not found on PATH. Install the metagenomics environment before running this node.')\n    report_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_report)\n    output_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_output)\n    cmd = [exe, '--db', db_path, '--report', report_path, '--output', output_path, '--threads', str(threads)]\n    if confidence > 0:\n        cmd.extend(['--confidence', str(confidence)])\n    if fastq.lower().endswith('.gz') or (use_pair and fastq_r2.lower().endswith('.gz')):\n        cmd.append('--gzip-compressed')\n    if use_pair:\n        cmd.extend(['--paired', fastq, fastq_r2])\n    else:\n        cmd.append(fastq)\n    progress(30, 'running kraken2')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('kraken2 failed: ' + tail) from exc\n    if not os.path.isfile(report_path) or not os.path.isfile(output_path):\n        raise ValueError('kraken2 completed but did not create both report and output files')\n    total_reads = 0\n    classified = 0\n    with open(output_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip():\n                continue\n            total_reads += 1\n            first = line.split(chr(9))[0]\n            if first == 'C' or line.startswith('C '):\n                classified += 1\n    progress(100, 'kraken2 complete')\n    result = {'report': report_path, 'output': output_path, 'classified_reads': int(classified), 'total_reads': int(total_reads)}\n    print(result)\n    return result\n",
+        "function_name": "kraken2_classify",
+        "confidence": 0.2,
+        "threads": 2,
+        "out_report": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/control_1_report.txt",
+        "out_output": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/control_1_output.txt"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2400,
+        "y": 0
+      },
+      "desc": "Kraken2: Classify",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "bracken_control_1",
+      "ref": "custom:node_mg0003",
+      "kind": "script",
+      "title": "Bracken: Abundance",
+      "label": "Bracken: Abundance",
+      "origin": "custom:node_mg0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "kraken_report",
+          "name": "kraken_report",
+          "dtype": "file",
+          "description": "input Kraken report",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Bracken/Kraken database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "read_length",
+          "name": "read_length",
+          "dtype": "int",
+          "description": "read length used for Bracken distributions",
+          "role": "param"
+        },
+        {
+          "id": "level",
+          "name": "level",
+          "dtype": "string",
+          "description": "taxonomic level D/K/P/C/O/F/G/S",
+          "role": "param"
+        },
+        {
+          "id": "threshold",
+          "name": "threshold",
+          "dtype": "int",
+          "description": "minimum reads required before re-estimation",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "Bracken output table name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "Bracken abundance table"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "data rows in abundance table"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def bracken_abund(kraken_report='', db_path='', read_length=100, level='S', threshold=10, out_table='bracken_abundance.txt'):\n    '''Run Bracken abundance re-estimation on a Kraken report.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not kraken_report or not os.path.isfile(kraken_report):\n        raise ValueError('kraken_report is not a file: ' + str(kraken_report))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Bracken/Kraken database directory: ' + str(db_path) + '. Build it with kraken2-build plus bracken-build before running this node.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    read_length = int(read_length)\n    if read_length < 20:\n        raise ValueError('read_length must be at least 20')\n    kmer_distrib = os.path.join(db_path, 'database' + str(read_length) + 'mers.kmer_distrib')\n    if not os.path.isfile(kmer_distrib):\n        raise ValueError('Bracken distribution file missing for this read length: ' + kmer_distrib + '. Run bracken-build with matching read length or choose a supported -r value.')\n    level = str(level).upper()\n    if level not in ('D', 'K', 'P', 'C', 'O', 'F', 'G', 'S'):\n        raise ValueError('level must be one of D,K,P,C,O,F,G,S')\n    threshold = int(threshold)\n    if threshold < 0:\n        raise ValueError('threshold must be nonnegative')\n    if not out_table:\n        raise ValueError('out_table is required')\n    exe = shutil.which('bracken')\n    if exe is None:\n        raise ValueError('bracken executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    cmd = [exe, '-d', db_path, '-i', kraken_report, '-o', out_path, '-r', str(read_length), '-l', level, '-t', str(threshold)]\n    progress(35, 'running bracken')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('bracken failed: ' + tail) from exc\n    if not os.path.isfile(out_path):\n        raise ValueError('bracken completed but did not create the output table')\n    n_lines = 0\n    with open(out_path, errors='replace') as handle:\n        for line in handle:\n            if line.strip():\n                n_lines += 1\n    n_taxa = max(n_lines - 1, 0)\n    progress(100, 'bracken complete')\n    result = {'table': out_path, 'n_taxa': int(n_taxa)}\n    print(result)\n    return result\n",
+        "function_name": "bracken_abund",
+        "read_length": 100,
+        "level": "genus",
+        "threshold": 10,
+        "out_table": "~/workspace/data/metagenomics-demo/results/medium/T0581/bracken/control_1.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2700,
+        "y": 0
+      },
+      "desc": "Bracken: Abundance",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "fastqc_control_2",
+      "ref": "custom:node_mg0001",
+      "kind": "script",
+      "title": "FastQC: Run",
+      "label": "FastQC: Run",
+      "origin": "custom:node_mg0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "input FASTQ or FASTQ.GZ file",
+          "role": "data"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "FastQC output directory name",
+          "role": "sink"
+        },
+        {
+          "id": "out_summary",
+          "name": "out_summary",
+          "dtype": "file",
+          "description": "parsed summary CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "html",
+          "name": "html",
+          "dtype": "file",
+          "description": "FastQC HTML report"
+        },
+        {
+          "id": "zip",
+          "name": "zip",
+          "dtype": "file",
+          "description": "FastQC ZIP archive"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "parsed module summary CSV"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total sequences reported by FastQC"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def fastqc_run(fastq='', out_dir='fastqc_out', out_summary='fastqc_summary.csv'):\n    '''Run FastQC and parse its summary output.'''\n    import os\n    import csv\n    import glob\n    import zipfile\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    if not out_dir or not out_summary:\n        raise ValueError('out_dir and out_summary are required')\n    out_dir_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_dir)\n    out_summary_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_summary)\n    os.makedirs(out_dir_path, exist_ok=True)\n    exe = shutil.which('fastqc')\n    if exe is None:\n        raise ValueError('fastqc executable not found on PATH. Install the metagenomics environment before running this node.')\n    cmd = [exe, '--outdir', out_dir_path, fastq]\n    progress(30, 'running FastQC')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('fastqc failed: ' + tail) from exc\n    zips = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.zip')))\n    if not zips:\n        raise ValueError('FastQC completed but no *_fastqc.zip artifact was produced')\n    zip_path = zips[0]\n    html_path = zip_path[:-4] + '.html'\n    if not os.path.isfile(html_path):\n        candidates = sorted(glob.glob(os.path.join(out_dir_path, '*_fastqc.html')))\n        if candidates:\n            html_path = candidates[0]\n        else:\n            raise ValueError('FastQC zip exists but matching HTML report is missing')\n\n    rows = []\n    n_reads = 0\n    with zipfile.ZipFile(zip_path) as zf:\n        names = zf.namelist()\n        summary_names = [n for n in names if n.endswith('/summary.txt') or n == 'summary.txt']\n        data_names = [n for n in names if n.endswith('/fastqc_data.txt') or n == 'fastqc_data.txt']\n        if not summary_names:\n            raise ValueError('summary.txt missing inside FastQC zip')\n        summary_text = zf.read(summary_names[0]).decode('utf-8', errors='replace')\n        for line in summary_text.splitlines():\n            parts = line.split(chr(9))\n            if len(parts) >= 3:\n                rows.append({'status': parts[0], 'module': parts[1], 'file': parts[2]})\n        if data_names:\n            data_text = zf.read(data_names[0]).decode('utf-8', errors='replace')\n            for line in data_text.splitlines():\n                if line.startswith('Total Sequences'):\n                    parts = line.split(chr(9))\n                    if len(parts) >= 2:\n                        try:\n                            n_reads = int(float(parts[1]))\n                        except ValueError:\n                            n_reads = 0\n                    break\n    if not rows:\n        raise ValueError('FastQC summary.txt contained no parseable module rows')\n    with open(out_summary_path, 'w', newline='') as handle:\n        writer = csv.DictWriter(handle, fieldnames=['status', 'module', 'file'])\n        writer.writeheader()\n        writer.writerows(rows)\n    progress(100, 'FastQC complete')\n    result = {'html': html_path, 'zip': zip_path, 'summary_table': out_summary_path, 'n_reads': int(n_reads)}\n    print(result)\n    return result\n",
+        "function_name": "fastqc_run",
+        "out_dir": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/control_2",
+        "out_summary": "~/workspace/data/metagenomics-demo/results/medium/T0581/fastqc/control_2/summary.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3000,
+        "y": 0
+      },
+      "desc": "FastQC: Run",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "kraken_control_2",
+      "ref": "custom:node_mg0002",
+      "kind": "script",
+      "title": "Kraken2: Classify",
+      "label": "Kraken2: Classify",
+      "origin": "custom:node_mg0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "forward or single-end FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "optional reverse FASTQ; leave unset for single-end",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Kraken2 database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "confidence",
+          "name": "confidence",
+          "dtype": "float",
+          "description": "Kraken2 confidence score 0-1",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "classification threads",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "Kraken report output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_output",
+          "name": "out_output",
+          "dtype": "file",
+          "description": "read-level output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "Kraken2 report"
+        },
+        {
+          "id": "output",
+          "name": "output",
+          "dtype": "file",
+          "description": "read-level classifications"
+        },
+        {
+          "id": "classified_reads",
+          "name": "classified_reads",
+          "dtype": "int",
+          "description": "reads labeled classified"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "read records in output"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def kraken2_classify(fastq='', fastq_r2=None, db_path='', confidence=0.0, threads=4, out_report='kraken_report.txt', out_output='kraken_output.txt'):\n    '''Classify reads with Kraken2 against a user-supplied database.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not fastq or not os.path.isfile(fastq):\n        raise ValueError('fastq is not a file: ' + str(fastq))\n    use_pair = bool(fastq_r2) and fastq_r2 != 'none'\n    if use_pair and not os.path.isfile(fastq_r2):\n        raise ValueError('fastq_r2 is not a file: ' + str(fastq_r2))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Kraken2 database directory: ' + str(db_path) + '. Download a prebuilt index or build one with kraken2-build before running classification.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    confidence = float(confidence)\n    if confidence < 0 or confidence > 1:\n        raise ValueError('confidence must be between 0 and 1')\n    threads = int(threads)\n    if threads < 1:\n        raise ValueError('threads must be at least 1')\n    if not out_report or not out_output:\n        raise ValueError('out_report and out_output are required')\n    exe = shutil.which('kraken2')\n    if exe is None:\n        raise ValueError('kraken2 executable not found on PATH. Install the metagenomics environment before running this node.')\n    report_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_report)\n    output_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_output)\n    cmd = [exe, '--db', db_path, '--report', report_path, '--output', output_path, '--threads', str(threads)]\n    if confidence > 0:\n        cmd.extend(['--confidence', str(confidence)])\n    if fastq.lower().endswith('.gz') or (use_pair and fastq_r2.lower().endswith('.gz')):\n        cmd.append('--gzip-compressed')\n    if use_pair:\n        cmd.extend(['--paired', fastq, fastq_r2])\n    else:\n        cmd.append(fastq)\n    progress(30, 'running kraken2')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('kraken2 failed: ' + tail) from exc\n    if not os.path.isfile(report_path) or not os.path.isfile(output_path):\n        raise ValueError('kraken2 completed but did not create both report and output files')\n    total_reads = 0\n    classified = 0\n    with open(output_path, errors='replace') as handle:\n        for line in handle:\n            if not line.strip():\n                continue\n            total_reads += 1\n            first = line.split(chr(9))[0]\n            if first == 'C' or line.startswith('C '):\n                classified += 1\n    progress(100, 'kraken2 complete')\n    result = {'report': report_path, 'output': output_path, 'classified_reads': int(classified), 'total_reads': int(total_reads)}\n    print(result)\n    return result\n",
+        "function_name": "kraken2_classify",
+        "confidence": 0.2,
+        "threads": 2,
+        "out_report": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/control_2_report.txt",
+        "out_output": "~/workspace/data/metagenomics-demo/results/medium/T0581/kraken2/control_2_output.txt"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3300,
+        "y": 0
+      },
+      "desc": "Kraken2: Classify",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "bracken_control_2",
+      "ref": "custom:node_mg0003",
+      "kind": "script",
+      "title": "Bracken: Abundance",
+      "label": "Bracken: Abundance",
+      "origin": "custom:node_mg0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "kraken_report",
+          "name": "kraken_report",
+          "dtype": "file",
+          "description": "input Kraken report",
+          "role": "data"
+        },
+        {
+          "id": "db_path",
+          "name": "db_path",
+          "dtype": "file",
+          "description": "Bracken/Kraken database directory; not bundled",
+          "role": "data"
+        },
+        {
+          "id": "read_length",
+          "name": "read_length",
+          "dtype": "int",
+          "description": "read length used for Bracken distributions",
+          "role": "param"
+        },
+        {
+          "id": "level",
+          "name": "level",
+          "dtype": "string",
+          "description": "taxonomic level D/K/P/C/O/F/G/S",
+          "role": "param"
+        },
+        {
+          "id": "threshold",
+          "name": "threshold",
+          "dtype": "int",
+          "description": "minimum reads required before re-estimation",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "Bracken output table name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "Bracken abundance table"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "data rows in abundance table"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def bracken_abund(kraken_report='', db_path='', read_length=100, level='S', threshold=10, out_table='bracken_abundance.txt'):\n    '''Run Bracken abundance re-estimation on a Kraken report.'''\n    import os\n    import shutil\n    import subprocess\n\n    progress(5, 'validating inputs')\n    if not kraken_report or not os.path.isfile(kraken_report):\n        raise ValueError('kraken_report is not a file: ' + str(kraken_report))\n    if not db_path or not os.path.isdir(db_path):\n        raise ValueError('db_path is not a Bracken/Kraken database directory: ' + str(db_path) + '. Build it with kraken2-build plus bracken-build before running this node.')\n    required = ['hash.k2d', 'opts.k2d', 'taxo.k2d']\n    missing = [name for name in required if not os.path.isfile(os.path.join(db_path, name))]\n    if missing:\n        raise ValueError('db_path does not look like a complete Kraken2 database; missing: ' + ', '.join(missing))\n    read_length = int(read_length)\n    if read_length < 20:\n        raise ValueError('read_length must be at least 20')\n    kmer_distrib = os.path.join(db_path, 'database' + str(read_length) + 'mers.kmer_distrib')\n    if not os.path.isfile(kmer_distrib):\n        raise ValueError('Bracken distribution file missing for this read length: ' + kmer_distrib + '. Run bracken-build with matching read length or choose a supported -r value.')\n    level = str(level).upper()\n    if level not in ('D', 'K', 'P', 'C', 'O', 'F', 'G', 'S'):\n        raise ValueError('level must be one of D,K,P,C,O,F,G,S')\n    threshold = int(threshold)\n    if threshold < 0:\n        raise ValueError('threshold must be nonnegative')\n    if not out_table:\n        raise ValueError('out_table is required')\n    exe = shutil.which('bracken')\n    if exe is None:\n        raise ValueError('bracken executable not found on PATH. Install the metagenomics environment before running this node.')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    cmd = [exe, '-d', db_path, '-i', kraken_report, '-o', out_path, '-r', str(read_length), '-l', level, '-t', str(threshold)]\n    progress(35, 'running bracken')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '').strip()[-1200:]\n        raise ValueError('bracken failed: ' + tail) from exc\n    if not os.path.isfile(out_path):\n        raise ValueError('bracken completed but did not create the output table')\n    n_lines = 0\n    with open(out_path, errors='replace') as handle:\n        for line in handle:\n            if line.strip():\n                n_lines += 1\n    n_taxa = max(n_lines - 1, 0)\n    progress(100, 'bracken complete')\n    result = {'table': out_path, 'n_taxa': int(n_taxa)}\n    print(result)\n    return result\n",
+        "function_name": "bracken_abund",
+        "read_length": 100,
+        "level": "genus",
+        "threshold": 10,
+        "out_table": "~/workspace/data/metagenomics-demo/results/medium/T0581/bracken/control_2.tsv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3600,
+        "y": 0
+      },
+      "desc": "Bracken: Abundance",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "merge",
+      "ref": "sys:script:python",
+      "title": "Merge Bracken Tables",
+      "desc": "Adapter: merge per-sample Bracken tables into one feature x sample wide table for diversity stats and group comparison",
+      "kind": "script",
+      "label": "Merge Bracken Tables",
+      "language": "python",
+      "in": [
+        {
+          "id": "b1",
+          "name": "b1",
+          "dtype": "any",
+          "description": "bracken table",
+          "role": "data"
+        },
+        {
+          "id": "b2",
+          "name": "b2",
+          "dtype": "any",
+          "description": "bracken table",
+          "role": "data"
+        },
+        {
+          "id": "b3",
+          "name": "b3",
+          "dtype": "any",
+          "description": "bracken table",
+          "role": "data"
+        },
+        {
+          "id": "b4",
+          "name": "b4",
+          "dtype": "any",
+          "description": "bracken table",
+          "role": "data"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "merged wide abundance table",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "merged",
+          "name": "merged",
+          "dtype": "file",
+          "description": "merged table path"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "taxon count"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample count"
+        }
+      ],
+      "params": {
+        "code": "def merge_bracken(b1='', b2='', b3='', b4='', out_table='bracken_merged.csv'):\n    import os, csv\n    paths = [str(p) for p in (b1, b2, b3, b4) if p and os.path.isfile(str(p))]\n    if len(paths) < 2:\n        raise ValueError('merge_bracken: need >=2 bracken tables, got %d' % len(paths))\n    def read_table(path):\n        rows = []\n        with open(path) as f:\n            header = None\n            for line in f:\n                line = line.rstrip('\n')\n                if not line: continue\n                parts = line.split('\t')\n                if header is None:\n                    header = parts\n                    continue\n                rows.append(parts)\n        return header, rows\n    h0, rows0 = read_table(paths[0])\n    # locate name + abundance columns\n    name_i = 0\n    for i, c in enumerate(h0):\n        if c.lower() in ('name', 'taxon', 'clade_name', 'feature'):\n            name_i = i; break\n    val_i = None\n    for i, c in enumerate(h0):\n        if c.lower() in ('new_est_reads', 'added_reads', 'fraction_total_reads', 'abundance'):\n            val_i = i; break\n    if val_i is None: val_i = len(h0) - 1\n    samples = []; counts = {}; order = []\n    for idx, p in enumerate(paths):\n        h, rows = read_table(p)\n        name = os.path.basename(p).replace('.bracken', '').replace('.csv', '').replace('.tsv', '')\n        if name in samples: name = '%s_%d' % (name, idx)\n        samples.append(name)\n        counts[name] = {}\n        for r in rows:\n            if len(r) <= max(name_i, val_i): continue\n            g = r[name_i]\n            if g not in order: order.append(g)\n            counts[name][g] = r[val_i]\n    os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)\n    with open(out_table, 'w', newline='') as f:\n        w = csv.writer(f, delimiter='\t')\n        w.writerow(['feature'] + samples)\n        for g in order:\n            w.writerow([g] + [counts[s].get(g, '0') for s in samples])\n    print('merged %d bracken tables -> %d taxa x %d samples -> %s' % (len(paths), len(order), len(samples), out_table))\n    return {'merged': out_table, 'n_taxa': len(order), 'n_samples': len(samples)}",
+        "function_name": "merge_bracken"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3900,
+        "y": 0
+      }
+    },
+    {
+      "id": "diversity",
+      "ref": "custom:node_mg0008",
+      "kind": "script",
+      "title": "MAG: Diversity Stats",
+      "label": "MAG: Diversity Stats",
+      "origin": "custom:node_mg0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "abundance_table",
+          "name": "abundance_table",
+          "dtype": "file",
+          "description": "feature-rows abundance table",
+          "role": "data"
+        },
+        {
+          "id": "metrics",
+          "name": "metrics",
+          "dtype": "string",
+          "description": "comma-separated shannon,simpson,richness,chao1",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "output alpha diversity CSV name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "per-sample diversity CSV"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "samples scored"
+        },
+        {
+          "id": "metrics_computed",
+          "name": "metrics_computed",
+          "dtype": "string",
+          "description": "metrics written"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def mag_diversity(abundance_table='', metrics='shannon,simpson,richness', out_table='mag_alpha_diversity.csv'):\n    '''Compute alpha diversity and richness for metagenomic abundance tables.'''\n    import os\n    import math\n    import pandas as pd\n\n    progress(5, 'validating inputs')\n    if not abundance_table or not os.path.isfile(abundance_table):\n        raise ValueError('abundance_table is not a file: ' + str(abundance_table))\n    if not out_table:\n        raise ValueError('out_table is required')\n    requested = []\n    for item in metrics.split(','):\n        item = item.strip().lower()\n        if item and item not in requested:\n            requested.append(item)\n    valid = ('shannon', 'simpson', 'richness', 'chao1')\n    for item in requested:\n        if item not in valid:\n            raise ValueError('unknown metric: ' + item + '. Valid metrics: shannon, simpson, richness, chao1')\n    if not requested:\n        raise ValueError('at least one metric is required')\n    df = pd.read_csv(abundance_table, sep=None, engine='python')\n    if len(df.columns) < 2:\n        raise ValueError('abundance_table must have one feature column and at least one sample column')\n    df = df.rename(columns={df.columns[0]: 'feature'})\n    numeric_cols = []\n    for col in df.columns[1:]:\n        vals = pd.to_numeric(df[col], errors='coerce')\n        if vals.notna().sum() > 0:\n            numeric_cols.append(col)\n    if not numeric_cols:\n        raise ValueError('no numeric sample columns found in abundance_table')\n    workdf = df[['feature'] + numeric_cols].copy()\n    for col in numeric_cols:\n        workdf[col] = pd.to_numeric(workdf[col], errors='coerce').fillna(0.0)\n    if (workdf[numeric_cols] < 0).any().any():\n        raise ValueError('negative abundance values are not valid for diversity statistics')\n\n    rows = []\n    for col in numeric_cols:\n        counts = [float(x) for x in workdf[col].tolist()]\n        total = float(sum(counts))\n        probs = []\n        for count in counts:\n            if count > 0 and total > 0:\n                probs.append(count / total)\n        nonzero = [count for count in counts if count > 0]\n        richness = len(nonzero)\n        row = {'sample': col}\n        if 'shannon' in requested:\n            row['shannon'] = float(-sum(p * math.log(p) for p in probs)) if probs else 0.0\n        if 'simpson' in requested:\n            row['simpson'] = float(1.0 - sum(p * p for p in probs)) if probs else 0.0\n        if 'richness' in requested:\n            row['richness'] = int(richness)\n        if 'chao1' in requested:\n            f1 = float(sum(1 for count in counts if count == 1))\n            f2 = float(sum(1 for count in counts if count == 2))\n            if f2 > 0:\n                chao = richness + (f1 * f1) / (2.0 * f2)\n            else:\n                chao = richness + (f1 * (f1 - 1.0)) / 2.0\n            row['chao1'] = float(chao)\n        rows.append(row)\n\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    pd.DataFrame(rows).to_csv(out_path, index=False)\n    progress(100, 'diversity stats complete')\n    result = {'table': out_path, 'n_samples': int(len(rows)), 'metrics_computed': ','.join(requested)}\n    print(result)\n    return result\n",
+        "function_name": "mag_diversity",
+        "metrics": "shannon,simpson,chao1",
+        "out_table": "~/workspace/data/metagenomics-demo/results/medium/T0581/diversity/alpha_diversity.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 4200,
+        "y": 0
+      },
+      "desc": "MAG: Diversity Stats",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "compare",
+      "ref": "custom:node_mg0009",
+      "kind": "script",
+      "title": "MAG: Compare Groups",
+      "label": "MAG: Compare Groups",
+      "origin": "custom:node_mg0009",
+      "language": "python",
+      "in": [
+        {
+          "id": "abundance_table",
+          "name": "abundance_table",
+          "dtype": "file",
+          "description": "feature-rows abundance table",
+          "role": "data"
+        },
+        {
+          "id": "metadata",
+          "name": "metadata",
+          "dtype": "file",
+          "description": "sample metadata CSV/TSV",
+          "role": "data"
+        },
+        {
+          "id": "group_col",
+          "name": "group_col",
+          "dtype": "string",
+          "description": "metadata grouping column",
+          "role": "param"
+        },
+        {
+          "id": "group_a",
+          "name": "group_a",
+          "dtype": "string",
+          "description": "numerator group or 'auto'",
+          "role": "param"
+        },
+        {
+          "id": "group_b",
+          "name": "group_b",
+          "dtype": "string",
+          "description": "denominator group or 'auto'",
+          "role": "param"
+        },
+        {
+          "id": "min_prevalence",
+          "name": "min_prevalence",
+          "dtype": "int",
+          "description": "minimum nonzero samples per feature",
+          "role": "param"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "comparison CSV name",
+          "role": "sink"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "volcano-style PNG name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "per-feature comparison CSV"
+        },
+        {
+          "id": "png",
+          "name": "png",
+          "dtype": "file",
+          "description": "volcano-style plot PNG"
+        },
+        {
+          "id": "n_taxa",
+          "name": "n_taxa",
+          "dtype": "int",
+          "description": "features tested"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "features passing FDR and effect-size cutoffs"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def mag_compare(abundance_table='', metadata='', group_col='group', group_a='auto', group_b='auto', min_prevalence=0, out_table='mag_compare.csv', out_png='mag_volcano.png'):\n    '''Compare feature abundance between two independent sample groups.'''\n    import os\n    import math\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use('Agg')\n    import matplotlib.pyplot as plt\n    from scipy.stats import mannwhitneyu\n\n    progress(5, 'validating inputs')\n    if not abundance_table or not os.path.isfile(abundance_table):\n        raise ValueError('abundance_table is not a file: ' + str(abundance_table))\n    if not metadata or not os.path.isfile(metadata):\n        raise ValueError('metadata is not a file: ' + str(metadata))\n    if not group_col:\n        raise ValueError('group_col is required')\n    min_prevalence = int(min_prevalence)\n    if min_prevalence < 0:\n        raise ValueError('min_prevalence must be nonnegative')\n    if not out_table or not out_png:\n        raise ValueError('out_table and out_png are required')\n\n    df = pd.read_csv(abundance_table, sep=None, engine='python')\n    if len(df.columns) < 2:\n        raise ValueError('abundance_table must have one feature column and at least one sample column')\n    df = df.rename(columns={df.columns[0]: 'feature'})\n    numeric_cols = []\n    for col in df.columns[1:]:\n        vals = pd.to_numeric(df[col], errors='coerce')\n        if vals.notna().sum() > 0:\n            numeric_cols.append(col)\n    if not numeric_cols:\n        raise ValueError('no numeric sample columns found in abundance_table')\n    workdf = df[['feature'] + numeric_cols].copy()\n    workdf['feature'] = workdf['feature'].astype(str)\n    for col in numeric_cols:\n        workdf[col] = pd.to_numeric(workdf[col], errors='coerce').fillna(0.0)\n    if (workdf[numeric_cols] < 0).any().any():\n        raise ValueError('negative abundance values are not valid for group comparison')\n\n    meta = pd.read_csv(metadata, sep=None, engine='python')\n    if len(meta) == 0 or len(meta.columns) < 2:\n        raise ValueError('metadata must contain sample IDs, a grouping column, and at least one row')\n    if 'sample' in meta.columns:\n        sample_col = 'sample'\n    elif 'sample_id' in meta.columns:\n        sample_col = 'sample_id'\n    else:\n        sample_col = meta.columns[0]\n    if group_col not in meta.columns:\n        raise ValueError('group_col not found in metadata: ' + group_col)\n    meta['_sample_key'] = meta[sample_col].astype(str)\n    table_samples = [str(c) for c in numeric_cols]\n    missing_meta = [s for s in table_samples if s not in set(meta['_sample_key'])]\n    if missing_meta:\n        raise ValueError('metadata is missing abundance-table sample(s): ' + ', '.join(missing_meta[:5]))\n    meta_sel = meta[meta['_sample_key'].isin(table_samples)].copy()\n    meta_sel['_group'] = meta_sel[group_col].astype(str)\n    unique_groups = sorted(set(meta_sel['_group']))\n    auto_a = group_a in ('', 'auto')\n    auto_b = group_b in ('', 'auto')\n    if auto_a and auto_b:\n        if len(unique_groups) != 2:\n            raise ValueError('exactly two metadata groups are required when group_a/group_b are auto; found: ' + ', '.join(unique_groups))\n        group_a = unique_groups[0]\n        group_b = unique_groups[1]\n    elif auto_a or auto_b:\n        raise ValueError('group_a and group_b must either both be auto or both be explicit')\n    if group_a not in unique_groups or group_b not in unique_groups:\n        raise ValueError('group_a or group_b is absent from metadata group column')\n    if group_a == group_b:\n        raise ValueError('group_a and group_b must be different')\n\n    samples_a = meta_sel[meta_sel['_group'] == group_a]['_sample_key'].tolist()\n    samples_b = meta_sel[meta_sel['_group'] == group_b]['_sample_key'].tolist()\n    samples_a = [s for s in samples_a if s in numeric_cols]\n    samples_b = [s for s in samples_b if s in numeric_cols]\n    if len(samples_a) < 2 or len(samples_b) < 2:\n        raise ValueError('at least two samples per group are required for Wilcoxon rank-sum comparison')\n    selected = samples_a + samples_b\n    prevalence = (workdf[selected] > 0).sum(axis=1)\n    workdf = workdf.loc[prevalence >= min_prevalence].copy()\n    if len(workdf) == 0:\n        raise ValueError('no features remain after min_prevalence filtering')\n\n    rel = workdf[selected].astype(float).copy()\n    for col in selected:\n        total = float(rel[col].sum())\n        if total > 0:\n            rel[col] = rel[col] / total\n    positives = []\n    for value in rel.to_numpy(dtype=float).flatten():\n        if value > 0:\n            positives.append(float(value))\n    pseudo = min(positives) / 2.0 if positives else 1e-9\n\n    rows = []\n    for ridx in range(len(workdf)):\n        taxon = str(workdf.iloc[ridx]['feature'])\n        aval = [float(x) for x in rel.iloc[ridx][samples_a].tolist()]\n        bval = [float(x) for x in rel.iloc[ridx][samples_b].tolist()]\n        try:\n            test = mannwhitneyu(aval, bval, alternative='two-sided')\n            pval = float(test.pvalue)\n            statistic = float(test.statistic)\n        except Exception as exc:\n            raise ValueError('Wilcoxon rank-sum failed for feature ' + taxon + ': ' + str(exc)) from exc\n        mean_a = float(sum(aval) / len(aval))\n        mean_b = float(sum(bval) / len(bval))\n        log2fc = float(math.log((mean_a + pseudo) / (mean_b + pseudo), 2))\n        rows.append({'taxon': taxon, 'group_a': group_a, 'group_b': group_b, 'mean_group_a': mean_a, 'mean_group_b': mean_b, 'log2_fc': log2fc, 'statistic': statistic, 'pvalue': pval})\n\n    m = len(rows)\n    pvals = [row['pvalue'] for row in rows]\n    order = sorted(range(m), key=lambda i: pvals[i])\n    adj = [1.0 for _ in range(m)]\n    running = 1.0\n    for reverse_rank, idx in enumerate(reversed(order)):\n        rank = m - reverse_rank\n        value = pvals[idx] * m / float(rank)\n        if value < running:\n            running = value\n        adj[idx] = min(1.0, running)\n    for idx, row in enumerate(rows):\n        row['padj'] = float(adj[idx])\n        row['significant'] = bool(adj[idx] < 0.05 and abs(row['log2_fc']) >= 1.0)\n    rows = sorted(rows, key=lambda r: (r['pvalue'], -abs(r['log2_fc'])))\n    outdf = pd.DataFrame(rows)\n\n    progress(70, 'drawing volcano plot')\n    x = outdf['log2_fc'].to_numpy(dtype=float).copy()\n    y = -np.log10(np.maximum(outdf['padj'].to_numpy(dtype=float), 1e-300))\n    sig = (outdf['padj'].to_numpy(dtype=float) < 0.05) & (np.abs(x) >= 1.0)\n    fig, ax = plt.subplots(figsize=(5.8, 4.8))\n    ax.scatter(x[~sig], y[~sig], s=28, color='#4C78A8', alpha=0.75, label='not significant')\n    if sig.any():\n        ax.scatter(x[sig], y[sig], s=34, color='#D62728', alpha=0.9, label='FDR<0.05 and |log2FC|>=1')\n    ax.axvline(0, color='grey', linewidth=0.7)\n    ax.set_xlabel('log2 fold-change: ' + group_a + ' / ' + group_b)\n    ax.set_ylabel('-log10(BH adjusted p)')\n    ax.set_title('Group comparison')\n    ax.legend(frameon=False, fontsize=8)\n    fig.tight_layout()\n\n    out_table_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_table)\n    out_png_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_png)\n    outdf.to_csv(out_table_path, index=False)\n    fig.savefig(out_png_path, dpi=180, bbox_inches='tight')\n    display(fig)\n    plt.close(fig)\n    progress(100, 'group comparison complete')\n    result = {'table': out_table_path, 'png': out_png_path, 'n_taxa': int(len(outdf)), 'n_significant': int(sig.sum())}\n    print(result)\n    return result\n",
+        "function_name": "mag_compare",
+        "group_col": "group",
+        "group_a": "disease",
+        "group_b": "control",
+        "min_prevalence": 2,
+        "out_table": "~/workspace/data/metagenomics-demo/results/medium/T0581/compare/group_compare.csv",
+        "out_png": "~/workspace/data/metagenomics-demo/results/medium/T0581/compare/volcano.png"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 4500,
+        "y": 0
+      },
+      "desc": "MAG: Compare Groups",
+      "env": {
+        "python": "~/envs/metagenomics-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "disease_1_in.value",
+      "to": "fastqc_disease_1.fastq"
+    },
+    {
+      "from": "disease_1_in.value",
+      "to": "kraken_disease_1.fastq"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "kraken_disease_1.db_path"
+    },
+    {
+      "from": "kraken_disease_1.report",
+      "to": "bracken_disease_1.kraken_report"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "bracken_disease_1.db_path"
+    },
+    {
+      "from": "disease_2_in.value",
+      "to": "fastqc_disease_2.fastq"
+    },
+    {
+      "from": "disease_2_in.value",
+      "to": "kraken_disease_2.fastq"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "kraken_disease_2.db_path"
+    },
+    {
+      "from": "kraken_disease_2.report",
+      "to": "bracken_disease_2.kraken_report"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "bracken_disease_2.db_path"
+    },
+    {
+      "from": "control_1_in.value",
+      "to": "fastqc_control_1.fastq"
+    },
+    {
+      "from": "control_1_in.value",
+      "to": "kraken_control_1.fastq"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "kraken_control_1.db_path"
+    },
+    {
+      "from": "kraken_control_1.report",
+      "to": "bracken_control_1.kraken_report"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "bracken_control_1.db_path"
+    },
+    {
+      "from": "control_2_in.value",
+      "to": "fastqc_control_2.fastq"
+    },
+    {
+      "from": "control_2_in.value",
+      "to": "kraken_control_2.fastq"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "kraken_control_2.db_path"
+    },
+    {
+      "from": "kraken_control_2.report",
+      "to": "bracken_control_2.kraken_report"
+    },
+    {
+      "from": "kdb_in.value",
+      "to": "bracken_control_2.db_path"
+    },
+    {
+      "from": "bracken_disease_1.table",
+      "to": "merge.b1"
+    },
+    {
+      "from": "bracken_disease_2.table",
+      "to": "merge.b2"
+    },
+    {
+      "from": "bracken_control_1.table",
+      "to": "merge.b3"
+    },
+    {
+      "from": "bracken_control_2.table",
+      "to": "merge.b4"
+    },
+    {
+      "from": "merge.merged",
+      "to": "diversity.abundance_table"
+    },
+    {
+      "from": "merge.merged",
+      "to": "compare.abundance_table"
+    },
+    {
+      "from": "meta_in.value",
+      "to": "compare.metadata"
+    }
+  ]
+}

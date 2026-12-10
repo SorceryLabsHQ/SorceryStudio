@@ -1,0 +1,1069 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_b1e4c05ecf7b453f",
+  "name": "cr-m0765-crispr-screen-analysis-count-to-hit-calling",
+  "meta": {
+    "created": "2026-12-06T02:37:04.000Z",
+    "modified": "2026-12-06T02:37:04.000Z",
+    "author": "",
+    "tags": [
+      "crispr",
+      "screen",
+      "mageck",
+      "qc",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "ctrl_1_in",
+      "ref": "sys:data:string",
+      "title": "ctrl_1.fastq",
+      "desc": "Input: sgRNA sequencing reads for ctrl_1",
+      "kind": "tool",
+      "label": "ctrl_1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/ctrl_1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_2_in",
+      "ref": "sys:data:string",
+      "title": "ctrl_2.fastq",
+      "desc": "Input: sgRNA sequencing reads for ctrl_2",
+      "kind": "tool",
+      "label": "ctrl_2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/ctrl_2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_1_in",
+      "ref": "sys:data:string",
+      "title": "treat_1.fastq",
+      "desc": "Input: sgRNA sequencing reads for treat_1",
+      "kind": "tool",
+      "label": "treat_1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/treat_1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_2_in",
+      "ref": "sys:data:string",
+      "title": "treat_2.fastq",
+      "desc": "Input: sgRNA sequencing reads for treat_2",
+      "kind": "tool",
+      "label": "treat_2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/treat_2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_lib",
+      "ref": "sys:data:string",
+      "title": "library.tsv",
+      "desc": "Input: sgRNA library (sgRNA, sequence, gene; 200 guides x 100 genes)",
+      "kind": "tool",
+      "label": "library.tsv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/library.tsv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_ess",
+      "ref": "sys:data:string",
+      "title": "essentials.txt",
+      "desc": "Input: known essential-gene list for QC recovery check",
+      "kind": "tool",
+      "label": "essentials.txt",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/crispr-demo/essentials.txt"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "count_ctrl_1",
+      "ref": "custom:node_cr0001",
+      "kind": "script",
+      "title": "MAGeCK: Count",
+      "label": "MAGeCK: Count",
+      "origin": "custom:node_cr0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "single-end FASTQ; leave empty when using paired inputs",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r1",
+          "name": "fastq_r1",
+          "dtype": "file",
+          "description": "paired-end R1 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "paired-end R2 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "library",
+          "name": "library",
+          "dtype": "file",
+          "description": "MAGeCK sgRNA library TSV: guide id, sequence, gene",
+          "role": "data"
+        },
+        {
+          "id": "sample_label",
+          "name": "sample_label",
+          "dtype": "string",
+          "description": "sample label written into the count table",
+          "role": "param"
+        },
+        {
+          "id": "trim5",
+          "name": "trim5",
+          "dtype": "int",
+          "description": "bases to trim from the 5 prime end before guide matching",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix; MAGeCK appends .count.txt and .countsummary.txt",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "file",
+          "description": "MAGeCK count matrix path"
+        },
+        {
+          "id": "count_summary",
+          "name": "count_summary",
+          "dtype": "file",
+          "description": "MAGeCK countsummary QC path"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total reads reported by MAGeCK, or zero when unavailable"
+        },
+        {
+          "id": "zero_fraction",
+          "name": "zero_fraction",
+          "dtype": "float",
+          "description": "fraction of library guides with zero count in the first sample"
+        }
+      ],
+      "params": {
+        "code": "def mageck_count(fastq='', fastq_r1='', fastq_r2='', library='', sample_label='sample', trim5=0, out_prefix='mageck_count'):\n    '''Count sgRNA reads with MAGeCK count and return count/QC file paths.'''\n    import os\n    import shutil\n    import subprocess\n    import pandas as pd\n\n    if not library or not os.path.isfile(library):\n        raise ValueError(f'library is required and must be an existing MAGeCK library file: {library}')\n    use_single = bool(fastq)\n    use_pair = bool(fastq_r1 or fastq_r2)\n    if use_single and use_pair:\n        raise ValueError('provide either fastq or fastq_r1/fastq_r2, not both')\n    if not use_single and not use_pair:\n        raise ValueError('provide fastq for single-end data or fastq_r1 plus fastq_r2 for paired-end data')\n    if use_single and not os.path.isfile(fastq):\n        raise ValueError(f'fastq is not an existing file: {fastq}')\n    if use_pair:\n        if not fastq_r1 or not os.path.isfile(fastq_r1):\n            raise ValueError(f'fastq_r1 is not an existing file: {fastq_r1}')\n        if not fastq_r2 or not os.path.isfile(fastq_r2):\n            raise ValueError(f'fastq_r2 is not an existing file: {fastq_r2}')\n    try:\n        trim5 = int(trim5)\n    except Exception:\n        raise ValueError('trim5 must be an integer')\n    if trim5 < 0 or trim5 > 50:\n        raise ValueError('trim5 must be between 0 and 50 bases')\n    sample_label = str(sample_label).strip()\n    if not sample_label:\n        raise ValueError('sample_label must not be empty')\n    out_prefix = str(out_prefix).strip()\n    if not out_prefix:\n        raise ValueError('out_prefix must not be empty')\n    exe = shutil.which('mageck')\n    if not exe:\n        raise RuntimeError('mageck was not found on PATH; run the crispr install.sh environment installer first')\n    if 'progress' in globals():\n        progress(10, 'validated MAGeCK count inputs')\n    prefix_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_prefix)\n    os.makedirs(os.path.dirname(prefix_path) or '.', exist_ok=True)\n    cmd = [exe, 'count', '-l', library, '-n', prefix_path, '--sample-label', sample_label, '--trim-5', str(trim5)]\n    if use_single:\n        cmd += ['--fastq', fastq]\n    else:\n        cmd += ['--fastq', fastq_r1, '--fastq-2', fastq_r2]\n    if 'progress' in globals():\n        progress(25, 'running mageck count')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '')[-2000:]\n        raise RuntimeError('mageck count failed with exit ' + str(exc.returncode) + ': ' + tail)\n    counts_path = prefix_path + '.count.txt'\n    summary_path = prefix_path + '.countsummary.txt'\n    if not os.path.isfile(counts_path):\n        raise RuntimeError('mageck count completed but did not write ' + counts_path)\n    if not os.path.isfile(summary_path):\n        raise RuntimeError('mageck count completed but did not write ' + summary_path)\n    n_reads = 0\n    zero_fraction = 1.0\n    try:\n        sdf = pd.read_csv(summary_path, sep=chr(9))\n        if len(sdf) > 0:\n            row = sdf.iloc[0]\n            norm = {}\n            for col in sdf.columns:\n                key = ''.join(ch for ch in str(col).lower() if ch.isalnum())\n                norm[key] = col\n            if 'reads' in norm:\n                n_reads = int(float(row[norm['reads']]))\n            zero_val = None\n            total_val = None\n            for cand in ('zerocounts', 'zerocount', 'zeros'):\n                if cand in norm:\n                    zero_val = float(row[norm[cand]])\n                    break\n            for cand in ('totalsgrnas', 'totalsgrna', 'sgrnas'):\n                if cand in norm:\n                    total_val = float(row[norm[cand]])\n                    break\n            if zero_val is not None and total_val:\n                zero_fraction = zero_val / total_val\n    except Exception:\n        pass\n    try:\n        cdf = pd.read_csv(counts_path, sep=chr(9))\n        sample_cols = list(cdf.columns[2:])\n        if sample_cols:\n            vals = pd.to_numeric(cdf[sample_cols[0]], errors='coerce').fillna(0)\n            zero_fraction = float((vals == 0).sum() / max(len(vals), 1))\n    except Exception:\n        pass\n    if 'display' in globals():\n        display({'n_reads': n_reads, 'zero_fraction': zero_fraction})\n    if 'progress' in globals():\n        progress(100, 'mageck count complete')\n    return {'counts': counts_path, 'count_summary': summary_path, 'n_reads': int(n_reads), 'zero_fraction': float(zero_fraction)}\n",
+        "function_name": "mageck_count",
+        "sample_label": "ctrl_1",
+        "trim5": 0,
+        "out_prefix": "~/workspace/data/crispr-demo/results/medium/T0765/count/ctrl_1"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "MAGeCK: Count",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "count_ctrl_2",
+      "ref": "custom:node_cr0001",
+      "kind": "script",
+      "title": "MAGeCK: Count",
+      "label": "MAGeCK: Count",
+      "origin": "custom:node_cr0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "single-end FASTQ; leave empty when using paired inputs",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r1",
+          "name": "fastq_r1",
+          "dtype": "file",
+          "description": "paired-end R1 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "paired-end R2 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "library",
+          "name": "library",
+          "dtype": "file",
+          "description": "MAGeCK sgRNA library TSV: guide id, sequence, gene",
+          "role": "data"
+        },
+        {
+          "id": "sample_label",
+          "name": "sample_label",
+          "dtype": "string",
+          "description": "sample label written into the count table",
+          "role": "param"
+        },
+        {
+          "id": "trim5",
+          "name": "trim5",
+          "dtype": "int",
+          "description": "bases to trim from the 5 prime end before guide matching",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix; MAGeCK appends .count.txt and .countsummary.txt",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "file",
+          "description": "MAGeCK count matrix path"
+        },
+        {
+          "id": "count_summary",
+          "name": "count_summary",
+          "dtype": "file",
+          "description": "MAGeCK countsummary QC path"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total reads reported by MAGeCK, or zero when unavailable"
+        },
+        {
+          "id": "zero_fraction",
+          "name": "zero_fraction",
+          "dtype": "float",
+          "description": "fraction of library guides with zero count in the first sample"
+        }
+      ],
+      "params": {
+        "code": "def mageck_count(fastq='', fastq_r1='', fastq_r2='', library='', sample_label='sample', trim5=0, out_prefix='mageck_count'):\n    '''Count sgRNA reads with MAGeCK count and return count/QC file paths.'''\n    import os\n    import shutil\n    import subprocess\n    import pandas as pd\n\n    if not library or not os.path.isfile(library):\n        raise ValueError(f'library is required and must be an existing MAGeCK library file: {library}')\n    use_single = bool(fastq)\n    use_pair = bool(fastq_r1 or fastq_r2)\n    if use_single and use_pair:\n        raise ValueError('provide either fastq or fastq_r1/fastq_r2, not both')\n    if not use_single and not use_pair:\n        raise ValueError('provide fastq for single-end data or fastq_r1 plus fastq_r2 for paired-end data')\n    if use_single and not os.path.isfile(fastq):\n        raise ValueError(f'fastq is not an existing file: {fastq}')\n    if use_pair:\n        if not fastq_r1 or not os.path.isfile(fastq_r1):\n            raise ValueError(f'fastq_r1 is not an existing file: {fastq_r1}')\n        if not fastq_r2 or not os.path.isfile(fastq_r2):\n            raise ValueError(f'fastq_r2 is not an existing file: {fastq_r2}')\n    try:\n        trim5 = int(trim5)\n    except Exception:\n        raise ValueError('trim5 must be an integer')\n    if trim5 < 0 or trim5 > 50:\n        raise ValueError('trim5 must be between 0 and 50 bases')\n    sample_label = str(sample_label).strip()\n    if not sample_label:\n        raise ValueError('sample_label must not be empty')\n    out_prefix = str(out_prefix).strip()\n    if not out_prefix:\n        raise ValueError('out_prefix must not be empty')\n    exe = shutil.which('mageck')\n    if not exe:\n        raise RuntimeError('mageck was not found on PATH; run the crispr install.sh environment installer first')\n    if 'progress' in globals():\n        progress(10, 'validated MAGeCK count inputs')\n    prefix_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_prefix)\n    os.makedirs(os.path.dirname(prefix_path) or '.', exist_ok=True)\n    cmd = [exe, 'count', '-l', library, '-n', prefix_path, '--sample-label', sample_label, '--trim-5', str(trim5)]\n    if use_single:\n        cmd += ['--fastq', fastq]\n    else:\n        cmd += ['--fastq', fastq_r1, '--fastq-2', fastq_r2]\n    if 'progress' in globals():\n        progress(25, 'running mageck count')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '')[-2000:]\n        raise RuntimeError('mageck count failed with exit ' + str(exc.returncode) + ': ' + tail)\n    counts_path = prefix_path + '.count.txt'\n    summary_path = prefix_path + '.countsummary.txt'\n    if not os.path.isfile(counts_path):\n        raise RuntimeError('mageck count completed but did not write ' + counts_path)\n    if not os.path.isfile(summary_path):\n        raise RuntimeError('mageck count completed but did not write ' + summary_path)\n    n_reads = 0\n    zero_fraction = 1.0\n    try:\n        sdf = pd.read_csv(summary_path, sep=chr(9))\n        if len(sdf) > 0:\n            row = sdf.iloc[0]\n            norm = {}\n            for col in sdf.columns:\n                key = ''.join(ch for ch in str(col).lower() if ch.isalnum())\n                norm[key] = col\n            if 'reads' in norm:\n                n_reads = int(float(row[norm['reads']]))\n            zero_val = None\n            total_val = None\n            for cand in ('zerocounts', 'zerocount', 'zeros'):\n                if cand in norm:\n                    zero_val = float(row[norm[cand]])\n                    break\n            for cand in ('totalsgrnas', 'totalsgrna', 'sgrnas'):\n                if cand in norm:\n                    total_val = float(row[norm[cand]])\n                    break\n            if zero_val is not None and total_val:\n                zero_fraction = zero_val / total_val\n    except Exception:\n        pass\n    try:\n        cdf = pd.read_csv(counts_path, sep=chr(9))\n        sample_cols = list(cdf.columns[2:])\n        if sample_cols:\n            vals = pd.to_numeric(cdf[sample_cols[0]], errors='coerce').fillna(0)\n            zero_fraction = float((vals == 0).sum() / max(len(vals), 1))\n    except Exception:\n        pass\n    if 'display' in globals():\n        display({'n_reads': n_reads, 'zero_fraction': zero_fraction})\n    if 'progress' in globals():\n        progress(100, 'mageck count complete')\n    return {'counts': counts_path, 'count_summary': summary_path, 'n_reads': int(n_reads), 'zero_fraction': float(zero_fraction)}\n",
+        "function_name": "mageck_count",
+        "sample_label": "ctrl_2",
+        "trim5": 0,
+        "out_prefix": "~/workspace/data/crispr-demo/results/medium/T0765/count/ctrl_2"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "MAGeCK: Count",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "count_treat_1",
+      "ref": "custom:node_cr0001",
+      "kind": "script",
+      "title": "MAGeCK: Count",
+      "label": "MAGeCK: Count",
+      "origin": "custom:node_cr0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "single-end FASTQ; leave empty when using paired inputs",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r1",
+          "name": "fastq_r1",
+          "dtype": "file",
+          "description": "paired-end R1 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "paired-end R2 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "library",
+          "name": "library",
+          "dtype": "file",
+          "description": "MAGeCK sgRNA library TSV: guide id, sequence, gene",
+          "role": "data"
+        },
+        {
+          "id": "sample_label",
+          "name": "sample_label",
+          "dtype": "string",
+          "description": "sample label written into the count table",
+          "role": "param"
+        },
+        {
+          "id": "trim5",
+          "name": "trim5",
+          "dtype": "int",
+          "description": "bases to trim from the 5 prime end before guide matching",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix; MAGeCK appends .count.txt and .countsummary.txt",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "file",
+          "description": "MAGeCK count matrix path"
+        },
+        {
+          "id": "count_summary",
+          "name": "count_summary",
+          "dtype": "file",
+          "description": "MAGeCK countsummary QC path"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total reads reported by MAGeCK, or zero when unavailable"
+        },
+        {
+          "id": "zero_fraction",
+          "name": "zero_fraction",
+          "dtype": "float",
+          "description": "fraction of library guides with zero count in the first sample"
+        }
+      ],
+      "params": {
+        "code": "def mageck_count(fastq='', fastq_r1='', fastq_r2='', library='', sample_label='sample', trim5=0, out_prefix='mageck_count'):\n    '''Count sgRNA reads with MAGeCK count and return count/QC file paths.'''\n    import os\n    import shutil\n    import subprocess\n    import pandas as pd\n\n    if not library or not os.path.isfile(library):\n        raise ValueError(f'library is required and must be an existing MAGeCK library file: {library}')\n    use_single = bool(fastq)\n    use_pair = bool(fastq_r1 or fastq_r2)\n    if use_single and use_pair:\n        raise ValueError('provide either fastq or fastq_r1/fastq_r2, not both')\n    if not use_single and not use_pair:\n        raise ValueError('provide fastq for single-end data or fastq_r1 plus fastq_r2 for paired-end data')\n    if use_single and not os.path.isfile(fastq):\n        raise ValueError(f'fastq is not an existing file: {fastq}')\n    if use_pair:\n        if not fastq_r1 or not os.path.isfile(fastq_r1):\n            raise ValueError(f'fastq_r1 is not an existing file: {fastq_r1}')\n        if not fastq_r2 or not os.path.isfile(fastq_r2):\n            raise ValueError(f'fastq_r2 is not an existing file: {fastq_r2}')\n    try:\n        trim5 = int(trim5)\n    except Exception:\n        raise ValueError('trim5 must be an integer')\n    if trim5 < 0 or trim5 > 50:\n        raise ValueError('trim5 must be between 0 and 50 bases')\n    sample_label = str(sample_label).strip()\n    if not sample_label:\n        raise ValueError('sample_label must not be empty')\n    out_prefix = str(out_prefix).strip()\n    if not out_prefix:\n        raise ValueError('out_prefix must not be empty')\n    exe = shutil.which('mageck')\n    if not exe:\n        raise RuntimeError('mageck was not found on PATH; run the crispr install.sh environment installer first')\n    if 'progress' in globals():\n        progress(10, 'validated MAGeCK count inputs')\n    prefix_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_prefix)\n    os.makedirs(os.path.dirname(prefix_path) or '.', exist_ok=True)\n    cmd = [exe, 'count', '-l', library, '-n', prefix_path, '--sample-label', sample_label, '--trim-5', str(trim5)]\n    if use_single:\n        cmd += ['--fastq', fastq]\n    else:\n        cmd += ['--fastq', fastq_r1, '--fastq-2', fastq_r2]\n    if 'progress' in globals():\n        progress(25, 'running mageck count')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '')[-2000:]\n        raise RuntimeError('mageck count failed with exit ' + str(exc.returncode) + ': ' + tail)\n    counts_path = prefix_path + '.count.txt'\n    summary_path = prefix_path + '.countsummary.txt'\n    if not os.path.isfile(counts_path):\n        raise RuntimeError('mageck count completed but did not write ' + counts_path)\n    if not os.path.isfile(summary_path):\n        raise RuntimeError('mageck count completed but did not write ' + summary_path)\n    n_reads = 0\n    zero_fraction = 1.0\n    try:\n        sdf = pd.read_csv(summary_path, sep=chr(9))\n        if len(sdf) > 0:\n            row = sdf.iloc[0]\n            norm = {}\n            for col in sdf.columns:\n                key = ''.join(ch for ch in str(col).lower() if ch.isalnum())\n                norm[key] = col\n            if 'reads' in norm:\n                n_reads = int(float(row[norm['reads']]))\n            zero_val = None\n            total_val = None\n            for cand in ('zerocounts', 'zerocount', 'zeros'):\n                if cand in norm:\n                    zero_val = float(row[norm[cand]])\n                    break\n            for cand in ('totalsgrnas', 'totalsgrna', 'sgrnas'):\n                if cand in norm:\n                    total_val = float(row[norm[cand]])\n                    break\n            if zero_val is not None and total_val:\n                zero_fraction = zero_val / total_val\n    except Exception:\n        pass\n    try:\n        cdf = pd.read_csv(counts_path, sep=chr(9))\n        sample_cols = list(cdf.columns[2:])\n        if sample_cols:\n            vals = pd.to_numeric(cdf[sample_cols[0]], errors='coerce').fillna(0)\n            zero_fraction = float((vals == 0).sum() / max(len(vals), 1))\n    except Exception:\n        pass\n    if 'display' in globals():\n        display({'n_reads': n_reads, 'zero_fraction': zero_fraction})\n    if 'progress' in globals():\n        progress(100, 'mageck count complete')\n    return {'counts': counts_path, 'count_summary': summary_path, 'n_reads': int(n_reads), 'zero_fraction': float(zero_fraction)}\n",
+        "function_name": "mageck_count",
+        "sample_label": "treat_1",
+        "trim5": 0,
+        "out_prefix": "~/workspace/data/crispr-demo/results/medium/T0765/count/treat_1"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "MAGeCK: Count",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "count_treat_2",
+      "ref": "custom:node_cr0001",
+      "kind": "script",
+      "title": "MAGeCK: Count",
+      "label": "MAGeCK: Count",
+      "origin": "custom:node_cr0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fastq",
+          "name": "fastq",
+          "dtype": "file",
+          "description": "single-end FASTQ; leave empty when using paired inputs",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r1",
+          "name": "fastq_r1",
+          "dtype": "file",
+          "description": "paired-end R1 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "fastq_r2",
+          "name": "fastq_r2",
+          "dtype": "file",
+          "description": "paired-end R2 FASTQ",
+          "role": "data"
+        },
+        {
+          "id": "library",
+          "name": "library",
+          "dtype": "file",
+          "description": "MAGeCK sgRNA library TSV: guide id, sequence, gene",
+          "role": "data"
+        },
+        {
+          "id": "sample_label",
+          "name": "sample_label",
+          "dtype": "string",
+          "description": "sample label written into the count table",
+          "role": "param"
+        },
+        {
+          "id": "trim5",
+          "name": "trim5",
+          "dtype": "int",
+          "description": "bases to trim from the 5 prime end before guide matching",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix; MAGeCK appends .count.txt and .countsummary.txt",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "file",
+          "description": "MAGeCK count matrix path"
+        },
+        {
+          "id": "count_summary",
+          "name": "count_summary",
+          "dtype": "file",
+          "description": "MAGeCK countsummary QC path"
+        },
+        {
+          "id": "n_reads",
+          "name": "n_reads",
+          "dtype": "int",
+          "description": "total reads reported by MAGeCK, or zero when unavailable"
+        },
+        {
+          "id": "zero_fraction",
+          "name": "zero_fraction",
+          "dtype": "float",
+          "description": "fraction of library guides with zero count in the first sample"
+        }
+      ],
+      "params": {
+        "code": "def mageck_count(fastq='', fastq_r1='', fastq_r2='', library='', sample_label='sample', trim5=0, out_prefix='mageck_count'):\n    '''Count sgRNA reads with MAGeCK count and return count/QC file paths.'''\n    import os\n    import shutil\n    import subprocess\n    import pandas as pd\n\n    if not library or not os.path.isfile(library):\n        raise ValueError(f'library is required and must be an existing MAGeCK library file: {library}')\n    use_single = bool(fastq)\n    use_pair = bool(fastq_r1 or fastq_r2)\n    if use_single and use_pair:\n        raise ValueError('provide either fastq or fastq_r1/fastq_r2, not both')\n    if not use_single and not use_pair:\n        raise ValueError('provide fastq for single-end data or fastq_r1 plus fastq_r2 for paired-end data')\n    if use_single and not os.path.isfile(fastq):\n        raise ValueError(f'fastq is not an existing file: {fastq}')\n    if use_pair:\n        if not fastq_r1 or not os.path.isfile(fastq_r1):\n            raise ValueError(f'fastq_r1 is not an existing file: {fastq_r1}')\n        if not fastq_r2 or not os.path.isfile(fastq_r2):\n            raise ValueError(f'fastq_r2 is not an existing file: {fastq_r2}')\n    try:\n        trim5 = int(trim5)\n    except Exception:\n        raise ValueError('trim5 must be an integer')\n    if trim5 < 0 or trim5 > 50:\n        raise ValueError('trim5 must be between 0 and 50 bases')\n    sample_label = str(sample_label).strip()\n    if not sample_label:\n        raise ValueError('sample_label must not be empty')\n    out_prefix = str(out_prefix).strip()\n    if not out_prefix:\n        raise ValueError('out_prefix must not be empty')\n    exe = shutil.which('mageck')\n    if not exe:\n        raise RuntimeError('mageck was not found on PATH; run the crispr install.sh environment installer first')\n    if 'progress' in globals():\n        progress(10, 'validated MAGeCK count inputs')\n    prefix_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_prefix)\n    os.makedirs(os.path.dirname(prefix_path) or '.', exist_ok=True)\n    cmd = [exe, 'count', '-l', library, '-n', prefix_path, '--sample-label', sample_label, '--trim-5', str(trim5)]\n    if use_single:\n        cmd += ['--fastq', fastq]\n    else:\n        cmd += ['--fastq', fastq_r1, '--fastq-2', fastq_r2]\n    if 'progress' in globals():\n        progress(25, 'running mageck count')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '')[-2000:]\n        raise RuntimeError('mageck count failed with exit ' + str(exc.returncode) + ': ' + tail)\n    counts_path = prefix_path + '.count.txt'\n    summary_path = prefix_path + '.countsummary.txt'\n    if not os.path.isfile(counts_path):\n        raise RuntimeError('mageck count completed but did not write ' + counts_path)\n    if not os.path.isfile(summary_path):\n        raise RuntimeError('mageck count completed but did not write ' + summary_path)\n    n_reads = 0\n    zero_fraction = 1.0\n    try:\n        sdf = pd.read_csv(summary_path, sep=chr(9))\n        if len(sdf) > 0:\n            row = sdf.iloc[0]\n            norm = {}\n            for col in sdf.columns:\n                key = ''.join(ch for ch in str(col).lower() if ch.isalnum())\n                norm[key] = col\n            if 'reads' in norm:\n                n_reads = int(float(row[norm['reads']]))\n            zero_val = None\n            total_val = None\n            for cand in ('zerocounts', 'zerocount', 'zeros'):\n                if cand in norm:\n                    zero_val = float(row[norm[cand]])\n                    break\n            for cand in ('totalsgrnas', 'totalsgrna', 'sgrnas'):\n                if cand in norm:\n                    total_val = float(row[norm[cand]])\n                    break\n            if zero_val is not None and total_val:\n                zero_fraction = zero_val / total_val\n    except Exception:\n        pass\n    try:\n        cdf = pd.read_csv(counts_path, sep=chr(9))\n        sample_cols = list(cdf.columns[2:])\n        if sample_cols:\n            vals = pd.to_numeric(cdf[sample_cols[0]], errors='coerce').fillna(0)\n            zero_fraction = float((vals == 0).sum() / max(len(vals), 1))\n    except Exception:\n        pass\n    if 'display' in globals():\n        display({'n_reads': n_reads, 'zero_fraction': zero_fraction})\n    if 'progress' in globals():\n        progress(100, 'mageck count complete')\n    return {'counts': counts_path, 'count_summary': summary_path, 'n_reads': int(n_reads), 'zero_fraction': float(zero_fraction)}\n",
+        "function_name": "mageck_count",
+        "sample_label": "treat_2",
+        "trim5": 0,
+        "out_prefix": "~/workspace/data/crispr-demo/results/medium/T0765/count/treat_2"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "MAGeCK: Count",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "merge",
+      "ref": "sys:script:python",
+      "title": "Merge MAGeCK Counts",
+      "desc": "Adapter: merge per-sample MAGeCK count tables into one sgRNA x sample matrix for MAGeCK test/MLE and screen QC (MAGeCK count is single-sample per call)",
+      "kind": "script",
+      "label": "Merge MAGeCK Counts",
+      "language": "python",
+      "in": [
+        {
+          "id": "c1",
+          "name": "c1",
+          "dtype": "any",
+          "description": "per-sample MAGeCK count table",
+          "role": "data"
+        },
+        {
+          "id": "c2",
+          "name": "c2",
+          "dtype": "any",
+          "description": "per-sample MAGeCK count table",
+          "role": "data"
+        },
+        {
+          "id": "c3",
+          "name": "c3",
+          "dtype": "any",
+          "description": "per-sample MAGeCK count table",
+          "role": "data"
+        },
+        {
+          "id": "c4",
+          "name": "c4",
+          "dtype": "any",
+          "description": "per-sample MAGeCK count table",
+          "role": "data"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "merged wide count matrix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "merged",
+          "name": "merged",
+          "dtype": "file",
+          "description": "merged count matrix"
+        },
+        {
+          "id": "n_sgrnas",
+          "name": "n_sgrnas",
+          "dtype": "int",
+          "description": "sgRNA count"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample count"
+        }
+      ],
+      "params": {
+        "code": "def merge_mageck_counts(c1='', c2='', c3='', c4='', out_table='counts_merged.tsv'):\n    import os\n    paths = [str(p) for p in (c1, c2, c3, c4) if p and os.path.isfile(str(p))]\n    if len(paths) < 2:\n        raise ValueError('merge_mageck_counts: need >=2 MAGeCK count tables, got %d' % len(paths))\n    tables = []\n    for p in paths:\n        rows = []; header = None\n        with open(p) as f:\n            for line in f:\n                line = line.rstrip('\n')\n                if not line: continue\n                parts = line.split('\t')\n                if header is None:\n                    header = parts; continue\n                rows.append(parts)\n        tables.append((header, rows))\n    h0, rows0 = tables[0]\n    if len(h0) < 3:\n        raise ValueError('unexpected MAGeCK count table header: ' + ','.join(h0[:3]))\n    gene_of = {r[0]: (r[1] if len(r) > 1 else '') for r in rows0}\n    order = [r[0] for r in rows0]\n    samples = [h0[2]]\n    counts = {h0[2]: {r[0]: r[2] for r in rows0}}\n    for header, rows in tables[1:]:\n        name = header[2] if len(header) > 2 else 'sample_%d' % len(samples)\n        if name in samples: name = name + '_%d' % len(samples)\n        samples.append(name)\n        counts[name] = {r[0]: (r[2] if len(r) > 2 else '0') for r in rows}\n        for r in rows:\n            if r[0] not in gene_of:\n                gene_of[r[0]] = r[1] if len(r) > 1 else ''\n                order.append(r[0])\n    os.makedirs(os.path.dirname(os.path.abspath(out_table)), exist_ok=True)\n    with open(out_table, 'w') as f:\n        f.write('\t'.join(['sgRNA', 'Gene'] + samples) + '\n')\n        for g in order:\n            f.write('\t'.join([g, gene_of.get(g, '')] + [counts[s].get(g, '0') for s in samples]) + '\n')\n    print('merged %d MAGeCK count tables -> %d sgRNAs x %d samples -> %s' % (len(paths), len(order), len(samples), out_table))\n    return {'merged': out_table, 'n_sgrnas': len(order), 'n_samples': len(samples)}",
+        "function_name": "merge_mageck_counts"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "test",
+      "ref": "custom:node_cr0002",
+      "kind": "script",
+      "title": "MAGeCK: Test (RRA)",
+      "label": "MAGeCK: Test (RRA)",
+      "origin": "custom:node_cr0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "count_table",
+          "name": "count_table",
+          "dtype": "file",
+          "description": "MAGeCK count table, or gene-by-sample matrix for plumbing compatibility",
+          "role": "data"
+        },
+        {
+          "id": "treatment_labels",
+          "name": "treatment_labels",
+          "dtype": "string",
+          "description": "comma-separated treatment sample labels or zero-based indices",
+          "role": "param"
+        },
+        {
+          "id": "control_labels",
+          "name": "control_labels",
+          "dtype": "string",
+          "description": "comma-separated control sample labels or zero-based indices",
+          "role": "param"
+        },
+        {
+          "id": "norm_method",
+          "name": "norm_method",
+          "dtype": "string",
+          "description": "MAGeCK normalization: none, median, total, or control",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix for .gene_summary.txt and .sgrna_summary.txt",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "gene_summary",
+          "name": "gene_summary",
+          "dtype": "file",
+          "description": "MAGeCK gene summary path"
+        },
+        {
+          "id": "sgrna_summary",
+          "name": "sgrna_summary",
+          "dtype": "file",
+          "description": "MAGeCK sgRNA summary path"
+        }
+      ],
+      "params": {
+        "code": "def mageck_test(count_table='', treatment_labels='', control_labels='', norm_method='median', out_prefix='mageck_test'):\n    '''Run MAGeCK test and return gene/sgRNA summary paths. A gene-by-sample matrix is accepted as a one-guide-per-gene compatibility mode.'''\n    import os\n    import shutil\n    import subprocess\n    import pandas as pd\n\n    if not count_table or not os.path.isfile(count_table):\n        raise ValueError(f'count_table is required and must be an existing file: {count_table}')\n    treatments = [x.strip() for x in str(treatment_labels).split(',') if x.strip()]\n    controls = [x.strip() for x in str(control_labels).split(',') if x.strip()]\n    if not treatments:\n        raise ValueError('treatment_labels must contain at least one sample label or zero-based sample index')\n    if not controls:\n        raise ValueError('control_labels must contain at least one sample label or zero-based sample index')\n    if set(treatments) & set(controls):\n        raise ValueError('treatment_labels and control_labels must not overlap')\n    norm_method = str(norm_method).strip().lower()\n    if norm_method not in ('none', 'median', 'total', 'control'):\n        raise ValueError('norm_method must be one of none, median, total, control')\n    out_prefix = str(out_prefix).strip()\n    if not out_prefix:\n        raise ValueError('out_prefix must not be empty')\n    exe = shutil.which('mageck')\n    if not exe:\n        raise RuntimeError('mageck was not found on PATH; run the crispr install.sh environment installer first')\n    df = pd.read_csv(count_table, sep=None, engine='python')\n    if df.shape[1] < 3:\n        raise ValueError('count_table needs at least sgRNA, gene, and one sample count column')\n    first_numeric = pd.api.types.is_numeric_dtype(df.iloc[:, 0])\n    second_numeric = pd.api.types.is_numeric_dtype(df.iloc[:, 1])\n    if not first_numeric and not second_numeric:\n        work = df.copy()\n        work.columns = ['sgRNA', 'gene'] + [str(c) for c in list(work.columns[2:])]\n    else:\n        gene = df.iloc[:, 0].astype(str)\n        work = pd.DataFrame({'sgRNA': [g + '_g1' for g in gene], 'gene': gene})\n        for col in list(df.columns[1:]):\n            work[str(col)] = df[col]\n    sample_cols = list(work.columns[2:])\n    bad_cols = []\n    for col in sample_cols:\n        original = work[col]\n        work[col] = pd.to_numeric(work[col], errors='coerce')\n        if int((work[col].isna() & original.notna()).sum()) > 0:\n            bad_cols.append(str(col))\n    if bad_cols:\n        raise ValueError('non-numeric count values in sample columns: ' + ', '.join(bad_cols))\n    work[sample_cols] = work[sample_cols].fillna(0)\n    sample_names = [str(c) for c in sample_cols]\n    for label in treatments + controls:\n        if not label.isdigit() and label not in sample_names:\n            raise ValueError('sample label ' + label + ' is not a count-table sample column; available: ' + ', '.join(sample_names))\n    if 'progress' in globals():\n        progress(15, 'validated and normalized count table')\n    prefix_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_prefix)\n    os.makedirs(os.path.dirname(prefix_path) or '.', exist_ok=True)\n    normalized_path = prefix_path + '.input_count_table.tsv'\n    work.to_csv(normalized_path, sep=chr(9), index=False)\n    cmd = [exe, 'test', '-k', normalized_path, '-t', ','.join(treatments), '-c', ','.join(controls), '-n', prefix_path, '--norm-method', norm_method]\n    if 'progress' in globals():\n        progress(35, 'running mageck test')\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as exc:\n        tail = (exc.stderr or exc.stdout or '')[-2000:]\n        raise RuntimeError('mageck test failed with exit ' + str(exc.returncode) + ': ' + tail)\n    gene_path = prefix_path + '.gene_summary.txt'\n    sgrna_path = prefix_path + '.sgrna_summary.txt'\n    if not os.path.isfile(gene_path):\n        raise RuntimeError('mageck test completed but did not write ' + gene_path)\n    if not os.path.isfile(sgrna_path):\n        raise RuntimeError('mageck test completed but did not write ' + sgrna_path)\n    if 'progress' in globals():\n        progress(100, 'mageck test complete')\n    return {'gene_summary': gene_path, 'sgrna_summary': sgrna_path}\n",
+        "function_name": "mageck_test",
+        "treatment_labels": "treat_1,treat_2",
+        "control_labels": "ctrl_1,ctrl_2",
+        "norm_method": "median",
+        "out_prefix": "~/workspace/data/crispr-demo/results/medium/T0765/mageck_test"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "MAGeCK: Test (RRA)",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "parse",
+      "ref": "custom:node_cr0004",
+      "kind": "script",
+      "title": "MAGeCK: Parse Summaries",
+      "label": "MAGeCK: Parse Summaries",
+      "origin": "custom:node_cr0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "gene_summary",
+          "name": "gene_summary",
+          "dtype": "file",
+          "description": "MAGeCK gene_summary txt file",
+          "role": "data"
+        },
+        {
+          "id": "sgrna_summary",
+          "name": "sgrna_summary",
+          "dtype": "file",
+          "description": "MAGeCK sgrna_summary txt file",
+          "role": "data"
+        },
+        {
+          "id": "out_gene",
+          "name": "out_gene",
+          "dtype": "file",
+          "description": "tidy gene csv output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_sgrna",
+          "name": "out_sgrna",
+          "dtype": "file",
+          "description": "tidy sgRNA csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "gene_table",
+          "name": "gene_table",
+          "dtype": "table",
+          "description": "flattened gene summary csv path"
+        },
+        {
+          "id": "sgrna_table",
+          "name": "sgrna_table",
+          "dtype": "table",
+          "description": "flattened sgRNA summary csv path"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "gene rows parsed"
+        },
+        {
+          "id": "n_sgrnas",
+          "name": "n_sgrnas",
+          "dtype": "int",
+          "description": "sgRNA rows parsed"
+        }
+      ],
+      "params": {
+        "code": "def mageck_parse(gene_summary='', sgrna_summary='', out_gene='gene_summary_tidy.csv', out_sgrna='sgrna_summary_tidy.csv'):\n    '''Read MAGeCK gene and sgRNA summaries, flatten pipe/space column names, and write tidy csv tables.'''\n    import os\n    import pandas as pd\n\n    if not gene_summary or not os.path.isfile(gene_summary):\n        raise ValueError(f'gene_summary is required and must be an existing file: {gene_summary}')\n    if not sgrna_summary or not os.path.isfile(sgrna_summary):\n        raise ValueError(f'sgrna_summary is required and must be an existing file: {sgrna_summary}')\n    frames = []\n    for path in (gene_summary, sgrna_summary):\n        df = pd.read_csv(path, sep=None, engine='python')\n        new_cols = []\n        seen = {}\n        for col in df.columns:\n            base = str(col).strip().replace('|', '_').replace(' ', '_').replace('-', '_').lower()\n            while '__' in base:\n                base = base.replace('__', '_')\n            base = base.strip('_') or 'column'\n            count = seen.get(base, 0)\n            seen[base] = count + 1\n            if count:\n                base = base + '_' + str(count + 1)\n            new_cols.append(base)\n        df.columns = new_cols\n        frames.append(df)\n    gene_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_gene)\n    sgrna_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_sgrna)\n    frames[0].to_csv(gene_path, index=False)\n    frames[1].to_csv(sgrna_path, index=False)\n    if 'display' in globals():\n        display({'n_genes': len(frames[0]), 'n_sgrnas': len(frames[1])})\n    return {'gene_table': gene_path, 'sgrna_table': sgrna_path, 'n_genes': int(len(frames[0])), 'n_sgrnas': int(len(frames[1]))}\n",
+        "function_name": "mageck_parse",
+        "out_gene": "~/workspace/data/crispr-demo/results/medium/T0765/parsed_gene_summary.csv",
+        "out_sgrna": "~/workspace/data/crispr-demo/results/medium/T0765/parsed_sgrna_summary.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 0
+      },
+      "desc": "MAGeCK: Parse Summaries",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "hits",
+      "ref": "custom:node_cr0006",
+      "kind": "script",
+      "title": "Screen: Hit Calling",
+      "label": "Screen: Hit Calling",
+      "origin": "custom:node_cr0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "gene_summary",
+          "name": "gene_summary",
+          "dtype": "file",
+          "description": "MAGeCK gene summary or a table with generic fdr and lfc columns",
+          "role": "data"
+        },
+        {
+          "id": "fdr_threshold",
+          "name": "fdr_threshold",
+          "dtype": "float",
+          "description": "maximum FDR for hit calling",
+          "role": "param"
+        },
+        {
+          "id": "lfc_threshold",
+          "name": "lfc_threshold",
+          "dtype": "float",
+          "description": "minimum absolute log fold change for hit calling",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "hit table csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "hits",
+          "name": "hits",
+          "dtype": "file",
+          "description": "positive/negative hit table csv path"
+        },
+        {
+          "id": "n_pos",
+          "name": "n_pos",
+          "dtype": "int",
+          "description": "positive-selection hit rows"
+        },
+        {
+          "id": "n_neg",
+          "name": "n_neg",
+          "dtype": "int",
+          "description": "negative-selection hit rows"
+        },
+        {
+          "id": "n_concordant",
+          "name": "n_concordant",
+          "dtype": "int",
+          "description": "FDR-significant genes whose effect sign agrees with selection direction"
+        }
+      ],
+      "params": {
+        "code": "def screen_hits(gene_summary='', fdr_threshold=0.1, lfc_threshold=1.0, out_file='screen_hits.csv'):\n    '''Call direction-aware hits from MAGeCK gene-summary pos/neg FDR and LFC columns.'''\n    import os\n    import pandas as pd\n\n    if not gene_summary or not os.path.isfile(gene_summary):\n        raise ValueError(f'gene_summary is required and must be an existing file: {gene_summary}')\n    try:\n        fdr_threshold = float(fdr_threshold)\n        lfc_threshold = float(lfc_threshold)\n    except Exception:\n        raise ValueError('fdr_threshold and lfc_threshold must be numeric')\n    if fdr_threshold <= 0 or fdr_threshold > 1:\n        raise ValueError('fdr_threshold must be in the interval (0, 1]')\n    if lfc_threshold < 0:\n        raise ValueError('lfc_threshold must be non-negative')\n    df = pd.read_csv(gene_summary, sep=None, engine='python')\n    if len(df) == 0 or df.shape[1] < 2:\n        raise ValueError('gene_summary is empty or has too few columns')\n    cols = list(df.columns)\n    id_col = cols[0]\n    pos_fdr = ''\n    pos_lfc = ''\n    neg_fdr = ''\n    neg_lfc = ''\n    generic_fdr = ''\n    generic_lfc = ''\n    for col in cols:\n        low = str(col).lower().replace('|', '_').replace(' ', '_')\n        if low in ('id', 'gene', 'gene_id', 'target'):\n            id_col = col\n        if 'pos' in low and 'fdr' in low and not pos_fdr:\n            pos_fdr = col\n        if 'pos' in low and 'lfc' in low and not pos_lfc:\n            pos_lfc = col\n        if 'neg' in low and 'fdr' in low and not neg_fdr:\n            neg_fdr = col\n        if 'neg' in low and 'lfc' in low and not neg_lfc:\n            neg_lfc = col\n        if 'pos' not in low and 'neg' not in low and 'fdr' in low and not generic_fdr:\n            generic_fdr = col\n        if 'pos' not in low and 'neg' not in low and ('lfc' in low or 'logfc' in low) and not generic_lfc:\n            generic_lfc = col\n    specs = []\n    if pos_fdr and pos_lfc:\n        specs.append(('pos', pos_fdr, pos_lfc))\n    if neg_fdr and neg_lfc:\n        specs.append(('neg', neg_fdr, neg_lfc))\n    rows = []\n    if specs:\n        for direction, fcol, lcol in specs:\n            for _, row in df.iterrows():\n                try:\n                    fdr = float(row[fcol])\n                    lfc = float(row[lcol])\n                except Exception:\n                    continue\n                fdr_pass = fdr <= fdr_threshold\n                sign_concordant = lfc > 0 if direction == 'pos' else lfc < 0\n                effect_pass = lfc >= lfc_threshold if direction == 'pos' else lfc <= -lfc_threshold\n                rows.append({'gene': str(row[id_col]), 'direction': direction, 'fdr': fdr, 'lfc': lfc, 'fdr_pass': bool(fdr_pass), 'sign_concordant': bool(sign_concordant), 'effect_pass': bool(effect_pass), 'hit': bool(fdr_pass and effect_pass)})\n    elif generic_fdr and generic_lfc:\n        for _, row in df.iterrows():\n            try:\n                fdr = float(row[generic_fdr])\n                lfc = float(row[generic_lfc])\n            except Exception:\n                continue\n            direction = 'pos' if lfc >= 0 else 'neg'\n            fdr_pass = fdr <= fdr_threshold\n            effect_pass = abs(lfc) >= lfc_threshold\n            rows.append({'gene': str(row[id_col]), 'direction': direction, 'fdr': fdr, 'lfc': lfc, 'fdr_pass': bool(fdr_pass), 'sign_concordant': True, 'effect_pass': bool(effect_pass), 'hit': bool(fdr_pass and effect_pass)})\n    else:\n        raise ValueError('could not find pos/neg FDR+LFC columns or generic fdr+lfc columns in gene_summary')\n    all_df = pd.DataFrame(rows)\n    hit_df = all_df[all_df['hit']].copy() if len(all_df) else pd.DataFrame(columns=['gene', 'direction', 'fdr', 'lfc', 'fdr_pass', 'sign_concordant', 'effect_pass', 'hit'])\n    concordant = all_df[(all_df['fdr_pass']) & (all_df['sign_concordant'])] if len(all_df) else all_df\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    hit_df.to_csv(out_path, index=False)\n    n_pos = int((hit_df['direction'] == 'pos').sum()) if len(hit_df) else 0\n    n_neg = int((hit_df['direction'] == 'neg').sum()) if len(hit_df) else 0\n    n_concordant = int(concordant['gene'].nunique()) if len(concordant) else 0\n    if 'display' in globals():\n        display({'n_pos': n_pos, 'n_neg': n_neg, 'n_concordant': n_concordant})\n    return {'hits': out_path, 'n_pos': n_pos, 'n_neg': n_neg, 'n_concordant': n_concordant}\n",
+        "function_name": "screen_hits",
+        "fdr_threshold": 0.1,
+        "lfc_threshold": 0.5,
+        "out_file": "~/workspace/data/crispr-demo/results/medium/T0765/hits.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2400,
+        "y": 0
+      },
+      "desc": "Screen: Hit Calling",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "qc",
+      "ref": "custom:node_cr0005",
+      "kind": "script",
+      "title": "Screen: QC Report",
+      "label": "Screen: QC Report",
+      "origin": "custom:node_cr0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "count_table",
+          "name": "count_table",
+          "dtype": "file",
+          "description": "MAGeCK count table or gene-by-sample count matrix",
+          "role": "data"
+        },
+        {
+          "id": "essentials",
+          "name": "essentials",
+          "dtype": "file",
+          "description": "optional essential-gene list, one gene per line or library-style third column",
+          "role": "data"
+        },
+        {
+          "id": "correlation_method",
+          "name": "correlation_method",
+          "dtype": "string",
+          "description": "spearman, pearson, or kendall replicate correlation",
+          "role": "param"
+        },
+        {
+          "id": "out_qc",
+          "name": "out_qc",
+          "dtype": "file",
+          "description": "per-sample QC csv output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_correlation",
+          "name": "out_correlation",
+          "dtype": "file",
+          "description": "sample correlation matrix csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "qc_table",
+          "name": "qc_table",
+          "dtype": "table",
+          "description": "per-sample QC metrics csv path"
+        },
+        {
+          "id": "correlation_matrix",
+          "name": "correlation_matrix",
+          "dtype": "file",
+          "description": "replicate correlation matrix csv path"
+        },
+        {
+          "id": "zero_fraction",
+          "name": "zero_fraction",
+          "dtype": "float",
+          "description": "mean per-sample zero-count fraction"
+        },
+        {
+          "id": "gini_mean",
+          "name": "gini_mean",
+          "dtype": "float",
+          "description": "mean per-sample Gini coefficient"
+        },
+        {
+          "id": "essential_recovery",
+          "name": "essential_recovery",
+          "dtype": "float",
+          "description": "fraction of supplied essential genes with nonzero counts, or -1 when not supplied"
+        }
+      ],
+      "params": {
+        "code": "def screen_qc(count_table='', essentials='', correlation_method='spearman', out_qc='screen_qc.csv', out_correlation='replicate_correlation.csv'):\n    '''Compute count-matrix QC metrics. All-zero samples are assigned Gini 1.0 as a degenerate worst-case signal.'''\n    import os\n    import numpy as np\n    import pandas as pd\n\n    if not count_table or not os.path.isfile(count_table):\n        raise ValueError(f'count_table is required and must be an existing file: {count_table}')\n    correlation_method = str(correlation_method).strip().lower()\n    if correlation_method not in ('spearman', 'pearson', 'kendall'):\n        raise ValueError('correlation_method must be spearman, pearson, or kendall')\n    df = pd.read_csv(count_table, sep=None, engine='python')\n    if df.shape[1] < 2 or len(df) == 0:\n        raise ValueError('count_table must contain at least a gene column and one sample count column')\n    second_numeric = pd.api.types.is_numeric_dtype(df.iloc[:, 1])\n    if df.shape[1] >= 3 and not second_numeric:\n        gene_col = df.columns[1]\n        sample_cols = list(df.columns[2:])\n    else:\n        gene_col = df.columns[0]\n        sample_cols = list(df.columns[1:])\n    if not sample_cols:\n        raise ValueError('no sample count columns found in count_table')\n    work = df.copy()\n    for col in sample_cols:\n        work[col] = pd.to_numeric(work[col], errors='coerce').fillna(0)\n    essential_genes = []\n    if essentials:\n        if not os.path.isfile(essentials):\n            raise ValueError(f'essentials was supplied but is not an existing file: {essentials}')\n        with open(essentials) as handle:\n            for line in handle:\n                clean = line.strip()\n                if not clean or clean.startswith('#'):\n                    continue\n                parts = clean.replace(',', ' ').split()\n                if len(parts) >= 3:\n                    token = parts[2]\n                elif len(parts) == 2:\n                    token = parts[1]\n                else:\n                    token = parts[0]\n                if token:\n                    essential_genes.append(token)\n    ess_set = set(essential_genes)\n    gene_text = work[gene_col].astype(str)\n    rows = []\n    for col in sample_cols:\n        vals = work[col].to_numpy(dtype=float)\n        total = float(vals.sum())\n        zero_frac = float((vals <= 0).sum() / max(len(vals), 1))\n        if len(vals) == 0 or total <= 0:\n            gini = 1.0\n        else:\n            ordered = np.sort(vals)\n            n = float(len(ordered))\n            idx = np.arange(1, len(ordered) + 1, dtype=float)\n            gini = float((2.0 * float((idx * ordered).sum()) / (n * total)) - ((n + 1.0) / n))\n        ess_frac = -1.0\n        if ess_set:\n            mask = gene_text.isin(ess_set).to_numpy()\n            if mask.any():\n                grouped = work.loc[mask, [gene_col, col]].groupby(gene_col)[col].max()\n                recovered = set(grouped.index[grouped > 0].astype(str))\n                ess_frac = float(len(recovered) / max(len(ess_set), 1))\n            else:\n                ess_frac = 0.0\n        rows.append({'sample': str(col), 'total_reads': total, 'zero_fraction': zero_frac, 'gini': gini, 'mean_count': float(vals.mean()), 'median_count': float(np.median(vals)), 'essential_recovery': ess_frac})\n    qc = pd.DataFrame(rows)\n    corr = work[sample_cols].corr(method=correlation_method)\n    essential_recovery = -1.0\n    if ess_set:\n        mask = gene_text.isin(ess_set).to_numpy()\n        if mask.any():\n            grouped = work.loc[mask, [gene_col] + sample_cols].groupby(gene_col)[sample_cols].max()\n            recovered = set(grouped.index[(grouped.max(axis=1) > 0)].astype(str))\n            essential_recovery = float(len(recovered) / max(len(ess_set), 1))\n        else:\n            essential_recovery = 0.0\n    qc_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_qc)\n    corr_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_correlation)\n    qc.to_csv(qc_path, index=False)\n    corr.to_csv(corr_path, index_label='sample')\n    if 'display' in globals():\n        display(qc)\n    return {'qc_table': qc_path, 'correlation_matrix': corr_path, 'zero_fraction': float(qc['zero_fraction'].mean()), 'gini_mean': float(qc['gini'].mean()), 'essential_recovery': float(essential_recovery)}\n",
+        "function_name": "screen_qc",
+        "correlation_method": "spearman",
+        "out_qc": "~/workspace/data/crispr-demo/results/medium/T0765/screen_qc.csv",
+        "out_correlation": "~/workspace/data/crispr-demo/results/medium/T0765/replicate_correlation.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2700,
+        "y": 0
+      },
+      "desc": "Screen: QC Report",
+      "env": {
+        "python": "~/envs/crispr-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "ctrl_1_in.value",
+      "to": "count_ctrl_1.fastq"
+    },
+    {
+      "from": "in_lib.value",
+      "to": "count_ctrl_1.library"
+    },
+    {
+      "from": "ctrl_2_in.value",
+      "to": "count_ctrl_2.fastq"
+    },
+    {
+      "from": "in_lib.value",
+      "to": "count_ctrl_2.library"
+    },
+    {
+      "from": "treat_1_in.value",
+      "to": "count_treat_1.fastq"
+    },
+    {
+      "from": "in_lib.value",
+      "to": "count_treat_1.library"
+    },
+    {
+      "from": "treat_2_in.value",
+      "to": "count_treat_2.fastq"
+    },
+    {
+      "from": "in_lib.value",
+      "to": "count_treat_2.library"
+    },
+    {
+      "from": "count_ctrl_1.counts",
+      "to": "merge.c1"
+    },
+    {
+      "from": "count_ctrl_2.counts",
+      "to": "merge.c2"
+    },
+    {
+      "from": "count_treat_1.counts",
+      "to": "merge.c3"
+    },
+    {
+      "from": "count_treat_2.counts",
+      "to": "merge.c4"
+    },
+    {
+      "from": "merge.merged",
+      "to": "test.count_table"
+    },
+    {
+      "from": "test.gene_summary",
+      "to": "parse.gene_summary"
+    },
+    {
+      "from": "test.sgrna_summary",
+      "to": "parse.sgrna_summary"
+    },
+    {
+      "from": "test.gene_summary",
+      "to": "hits.gene_summary"
+    },
+    {
+      "from": "merge.merged",
+      "to": "qc.count_table"
+    },
+    {
+      "from": "in_ess.value",
+      "to": "qc.essentials"
+    }
+  ]
+}

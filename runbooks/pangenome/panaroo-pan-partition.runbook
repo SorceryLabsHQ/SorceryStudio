@@ -1,0 +1,461 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24a153507611a04",
+  "name": "panaroo-pan-partition",
+  "meta": {
+    "created": "2026-12-06T06:40:33.543Z",
+    "modified": "2026-12-06T06:40:33.543Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Prokka-style annotated GFF for genome sample A",
+      "id": "gff_a",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_A.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_A.gff",
+      "kind": "tool",
+      "label": "sample_A.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Prokka-style annotated GFF for genome sample B",
+      "id": "gff_b",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_B.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_B.gff",
+      "kind": "tool",
+      "label": "sample_B.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Prokka-style annotated GFF for genome sample C",
+      "id": "gff_c",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_C.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_C.gff",
+      "kind": "tool",
+      "label": "sample_C.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Prokka-style annotated GFF for genome sample D",
+      "id": "gff_d",
+      "params": {
+        "value": "~/workspace/data/pangenome-demo/sample_D.gff"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_D.gff",
+      "kind": "tool",
+      "label": "sample_D.gff",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "id": "gff_collect",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "Collect GFF Files",
+      "params": {
+        "code": "import os\n\ndef collect_gff_files(sample_a, sample_b, sample_c, sample_d):\n    paths = [p for p in (sample_a, sample_b, sample_c, sample_d) if p]\n    present = [p for p in paths if os.path.exists(p)]\n    missing = [p for p in paths if not os.path.exists(p)]\n    for p in missing:\n        print(f'WARNING: missing GFF: {p}')\n    print(f'collected {len(present)} GFF files: {present}')\n    return {'gff_list': present}",
+        "function_name": "collect_gff_files"
+      },
+      "tags": [
+        "adapter"
+      ],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "sample_a",
+          "name": "sample_a",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "sample_b",
+          "name": "sample_b",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "sample_c",
+          "name": "sample_c",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "sample_d",
+          "name": "sample_d",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "gff_list",
+          "name": "gff_list",
+          "dtype": "list",
+          "description": ""
+        }
+      ],
+      "description": "Gather per-sample GFF paths into the list Panaroo expects",
+      "title": "Collect GFF Files",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Cluster gene families across the four genomes with Panaroo",
+      "id": "panaroo",
+      "params": {
+        "code": "def pangenome_panaroo(gff_files='', clean_mode='strict', identity=0.98, family_threshold=0.7, length_difference=0.98, alignment='none', aligner='mafft', remove_invalid_genes=False, threads=1, out_dir='panaroo_results'):\n    import os, csv, shutil, subprocess\n    if isinstance(gff_files,(list,tuple)):\n        files=[str(x) for x in gff_files]\n    else:\n        files=[x.strip() for x in str(gff_files).replace(';',',').split(',') if x.strip()]\n    if len(files)<2:\n        raise ValueError('at least two per-sample Prokka-style GFF3 files are required')\n    if clean_mode not in ('strict','moderate','sensitive'):\n        raise ValueError('clean_mode must be strict, moderate, or sensitive')\n    if alignment not in ('none','core','pan'):\n        raise ValueError('alignment must be none, core, or pan')\n    if aligner not in ('muscle','muscle-super5','famsa','prank','clustal','mafft','none'):\n        raise ValueError('unsupported aligner: ' + str(aligner))\n    for f in files:\n        if not os.path.isfile(f):\n            raise ValueError('gff input is not a file: ' + f)\n        if ',' in os.path.basename(f):\n            raise ValueError('Panaroo cannot parse commas in input filenames: ' + f)\n        txt=open(f,errors='replace').read()\n        if txt.count('##FASTA')!=1 or '\\tCDS\\t' not in txt:\n            raise ValueError('input lacks the required Prokka-style single ##FASTA section or CDS features: ' + f)\n    for name,val in (('identity',identity),('family_threshold',family_threshold),('length_difference',length_difference)):\n        if float(val)<=0 or float(val)>1:\n            raise ValueError(name + ' must be in (0,1]')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    exe=shutil.which('panaroo')\n    if not exe:\n        raise ValueError('panaroo executable not found on PATH; run the pangenome pack install.sh first')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_dir)\n    if os.path.exists(out_path) and os.listdir(out_path):\n        raise ValueError('out_dir already exists and is not empty: ' + out_path)\n    cmd=[exe,'-i']+files+['-o',out_path,'--clean-mode',clean_mode,'-c',str(float(identity)),'-f',str(float(family_threshold)),'--len_dif_percent',str(float(length_difference)),'-t',str(int(threads))]\n    if remove_invalid_genes: cmd.append('--remove-invalid-genes')\n    if alignment!='none': cmd += ['-a',alignment,'--aligner',aligner]\n    progress(20,'running Panaroo')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('Panaroo failed: ' + blob)\n    pa=os.path.join(out_path,'gene_presence_absence.csv')\n    par=os.path.join(out_path,'gene_presence_absence_roary.csv')\n    ss=os.path.join(out_path,'summary_statistics.txt')\n    if not os.path.isfile(pa):\n        raise RuntimeError('Panaroo completed but did not write gene_presence_absence.csv')\n    ngenes=0; nsamples=0\n    with open(pa,newline='',errors='replace') as fh:\n        rd=csv.reader(fh)\n        try: header=next(rd); nsamples=max(0,len(header)-3)\n        except StopIteration: header=[]\n        for row in rd:\n            if row: ngenes+=1\n    return {'status':'ok','result_dir':os.path.abspath(out_path),'presence_absence':os.path.abspath(pa),'presence_absence_roary':os.path.abspath(par) if os.path.isfile(par) else '','summary_statistics':os.path.abspath(ss) if os.path.isfile(ss) else '','n_genes':ngenes,'n_samples':nsamples}\n",
+        "function_name": "pangenome_panaroo",
+        "clean_mode": "sensitive",
+        "identity": 0.9,
+        "alignment": "core",
+        "aligner": "mafft",
+        "remove_invalid_genes": true,
+        "threads": 4,
+        "out_dir": "~/workspace/data/t0616-results/panaroo"
+      },
+      "ref": "custom:node_pn0002",
+      "title": "Panaroo/PIRATE: Pan Genome",
+      "kind": "script",
+      "label": "Panaroo/PIRATE: Pan Genome",
+      "origin": "custom:node_pn0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "gff_files",
+          "name": "gff_files",
+          "dtype": "list",
+          "description": "two or more per-sample GFF3 files",
+          "role": "data"
+        },
+        {
+          "id": "clean_mode",
+          "name": "clean_mode",
+          "dtype": "string",
+          "description": "strict, moderate, or sensitive",
+          "role": "param"
+        },
+        {
+          "id": "identity",
+          "name": "identity",
+          "dtype": "float",
+          "description": "initial CD-HIT sequence identity",
+          "role": "param"
+        },
+        {
+          "id": "family_threshold",
+          "name": "family_threshold",
+          "dtype": "float",
+          "description": "protein family identity threshold",
+          "role": "param"
+        },
+        {
+          "id": "length_difference",
+          "name": "length_difference",
+          "dtype": "float",
+          "description": "CD-HIT length difference cutoff",
+          "role": "param"
+        },
+        {
+          "id": "alignment",
+          "name": "alignment",
+          "dtype": "string",
+          "description": "none, core, or pan",
+          "role": "param"
+        },
+        {
+          "id": "aligner",
+          "name": "aligner",
+          "dtype": "string",
+          "description": "alignment program when requested",
+          "role": "param"
+        },
+        {
+          "id": "remove_invalid_genes",
+          "name": "remove_invalid_genes",
+          "dtype": "bool",
+          "description": "drop malformed Prokka CDS annotations",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "CPU count",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "Panaroo output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "result_dir",
+          "name": "result_dir",
+          "dtype": "file",
+          "description": "Panaroo result directory"
+        },
+        {
+          "id": "presence_absence",
+          "name": "presence_absence",
+          "dtype": "file",
+          "description": "gene_presence_absence.csv"
+        },
+        {
+          "id": "presence_absence_roary",
+          "name": "presence_absence_roary",
+          "dtype": "file",
+          "description": "Roary-format 14-metadata-column presence/absence CSV when produced"
+        },
+        {
+          "id": "summary_statistics",
+          "name": "summary_statistics",
+          "dtype": "file",
+          "description": "summary_statistics.txt when produced"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "gene clusters in output"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns inferred"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Split gene families into core/soft-core/shell/cloud partitions",
+      "id": "partition",
+      "params": {
+        "code": "def pangenome_partition(presence_absence='', core_threshold=99.0, soft_threshold=95.0, shell_threshold=15.0, out_file='pangenome_partitions.csv'):\n    import os, csv\n    if not presence_absence or not os.path.isfile(presence_absence):\n        raise ValueError('presence_absence is not a file: ' + str(presence_absence))\n    vals=(float(core_threshold),float(soft_threshold),float(shell_threshold))\n    if not (0<vals[2]<vals[1]<vals[0]<=100):\n        raise ValueError('thresholds must satisfy 0 < shell < soft < core <= 100')\n    rows=[]\n    with open(presence_absence,newline='',errors='replace') as fh:\n        rd=csv.reader(fh)\n        try: header=next(rd)\n        except StopIteration: raise ValueError('presence_absence is empty')\n        if len(header)>=15 and header[0]=='Gene' and header[3]=='No. isolates':\n            first_sample=14\n        elif len(header)>=4 and header[0]=='Gene' and header[1]=='Non-unique Gene name' and header[2]=='Annotation':\n            first_sample=3\n        else:\n            raise ValueError('expected Roary 14-metadata-column or compact Panaroo 3-metadata-column gene presence/absence CSV')\n        samples=header[first_sample:]\n        for rec in rd:\n            if not rec or not rec[0]: continue\n            valsrow=rec+['']*(len(header)-len(rec))\n            present=sum(1 for x in valsrow[first_sample:len(header)] if x.strip())\n            rows.append((rec[0],len(samples),present))\n    if not rows: raise ValueError('no gene rows found in presence_absence')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    counts={'core':0,'soft-core':0,'shell':0,'cloud':0}\n    with open(out_path,'w',newline='') as out:\n        wr=csv.writer(out)\n        wr.writerow(['gene','n_isolates','n_present','prevalence_percent','partition'])\n        for gene,n,present in rows:\n            pct=100.0*present/n if n else 0.0\n            if pct>=float(core_threshold): part='core'\n            elif pct>=float(soft_threshold): part='soft-core'\n            elif pct>=float(shell_threshold): part='shell'\n            else: part='cloud'\n            counts[part]+=1\n            wr.writerow([gene,n,present,round(pct,4),part])\n    progress(90,'partitioned pangenome genes')\n    return {'status':'ok','table':os.path.abspath(out_path),'n_genes':len(rows),'n_core':counts['core'],'n_soft_core':counts['soft-core'],'n_shell':counts['shell'],'n_cloud':counts['cloud']}\n",
+        "function_name": "pangenome_partition",
+        "core_threshold": 99,
+        "soft_threshold": 95,
+        "shell_threshold": 15,
+        "out_file": "~/workspace/data/t0616-results/partitions.tsv"
+      },
+      "ref": "custom:node_pn0003",
+      "title": "Pangenome: Partition Analysis",
+      "kind": "script",
+      "label": "Pangenome: Partition Analysis",
+      "origin": "custom:node_pn0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "presence_absence",
+          "name": "presence_absence",
+          "dtype": "file",
+          "description": "gene_presence_absence.csv",
+          "role": "data"
+        },
+        {
+          "id": "core_threshold",
+          "name": "core_threshold",
+          "dtype": "float",
+          "description": "core prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "soft_threshold",
+          "name": "soft_threshold",
+          "dtype": "float",
+          "description": "soft-core lower prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "shell_threshold",
+          "name": "shell_threshold",
+          "dtype": "float",
+          "description": "shell lower prevalence percent",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "partition CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "partition status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "gene partition table"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes classified"
+        },
+        {
+          "id": "n_core",
+          "name": "n_core",
+          "dtype": "int",
+          "description": "core genes"
+        },
+        {
+          "id": "n_soft_core",
+          "name": "n_soft_core",
+          "dtype": "int",
+          "description": "soft-core genes"
+        },
+        {
+          "id": "n_shell",
+          "name": "n_shell",
+          "dtype": "int",
+          "description": "shell genes"
+        },
+        {
+          "id": "n_cloud",
+          "name": "n_cloud",
+          "dtype": "int",
+          "description": "cloud genes"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "gff_a.value",
+      "to": "gff_collect.sample_a"
+    },
+    {
+      "from": "gff_b.value",
+      "to": "gff_collect.sample_b"
+    },
+    {
+      "from": "gff_c.value",
+      "to": "gff_collect.sample_c"
+    },
+    {
+      "from": "gff_d.value",
+      "to": "gff_collect.sample_d"
+    },
+    {
+      "from": "gff_collect.gff_list",
+      "to": "panaroo.gff_files"
+    },
+    {
+      "from": "panaroo.presence_absence",
+      "to": "partition.presence_absence"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

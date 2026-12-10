@@ -1,0 +1,882 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24c26aaa9b2600b",
+  "name": "proteo-l1012-complete-proteomics-biomarker-study",
+  "meta": {
+    "created": "2026-12-06T16:18:52.201Z",
+    "modified": "2026-12-06T16:18:52.201Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "proteomics_id_free_quant_con",
+      "ref": "custom:node_pr0008",
+      "title": "Proteomics: ID-free Quant Convert",
+      "params": {
+        "code": "def prot_lfq_convert(table='', id_col='protein', value_cols='auto', intensity_scale='raw', missing_zero=True, out_file='lfq_table.csv'):\n    '''Convert label-free intensity columns to log2 LFQ-style quant values with provenance columns.'''\n    import os\n    import numpy as np\n    import pandas as pd\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    intensity_scale = str(intensity_scale or '').lower()\n    if intensity_scale not in ('raw', 'log2'):\n        raise ValueError('intensity_scale must be raw or log2')\n    df = pd.read_csv(table, sep=None, engine='python')\n    if id_col not in df.columns:\n        raise ValueError('id_col not found in table: ' + str(id_col))\n    if str(value_cols or '').strip().lower() not in ('', 'auto'):\n        requested = [c.strip() for c in str(value_cols).split(',') if c.strip()]\n        if requested and all(c in df.columns for c in requested):\n            cols = requested\n        else:\n            import re\n            try:\n                rx = re.compile(str(value_cols))\n            except Exception as exc:\n                raise ValueError('value_cols is neither exact comma-separated columns nor a valid regex') from exc\n            cols = [c for c in df.columns if c != id_col and rx.search(str(c))]\n    else:\n        cols = [c for c in df.columns if c != id_col and pd.api.types.is_numeric_dtype(df[c])]\n    if not cols:\n        raise ValueError('no numeric intensity columns selected')\n    x = df[cols].apply(pd.to_numeric, errors='coerce')\n    bad = [c for c in cols if int(x[c].notna().sum()) == 0]\n    if bad:\n        raise ValueError('selected intensity column has no numeric values: ' + str(bad[0]))\n\n    if intensity_scale == 'raw':\n        if bool((x < 0).any().any()):\n            raise ValueError('raw intensities contain negative values')\n        if missing_zero:\n            x = x.mask(x == 0, np.nan)\n        elif bool((x == 0).any().any()):\n            raise ValueError('raw intensities contain zero while missing_zero is false')\n        converted = np.log2(x)\n        transform = 'log2 raw intensity; zero treated as missing' if missing_zero else 'log2 raw intensity'\n    else:\n        converted = x.copy()\n        transform = 'input declared already log2; values unchanged'\n    out = df.copy()\n    out[cols] = converted\n    out['lfq_transform'] = transform\n    out['lfq_input_scale'] = intensity_scale\n    out['lfq_note'] = 'LFQ-style label-free quant values; normalize before differential expression'\n    if not out_file:\n        raise ValueError('out_file is required')\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)\n    out.to_csv(out_path, index=False)\n    n_missing = int(converted.isna().sum().sum())\n    progress(100, 'done')\n    return {'table': out_path, 'n_rows': int(len(out)), 'n_samples': int(len(cols)), 'n_missing': n_missing}\n",
+        "function_name": "prot_lfq_convert",
+        "id_col": "protein",
+        "value_cols": "Intensity ctrl_1,Intensity ctrl_2,Intensity ctrl_3,Intensity ctrl_4,Intensity ctrl_5,Intensity treat_1,Intensity treat_2,Intensity treat_3,Intensity treat_4,Intensity treat_5",
+        "intensity_scale": "raw",
+        "missing_zero": true,
+        "out_file": "~/workspace/results/T1012/proteomics_id_free_quant_conve.txt"
+      },
+      "desc": "Proteomics: ID-free Quant Convert \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "Proteomics: ID-free Quant Convert",
+      "origin": "custom:node_pr0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "raw or log2 intensity table",
+          "role": "data"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "protein identifier column",
+          "role": "param"
+        },
+        {
+          "id": "value_cols",
+          "name": "value_cols",
+          "dtype": "string",
+          "description": "auto, comma-separated sample columns, or regex",
+          "role": "param"
+        },
+        {
+          "id": "intensity_scale",
+          "name": "intensity_scale",
+          "dtype": "string",
+          "description": "raw or log2",
+          "role": "param"
+        },
+        {
+          "id": "missing_zero",
+          "name": "missing_zero",
+          "dtype": "bool",
+          "description": "treat raw zeros as missing before log2",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "converted quant table CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "LFQ-style converted CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "protein rows written"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns converted"
+        },
+        {
+          "id": "n_missing",
+          "name": "n_missing",
+          "dtype": "int",
+          "description": "missing quant cells"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "proteomics_contaminant_decoy",
+      "ref": "custom:node_pr0007",
+      "title": "Proteomics: Contaminant/Decoy Filter",
+      "params": {
+        "code": "def prot_filter(table='', id_col='protein', contaminant_prefix='CON__', decoy_prefix='REV__', out_file='filtered.csv', out_report='filter_report.csv'):\n    '''Filter contaminant and decoy identifiers with a categorical audit report.'''\n    import os\n    import pandas as pd\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    df = pd.read_csv(table, sep=None, engine='python')\n    if id_col not in df.columns:\n        raise ValueError('id_col not found in table: ' + str(id_col))\n    ids = df[id_col].fillna('').astype(str)\n    contaminant = ids.str.startswith(str(contaminant_prefix))\n    decoy = ids.str.startswith(str(decoy_prefix))\n    keep = ~(contaminant | decoy)\n    out = df.loc[keep].copy()\n    rows = []\n    for category, mask in (('contaminant', contaminant), ('decoy', decoy)):\n        for value in ids[mask].tolist():\n            rows.append({'category': category, 'identifier': value})\n    report = pd.DataFrame(rows, columns=['category', 'identifier'])\n\n\n    if not out_file or not out_report:\n        raise ValueError('out_file and out_report are required')\n    table_path = out_file if os.path.isabs(out_file) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    report_path = out_report if os.path.isabs(out_report) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_report)\n    os.makedirs(os.path.dirname(table_path) or '.', exist_ok=True)\n    os.makedirs(os.path.dirname(report_path) or '.', exist_ok=True)\n    out.to_csv(table_path, index=False)\n    report.to_csv(report_path, index=False)\n    progress(100, 'done')\n    return {'table': table_path, 'report': report_path, 'n_in': int(len(df)), 'n_kept': int(len(out)), 'n_contaminants': int(contaminant.sum()), 'n_decoys': int(decoy.sum())}\n",
+        "function_name": "prot_filter",
+        "id_col": "Majority protein IDs",
+        "contaminant_prefix": "CON__",
+        "decoy_prefix": "REV__",
+        "out_file": "~/workspace/results/T1012/proteomics_contaminant_decoy_f.txt",
+        "out_report": "~/workspace/results/T1012/proteomics_contaminant_decoy_f.txt"
+      },
+      "desc": "Proteomics: Contaminant/Decoy Filter \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "Proteomics: Contaminant/Decoy Filter",
+      "origin": "custom:node_pr0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "input protein or peptide table",
+          "role": "data"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "identifier column to inspect",
+          "role": "param"
+        },
+        {
+          "id": "contaminant_prefix",
+          "name": "contaminant_prefix",
+          "dtype": "string",
+          "description": "contaminant identifier prefix",
+          "role": "param"
+        },
+        {
+          "id": "decoy_prefix",
+          "name": "decoy_prefix",
+          "dtype": "string",
+          "description": "decoy identifier prefix",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "filtered table CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "dropped identifier report CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "filtered table CSV"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "dropped identifier report CSV"
+        },
+        {
+          "id": "n_in",
+          "name": "n_in",
+          "dtype": "int",
+          "description": "input rows"
+        },
+        {
+          "id": "n_kept",
+          "name": "n_kept",
+          "dtype": "int",
+          "description": "rows retained"
+        },
+        {
+          "id": "n_contaminants",
+          "name": "n_contaminants",
+          "dtype": "int",
+          "description": "contaminant rows removed"
+        },
+        {
+          "id": "n_decoys",
+          "name": "n_decoys",
+          "dtype": "int",
+          "description": "decoy rows removed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "proteomics_qc_report",
+      "ref": "custom:node_pr0005",
+      "title": "Proteomics: QC Report",
+      "params": {
+        "code": "def prot_qc(table='', id_col='protein', value_cols='auto', out_prefix='qc'):\n    '''Write correlation, missingness, PCA, and digest files for quantitative proteomics QC.'''\n    import os\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use('Agg', force=True)\n    import matplotlib.pyplot as plt\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    df = pd.read_csv(table, sep=None, engine='python')\n    if id_col not in df.columns:\n        raise ValueError('id_col not found in table: ' + str(id_col))\n    if str(value_cols or '').strip().lower() not in ('', 'auto'):\n        requested = [c.strip() for c in str(value_cols).split(',') if c.strip()]\n        if requested and all(c in df.columns for c in requested):\n            cols = requested\n        else:\n            import re\n            try:\n                rx = re.compile(str(value_cols))\n            except Exception as exc:\n                raise ValueError('value_cols is neither exact comma-separated columns nor a valid regex') from exc\n            cols = [c for c in df.columns if c != id_col and rx.search(str(c))]\n    else:\n        cols = [c for c in df.columns if c != id_col and pd.api.types.is_numeric_dtype(df[c])]\n    if len(cols) < 2:\n        raise ValueError('QC needs at least two numeric sample columns')\n    x = df[cols].apply(pd.to_numeric, errors='coerce')\n    bad = [c for c in cols if int(x[c].notna().sum()) == 0]\n    if bad:\n        raise ValueError('selected value column has no numeric values: ' + str(bad[0]))\n\n    work = os.environ.get('SORCERY_WORK_DIR', '.')\n    prefix = out_prefix or 'qc'\n    root = prefix if os.path.isabs(prefix) else os.path.join(work, prefix)\n    os.makedirs(os.path.dirname(root) or '.', exist_ok=True)\n    corr_path = root + '_correlation.png'\n    miss_path = root + '_missingness.png'\n    pca_path = root + '_pca.png'\n    summary_path = root + '_summary.txt'\n\n    progress(25, 'correlation heatmap')\n    corr = x.corr()\n    fig, ax = plt.subplots(figsize=(1.8 + len(cols), 1.5 + len(cols)))\n    im = ax.imshow(corr.to_numpy(dtype=float), vmin=-1, vmax=1, cmap='coolwarm')\n    ax.set_xticks(range(len(cols)))\n    ax.set_xticklabels(cols, rotation=45, ha='right')\n    ax.set_yticks(range(len(cols)))\n    ax.set_yticklabels(cols)\n    ax.set_title('sample correlation')\n    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)\n    fig.tight_layout()\n    fig.savefig(corr_path, dpi=170)\n    plt.close(fig)\n\n    progress(45, 'missingness curves')\n    sample_missing = x.isna().mean(axis=0) * 100.0\n    protein_missing = x.isna().mean(axis=1) * 100.0\n    fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))\n    axes[0].bar(range(len(cols)), sample_missing.to_numpy(dtype=float), color='#2563eb')\n    axes[0].set_xticks(range(len(cols)))\n    axes[0].set_xticklabels(cols, rotation=45, ha='right')\n    axes[0].set_ylabel('missingness %')\n    axes[0].set_title('per-sample missingness')\n    ordered = np.sort(protein_missing.to_numpy(dtype=float))\n    axes[1].plot(np.arange(1, len(ordered) + 1), ordered, color='#dc2626')\n    axes[1].set_xlabel('protein rank')\n    axes[1].set_ylabel('missingness %')\n    axes[1].set_title('per-protein missingness curve')\n    fig.tight_layout()\n    fig.savefig(miss_path, dpi=170)\n    plt.close(fig)\n\n    progress(65, 'PCA')\n    z = x.copy()\n    for i in range(len(z)):\n        row_mean = z.iloc[i].mean(skipna=True)\n        z.iloc[i] = z.iloc[i].fillna(row_mean)\n    z = z.dropna(axis=0, how='any')\n    if len(z) < 2:\n        raise ValueError('PCA needs at least two proteins with imputable values')\n    mat = z.to_numpy(dtype=float).T\n    mat = mat - mat.mean(axis=0, keepdims=True)\n    u, s, vt = np.linalg.svd(mat, full_matrices=False)\n    scores = u[:, :2] * s[:2]\n    var = s ** 2\n    denom = float(np.sum(var))\n    ratio = var / denom if denom > 0 else np.zeros_like(var)\n    fig, ax = plt.subplots(figsize=(6.5, 5.2))\n    ax.scatter(scores[:, 0], scores[:, 1], s=55, color='#2563eb')\n    for i, sample in enumerate(cols):\n        ax.annotate(sample, (scores[i, 0], scores[i, 1]), xytext=(4, 4), textcoords='offset points', fontsize=8)\n    pc1 = float(ratio[0] * 100) if len(ratio) else 0.0\n    pc2 = float(ratio[1] * 100) if len(ratio) > 1 else 0.0\n    ax.set_xlabel('PC1 ' + format(pc1, '.1f') + '%')\n    ax.set_ylabel('PC2 ' + format(pc2, '.1f') + '%')\n    ax.set_title('sample PCA')\n    ax.axhline(0, color='#cccccc', linewidth=0.7)\n    ax.axvline(0, color='#cccccc', linewidth=0.7)\n    fig.tight_layout()\n    fig.savefig(pca_path, dpi=170)\n    plt.close(fig)\n\n    corr_vals = corr.to_numpy(dtype=float).copy()\n    if len(cols) > 1:\n        offdiag = corr_vals[np.triu_indices(len(cols), k=1)]\n        offdiag = offdiag[np.isfinite(offdiag)]\n    else:\n        offdiag = np.asarray([])\n    total_missing = float(x.isna().sum().sum() / max(x.size, 1) * 100.0)\n    lines = [\n        'proteomics QC digest',\n        'proteins: ' + str(len(df)),\n        'samples: ' + str(len(cols)),\n        'overall missingness_pct: ' + format(total_missing, '.3f'),\n        'sample medians: ' + '; '.join(str(c) + '=' + format(float(x[c].median()), '.4g') for c in cols),\n        'correlation_min: ' + (format(float(np.min(offdiag)), '.4f') if len(offdiag) else 'na'),\n        'correlation_max: ' + (format(float(np.max(offdiag)), '.4f') if len(offdiag) else 'na'),\n        'max_sample_missingness_pct: ' + format(float(sample_missing.max()), '.3f'),\n        'pca_rows_used: ' + str(len(z))\n    ]\n    with open(summary_path, 'w', encoding='utf-8') as handle:\n        handle.write(chr(10).join(lines) + chr(10))\n    progress(100, 'done')\n    return {'correlation': corr_path, 'missingness': miss_path, 'pca': pca_path, 'summary': summary_path, 'n_proteins': int(len(df)), 'n_samples': int(len(cols)), 'missingness_pct': total_missing}\n",
+        "function_name": "prot_qc",
+        "id_col": "Majority protein IDs",
+        "value_cols": "auto",
+        "out_prefix": "~/workspace/results/T1012/proteomics_qc_report"
+      },
+      "desc": "Proteomics: QC Report \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "Proteomics: QC Report",
+      "origin": "custom:node_pr0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "protein intensity table",
+          "role": "data"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "protein identifier column",
+          "role": "param"
+        },
+        {
+          "id": "value_cols",
+          "name": "value_cols",
+          "dtype": "string",
+          "description": "auto, comma-separated sample columns, or regex",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "QC output file prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "correlation",
+          "name": "correlation",
+          "dtype": "file",
+          "description": "sample correlation heatmap PNG"
+        },
+        {
+          "id": "missingness",
+          "name": "missingness",
+          "dtype": "file",
+          "description": "missingness curves PNG"
+        },
+        {
+          "id": "pca",
+          "name": "pca",
+          "dtype": "file",
+          "description": "sample PCA PNG"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "file",
+          "description": "plain-text QC digest"
+        },
+        {
+          "id": "n_proteins",
+          "name": "n_proteins",
+          "dtype": "int",
+          "description": "proteins in table"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns used"
+        },
+        {
+          "id": "missingness_pct",
+          "name": "missingness_pct",
+          "dtype": "float",
+          "description": "overall missing matrix percentage"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "proteomics_de_limma_style",
+      "ref": "custom:node_pr0003",
+      "title": "Proteomics: DE (limma-style)",
+      "params": {
+        "code": "def prot_de(table='', id_col='protein', group1_cols='ctrl1,ctrl2', group2_cols='treat1,treat2', method='moderated', input_is_log2=True, min_valid=2, out_file='de_results.csv'):\n    '''Run two-group differential expression analysis and write log2fc, pvalue, and padj per protein.'''\n    import os\n    import numpy as np\n    import pandas as pd\n    from scipy import stats\n    from statsmodels.stats.multitest import multipletests\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    method = str(method or '').lower()\n    if method not in ('moderated', 'ttest'):\n        raise ValueError('method must be moderated or ttest')\n    min_valid = int(min_valid)\n    if min_valid < 2:\n        raise ValueError('min_valid must be at least 2 per group')\n    df = pd.read_csv(table, sep=None, engine='python')\n    if id_col not in df.columns:\n        raise ValueError('id_col not found in table: ' + str(id_col))\n\n    g1 = [c.strip() for c in str(group1_cols or '').split(',') if c.strip()]\n    if not g1:\n        raise ValueError('group1_cols must name at least one sample column')\n    missing = [c for c in g1 if c not in df.columns]\n    if missing:\n        raise ValueError('group1_cols column not found: ' + str(missing[0]))\n    g2 = [c.strip() for c in str(group2_cols or '').split(',') if c.strip()]\n    if not g2:\n        raise ValueError('group2_cols must name at least one sample column')\n    missing = [c for c in g2 if c not in df.columns]\n    if missing:\n        raise ValueError('group2_cols column not found: ' + str(missing[0]))\n    overlap = sorted(set(g1).intersection(set(g2)))\n    if overlap:\n        raise ValueError('group columns overlap: ' + str(overlap[0]))\n    cols = g1 + g2\n    x = df[cols].apply(pd.to_numeric, errors='coerce')\n    if input_is_log2:\n        z = x.copy()\n    else:\n        if bool((x < 0).any().any()):\n            raise ValueError('raw intensities contain negative values; convert scale before DE')\n        z = x.mask(x == 0, np.nan)\n        z = np.log2(z)\n\n    progress(25, 'testing proteins')\n    rows = []\n    excluded = 0\n    for i in range(len(df)):\n        a = z.iloc[i][g1].dropna().to_numpy(dtype=float)\n        b = z.iloc[i][g2].dropna().to_numpy(dtype=float)\n        if len(a) < min_valid or len(b) < min_valid:\n            excluded += 1\n            continue\n        mean1 = float(np.mean(a))\n        mean2 = float(np.mean(b))\n        diff = mean2 - mean1\n        v1 = float(np.var(a, ddof=1))\n        v2 = float(np.var(b, ddof=1))\n        dfw = len(a) + len(b) - 2\n        sw2 = ((len(a) - 1) * v1 + (len(b) - 1) * v2) / float(dfw)\n        rows.append({'protein': df.iloc[i][id_col], 'log2fc': diff, 'mean_group1': mean1, 'mean_group2': mean2, 'n_group1': int(len(a)), 'n_group2': int(len(b)), '_a': a, '_b': b, '_sw2': float(sw2), '_dfw': float(dfw)})\n    if not rows:\n        raise ValueError('no proteins have enough valid values in both groups; normalize and impute appropriately before DE')\n\n    if method == 'ttest':\n        for row in rows:\n            stat, pval = stats.ttest_ind(row['_b'], row['_a'], equal_var=False)\n            if not np.isfinite(pval):\n                stat = 0.0 if row['log2fc'] == 0 else float(np.sign(row['log2fc']) * 1e6)\n                pval = 1.0 if row['log2fc'] == 0 else 0.0\n            row['t_statistic'] = float(stat)\n            row['pvalue'] = float(pval)\n    else:\n        positive_vars = [r['_sw2'] for r in rows if np.isfinite(r['_sw2']) and r['_sw2'] > 0]\n        prior = float(np.median(positive_vars)) if positive_vars else 0.0\n        floor = max(prior * 1e-6, 1e-12)\n        prior_df = 2.0\n        for row in rows:\n            post = (row['_dfw'] * row['_sw2'] + prior_df * prior) / (row['_dfw'] + prior_df)\n            post = max(float(post), floor)\n            se = float(np.sqrt(post * (1.0 / row['n_group1'] + 1.0 / row['n_group2'])))\n            stat = row['log2fc'] / se if se > 0 else 0.0\n            pval = 2.0 * stats.t.sf(abs(stat), row['_dfw'] + prior_df)\n            row['t_statistic'] = float(stat)\n            row['pvalue'] = float(max(min(pval, 1.0), 0.0))\n\n    clean_rows = []\n    for row in rows:\n        clean = {k: v for k, v in row.items() if not str(k).startswith('_')}\n        clean['method'] = method\n        clean_rows.append(clean)\n    out = pd.DataFrame(clean_rows)\n    pvals = out['pvalue'].to_numpy(dtype=float).copy()\n    pvals[~np.isfinite(pvals)] = 1.0\n    out['padj'] = multipletests(pvals, method='fdr_bh')[1]\n    out = out.sort_values(['padj', 'pvalue']).reset_index(drop=True)\n    if not out_file:\n        raise ValueError('out_file is required')\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)\n    out.to_csv(out_path, index=False)\n    significant = int((out['padj'] <= 0.05).sum())\n    progress(100, 'done')\n    return {'table': out_path, 'n_tested': int(len(out)), 'n_significant': significant, 'n_excluded': int(excluded)}\n",
+        "function_name": "prot_de",
+        "id_col": "protein",
+        "group1_cols": "Intensity ctrl_1,Intensity ctrl_2,Intensity ctrl_3,Intensity ctrl_4,Intensity ctrl_5",
+        "group2_cols": "Intensity treat_1,Intensity treat_2,Intensity treat_3,Intensity treat_4,Intensity treat_5",
+        "method": "moderated",
+        "input_is_log2": true,
+        "min_valid": 2,
+        "out_file": "~/workspace/results/T1012/proteomics_de_limma_style.txt"
+      },
+      "desc": "Proteomics: DE (limma-style) \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "Proteomics: DE (limma-style)",
+      "origin": "custom:node_pr0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "normalized intensity table",
+          "role": "data"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "protein identifier column",
+          "role": "param"
+        },
+        {
+          "id": "group1_cols",
+          "name": "group1_cols",
+          "dtype": "string",
+          "description": "comma-separated control sample columns",
+          "role": "param"
+        },
+        {
+          "id": "group2_cols",
+          "name": "group2_cols",
+          "dtype": "string",
+          "description": "comma-separated treatment sample columns",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "moderated or ttest",
+          "role": "param"
+        },
+        {
+          "id": "input_is_log2",
+          "name": "input_is_log2",
+          "dtype": "bool",
+          "description": "whether input values are already log2 scale",
+          "role": "param"
+        },
+        {
+          "id": "min_valid",
+          "name": "min_valid",
+          "dtype": "int",
+          "description": "minimum valid values required per group",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "differential expression results CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "DE results CSV"
+        },
+        {
+          "id": "n_tested",
+          "name": "n_tested",
+          "dtype": "int",
+          "description": "proteins tested"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "proteins with padj <= 0.05"
+        },
+        {
+          "id": "n_excluded",
+          "name": "n_excluded",
+          "dtype": "int",
+          "description": "proteins excluded for insufficient values"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 294
+      }
+    },
+    {
+      "id": "proteomics_volcano",
+      "ref": "custom:node_pr0004",
+      "title": "Proteomics: Volcano",
+      "params": {
+        "code": "def prot_volcano(de_table='', padj_threshold=0.05, fc_threshold=1.0, label_top=10, id_col='protein', group1_cols='ctrl1,ctrl2', group2_cols='treat1,treat2', title='Proteomics volcano', out_file='volcano.png'):\n    '''Render a volcano plot from a DE table, or compute quick two-group statistics when given raw quant columns.'''\n    import os\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use('Agg', force=True)\n    import matplotlib.pyplot as plt\n\n    if not de_table or not os.path.isfile(de_table):\n        raise ValueError('de_table is not a file: ' + str(de_table))\n    padj_threshold = float(padj_threshold)\n    fc_threshold = float(fc_threshold)\n    label_top = int(label_top)\n    if padj_threshold <= 0 or padj_threshold > 1:\n        raise ValueError('padj_threshold must be in the interval (0,1]')\n    if fc_threshold < 0:\n        raise ValueError('fc_threshold must be nonnegative')\n    if label_top < 0:\n        raise ValueError('label_top must be nonnegative')\n    df = pd.read_csv(de_table, sep=None, engine='python')\n\n    if {'log2fc', 'padj'}.issubset(set(df.columns)):\n        protein_col = 'protein' if 'protein' in df.columns else id_col if id_col in df.columns else df.columns[0]\n        sub = df.copy()\n        sub['protein_label'] = sub[protein_col].astype(str)\n    else:\n        if id_col not in df.columns:\n            raise ValueError('table lacks log2fc/padj and lacks fallback id_col: ' + str(id_col))\n        from scipy import stats\n        from statsmodels.stats.multitest import multipletests\n        g1 = [c.strip() for c in str(group1_cols or '').split(',') if c.strip()]\n        missing = [c for c in g1 if c not in df.columns]\n        if not g1 or missing:\n            raise ValueError('table lacks log2fc/padj and fallback group1_cols are missing or invalid')\n        g2 = [c.strip() for c in str(group2_cols or '').split(',') if c.strip()]\n        missing = [c for c in g2 if c not in df.columns]\n        if not g2 or missing:\n            raise ValueError('table lacks log2fc/padj and fallback group2_cols are missing or invalid')\n        rows = []\n        for i in range(len(df)):\n            a = pd.to_numeric(df.iloc[i][g1], errors='coerce').dropna().to_numpy(dtype=float)\n            b = pd.to_numeric(df.iloc[i][g2], errors='coerce').dropna().to_numpy(dtype=float)\n            if len(a) < 2 or len(b) < 2:\n                continue\n            stat, pval = stats.ttest_ind(b, a, equal_var=False)\n            if not np.isfinite(pval):\n                pval = 1.0\n            rows.append({'protein_label': str(df.iloc[i][id_col]), 'log2fc': float(np.mean(b) - np.mean(a)), 'padj': float(pval)})\n        if not rows:\n            raise ValueError('no plottable proteins; provide a DE table or two groups with at least two values each')\n        sub = pd.DataFrame(rows)\n        sub['padj'] = multipletests(sub['padj'].to_numpy(dtype=float), method='fdr_bh')[1]\n\n    sub['log2fc'] = pd.to_numeric(sub['log2fc'], errors='coerce')\n    sub['padj'] = pd.to_numeric(sub['padj'], errors='coerce')\n    sub = sub.dropna(subset=['log2fc', 'padj']).copy()\n    if len(sub) == 0:\n        raise ValueError('no rows with finite log2fc and padj values')\n    if bool(((sub['padj'] < 0) | (sub['padj'] > 1)).any()):\n        raise ValueError('padj values must lie in [0,1]')\n    x = sub['log2fc'].to_numpy(dtype=float).copy()\n    p = sub['padj'].to_numpy(dtype=float).copy()\n    positive = p[p > 0]\n    floor = max(float(positive.min()) / 10.0, 1e-300) if len(positive) else 1e-300\n    y = -np.log10(np.maximum(p, floor))\n    hit = (p <= padj_threshold) & (np.abs(x) >= fc_threshold)\n    up = hit & (x > 0)\n    down = hit & (x < 0)\n\n    progress(70, 'drawing volcano')\n    fig, ax = plt.subplots(figsize=(7.5, 6))\n    ax.scatter(x[~hit], y[~hit], s=12, color='#9ca3af', alpha=0.65, linewidths=0, label='not hit')\n    if bool(np.any(up)):\n        ax.scatter(x[up], y[up], s=16, color='#dc2626', alpha=0.85, linewidths=0, label='up hit')\n    if bool(np.any(down)):\n        ax.scatter(x[down], y[down], s=16, color='#2563eb', alpha=0.85, linewidths=0, label='down hit')\n    ax.axvline(fc_threshold, color='black', linewidth=0.8, linestyle='--', alpha=0.6)\n    ax.axvline(-fc_threshold, color='black', linewidth=0.8, linestyle='--', alpha=0.6)\n    ax.axhline(-np.log10(padj_threshold), color='black', linewidth=0.8, linestyle='--', alpha=0.6)\n    ax.set_xlabel('log2 fold change')\n    ax.set_ylabel('-log10 adjusted p-value')\n    ax.set_title(str(title))\n    if label_top:\n        order = np.argsort(p)\n        hit_order = [i for i in order if hit[i]] or list(order)\n        for i in hit_order[:label_top]:\n            ax.annotate(str(sub.iloc[i]['protein_label']), (x[i], y[i]), xytext=(3, 3), textcoords='offset points', fontsize=7)\n    ax.legend(frameon=False, loc='best')\n    fig.tight_layout()\n    if not out_file:\n        raise ValueError('out_file is required')\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)\n    fig.savefig(out_path, dpi=180)\n    plt.close(fig)\n    progress(100, 'done')\n    return {'plot': out_path, 'n_hits': int(np.sum(hit)), 'n_up': int(np.sum(up)), 'n_down': int(np.sum(down))}\n",
+        "function_name": "prot_volcano",
+        "padj_threshold": 0.01,
+        "fc_threshold": 0.5,
+        "label_top": 10,
+        "id_col": "Majority protein IDs",
+        "group1_cols": "Intensity ctrl_1,Intensity ctrl_2,Intensity ctrl_3,Intensity ctrl_4,Intensity ctrl_5",
+        "group2_cols": "Intensity treat_1,Intensity treat_2,Intensity treat_3,Intensity treat_4,Intensity treat_5",
+        "title": "Treatment vs control (T0676)",
+        "out_file": "~/workspace/results/T1012/proteomics_volcano.txt"
+      },
+      "desc": "Proteomics: Volcano \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "Proteomics: Volcano",
+      "origin": "custom:node_pr0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "de_table",
+          "name": "de_table",
+          "dtype": "file",
+          "description": "DE results table with log2fc/padj, or two-group quant table",
+          "role": "data"
+        },
+        {
+          "id": "padj_threshold",
+          "name": "padj_threshold",
+          "dtype": "float",
+          "description": "adjusted p-value hit gate",
+          "role": "param"
+        },
+        {
+          "id": "fc_threshold",
+          "name": "fc_threshold",
+          "dtype": "float",
+          "description": "absolute log2fc hit gate",
+          "role": "param"
+        },
+        {
+          "id": "label_top",
+          "name": "label_top",
+          "dtype": "int",
+          "description": "number of top hits to label",
+          "role": "param"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "protein column for fallback quant input",
+          "role": "param"
+        },
+        {
+          "id": "group1_cols",
+          "name": "group1_cols",
+          "dtype": "string",
+          "description": "fallback control columns",
+          "role": "param"
+        },
+        {
+          "id": "group2_cols",
+          "name": "group2_cols",
+          "dtype": "string",
+          "description": "fallback treatment columns",
+          "role": "param"
+        },
+        {
+          "id": "title",
+          "name": "title",
+          "dtype": "string",
+          "description": "plot title",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "volcano PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "volcano plot PNG"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "proteins passing both hit gates"
+        },
+        {
+          "id": "n_up",
+          "name": "n_up",
+          "dtype": "int",
+          "description": "positive log2fc hits"
+        },
+        {
+          "id": "n_down",
+          "name": "n_down",
+          "dtype": "int",
+          "description": "negative log2fc hits"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "enrichr_enrich",
+      "ref": "custom:node_c90cffe6",
+      "title": "Enrichr \u2014 Enrich",
+      "params": {
+        "code": "def enrichr_enrich(gene_list='', library='GO_Biological_Process_2023'):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n    def _as_list(v):\n        if isinstance(v, (list, tuple)):\n            return list(v)\n        s = str(v).strip()\n        if not s:\n            return []\n        if s.startswith(\"[\"):\n            return _json.loads(s)\n        return [x.strip() for x in s.split(\",\") if x.strip()]\n\n    kwargs = {}\n    kwargs[\"gene_list\"] = _as_list(gene_list)\n    kwargs[\"library\"] = library\n\n    res = execute_database_operation(\"enrichr\", \"enrich\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('gene_list', 'library') if k in globals()}\n_res = enrichr_enrich(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "enrichr_enrich",
+        "library": "ChEA_2022"
+      },
+      "desc": "Enrichr \u2014 Enrich \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "Enrichr \u2014 Enrich",
+      "origin": "custom:node_c90cffe6",
+      "language": "python",
+      "in": [
+        {
+          "id": "gene_list",
+          "name": "gene_list",
+          "dtype": "list",
+          "description": "gene_list parameter",
+          "role": "data"
+        },
+        {
+          "id": "library",
+          "name": "library",
+          "dtype": "string",
+          "description": "library parameter",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from Enrichr.enrich"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "string_network_evidence_fetc",
+      "ref": "custom:node_st0001",
+      "title": "STRING: Network Evidence Fetch",
+      "params": {
+        "code": "def string_network_fetch(identifiers=\"\", species=9606, network_type=\"functional\", required_score=400, response_tsv=\"\", api_base=\"https://string-db.org\", out_edges=\"string_network_edges.csv\", out_report=\"string_network_report.json\"):\n    \"\"\"Fetch or parse a STRING network edge table, preserving combined score plus every evidence-channel score rather than collapsing evidence to one number.\"\"\"\n    import os, json\n    import urllib.parse, urllib.request\n    import pandas as pd\n    if network_type not in (\"functional\",\"physical\",\"regulatory\"):\n        raise ValueError(\"network_type must be one of functional, physical, regulatory\")\n    if not (0 <= int(required_score) <= 1000):\n        raise ValueError(\"required_score must be in STRING's 0..1000 scale, not 0..1\")\n    if response_tsv:\n        if not os.path.isfile(response_tsv): raise ValueError(f\"response_tsv is not a file: {response_tsv!r}\")\n        source = os.path.abspath(response_tsv); fetched = False\n        text = open(response_tsv).read()\n    else:\n        ids=[x.strip() for x in identifiers.replace(\"\\n\",\",\").split(\",\") if x.strip()]\n        if not ids: raise ValueError(\"identifiers is empty; provide comma- or newline-separated gene/protein identifiers\")\n        if not api_base.startswith(\"http\"): raise ValueError(\"api_base must be an http(s) base URL\")\n        q=urllib.parse.urlencode({\"identifiers\":\"\\r\".join(ids),\"species\":int(species),\"network_type\":network_type,\"required_score\":int(required_score)})\n        url=api_base.rstrip(\"/\")+\"/api/tsv/network?\"+q\n        progress(20,\"querying STRING network API\")\n        try:\n            with urllib.request.urlopen(url,timeout=30) as r: text=r.read().decode(\"utf-8\")\n        except Exception as e:\n            raise RuntimeError(f\"STRING network API request failed for {url.split('?')[0]}: {type(e).__name__}: {e}\") from e\n        source=url; fetched=True\n    if not text.strip(): raise RuntimeError(\"STRING returned an empty response; check identifiers, species, and required_score\")\n    from io import StringIO\n    df=pd.read_csv(StringIO(text),sep=\"\\t\")\n    needed=[\"stringId_A\",\"stringId_B\",\"preferredName_A\",\"preferredName_B\",\"ncbiTaxonId\",\"score\",\"nscore\",\"fscore\",\"pscore\",\"ascore\",\"escore\",\"dscore\",\"tscore\"]\n    missing=[c for c in needed if c not in df.columns]\n    if missing: raise ValueError(f\"STRING response is missing columns {missing}; got {list(df.columns)}\")\n    if len(df)==0: raise RuntimeError(\"STRING returned a header but zero edges; lower required_score or check identifiers/species\")\n    channels=[\"nscore\",\"fscore\",\"pscore\",\"ascore\",\"escore\",\"dscore\",\"tscore\"]\n    for c in [\"score\"]+channels: df[c]=pd.to_numeric(df[c],errors=\"coerce\").fillna(0.0)\n    df[\"evidence_channels_present\"]=df[channels].apply(lambda r:\"|\".join(c for c in channels if r[c]>0) or \"none\",axis=1)\n    df[\"score_band\"]=pd.cut(df[\"score\"]*1000.0,bins=[-1,150,400,700,900,1000],labels=[\"very_low\",\"low\",\"medium\",\"high\",\"very_high\"]).astype(str)\n    means={c:float(df[c].mean()) for c in channels}\n    edges_with={c:int((df[c]>0).sum()) for c in channels}\n    report={\"source\":source,\"fetched_live\":fetched,\"network_type\":network_type,\"species\":int(species),\"required_score\":int(required_score),\"n_edges\":int(len(df)),\"n_nodes\":int(len(set(df.preferredName_A.astype(str))|set(df.preferredName_B.astype(str)))),\"combined_score_mean\":float(df.score.mean()),\"channel_means\":means,\"edges_with_channel_evidence\":edges_with,\"channel_names\":{\"nscore\":\"gene neighborhood\",\"fscore\":\"gene fusion\",\"pscore\":\"cooccurrence/phylogenetic profile\",\"ascore\":\"coexpression\",\"escore\":\"experimental\",\"dscore\":\"database\",\"tscore\":\"textmining\"},\"interpretation\":\"network_type selects STRING's combined functional/physical/regulatory network; individual channel scores are reported separately and are not themselves a physical-versus-functional proof.\",\"score_bands_0_to_1000\":{\"very_low\":\"<150\",\"low\":\"150-400\",\"medium\":\"400-700\",\"high\":\"700-900\",\"very_high\":\">=900\"}}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pe=os.path.join(wd,out_edges); pr=os.path.join(wd,out_report)\n    df.to_csv(pe,index=False); json.dump(report,open(pr,\"w\"),indent=2)\n    display(report); progress(90,\"STRING network written\")\n    return {\"edge_table\":pe,\"report\":pr,\"n_edges\":len(df),\"n_nodes\":report[\"n_nodes\"],\"mean_score\":report[\"combined_score_mean\"],\"status\":\"ok\"}",
+        "function_name": "string_network_fetch",
+        "species": 9606,
+        "network_type": "functional",
+        "required_score": 700,
+        "out_edges": "~/workspace/results/T1012/string_network_evidence_fetch.txt",
+        "out_report": "~/workspace/results/T1012/string_network_evidence_fetch.txt"
+      },
+      "desc": "STRING: Network Evidence Fetch \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "STRING: Network Evidence Fetch",
+      "origin": "custom:node_st0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "identifiers",
+          "name": "identifiers",
+          "dtype": "string",
+          "description": "comma/newline-separated gene or protein identifiers",
+          "role": "param"
+        },
+        {
+          "id": "species",
+          "name": "species",
+          "dtype": "int",
+          "description": "NCBI taxonomy identifier, human=9606",
+          "role": "param"
+        },
+        {
+          "id": "network_type",
+          "name": "network_type",
+          "dtype": "string",
+          "description": "functional, physical, or regulatory",
+          "role": "param"
+        },
+        {
+          "id": "required_score",
+          "name": "required_score",
+          "dtype": "int",
+          "description": "STRING combined threshold 0..1000",
+          "role": "param"
+        },
+        {
+          "id": "response_tsv",
+          "name": "response_tsv",
+          "dtype": "file",
+          "description": "optional local STRING TSV for deterministic replay",
+          "role": "data"
+        },
+        {
+          "id": "api_base",
+          "name": "api_base",
+          "dtype": "string",
+          "description": "STRING API base URL",
+          "role": "param"
+        },
+        {
+          "id": "out_edges",
+          "name": "out_edges",
+          "dtype": "file",
+          "description": "edge CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "edge_table",
+          "name": "edge_table",
+          "dtype": "table",
+          "description": "network edges"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "fetch/parse report"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "edge count"
+        },
+        {
+          "id": "n_nodes",
+          "name": "n_nodes",
+          "dtype": "int",
+          "description": "node count"
+        },
+        {
+          "id": "mean_score",
+          "name": "mean_score",
+          "dtype": "float",
+          "description": "mean combined 0..1 score"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 346
+      }
+    },
+    {
+      "id": "proteomics_write_mztab_expor",
+      "ref": "custom:node_pr0009",
+      "title": "Proteomics: Write mzTab/Export",
+      "params": {
+        "code": "def prot_export(table='', id_col='protein', value_cols='auto', format='long', metadata='source=Sorcery Studio proteomics', out_file='quant_export.tsv'):\n    '''Write a commented long or wide quantitative proteomics export.'''\n    import os\n    import pandas as pd\n\n    if not table or not os.path.isfile(table):\n        raise ValueError('table is not a file: ' + str(table))\n    format = str(format or '').lower()\n    if format not in ('long', 'wide'):\n        raise ValueError('format must be long or wide')\n    df = pd.read_csv(table, sep=None, engine='python')\n    if id_col not in df.columns:\n        raise ValueError('id_col not found in table: ' + str(id_col))\n    if str(value_cols or '').strip().lower() not in ('', 'auto'):\n        requested = [c.strip() for c in str(value_cols).split(',') if c.strip()]\n        if requested and all(c in df.columns for c in requested):\n            cols = requested\n        else:\n            import re\n            try:\n                rx = re.compile(str(value_cols))\n            except Exception as exc:\n                raise ValueError('value_cols is neither exact comma-separated columns nor a valid regex') from exc\n            cols = [c for c in df.columns if c != id_col and rx.search(str(c))]\n    else:\n        cols = [c for c in df.columns if c != id_col and pd.api.types.is_numeric_dtype(df[c])]\n    if not cols:\n        raise ValueError('no numeric quant columns selected')\n    quant = df[[id_col] + cols].copy()\n    for col in cols:\n        quant[col] = pd.to_numeric(quant[col], errors='coerce')\n\n    if format == 'long':\n        out = quant.melt(id_vars=[id_col], value_vars=cols, var_name='sample', value_name='intensity')\n        out = out.rename(columns={id_col: 'protein'})\n    else:\n        out = quant.rename(columns={id_col: 'protein'})\n    if not out_file:\n        raise ValueError('out_file is required')\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    os.makedirs(os.path.dirname(out_path) or '.', exist_ok=True)\n    lower = out_path.lower()\n    sep = chr(9) if lower.endswith(('.tsv', '.txt', '.mztab')) else ','\n    metadata_items = [x.strip() for x in str(metadata or '').replace(',', ';').split(';') if x.strip()]\n    lines = ['# sorcery_proteomics_export=1', '# format=' + format, '# id_col=' + str(id_col), '# samples=' + str(len(cols))]\n    for item in metadata_items:\n        lines.append('# ' + item.replace(chr(10), ' ').replace(chr(13), ' '))\n    with open(out_path, 'w', encoding='utf-8') as handle:\n        handle.write(chr(10).join(lines) + chr(10))\n        out.to_csv(handle, sep=sep, index=False)\n    progress(100, 'done')\n    return {'export': out_path, 'n_rows': int(len(out)), 'n_samples': int(len(cols)), 'format': format}\n",
+        "function_name": "prot_export",
+        "id_col": "Majority protein IDs",
+        "value_cols": "auto",
+        "format": "long",
+        "metadata": "source=Sorcery Studio proteomics; task=T0676",
+        "out_file": "~/workspace/results/T1012/proteomics_write_mztab_export.txt"
+      },
+      "desc": "Proteomics: Write mzTab/Export \u2014 T1012 stage node",
+      "kind": "script",
+      "label": "Proteomics: Write mzTab/Export",
+      "origin": "custom:node_pr0009",
+      "language": "python",
+      "in": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "tidy quantification table",
+          "role": "data"
+        },
+        {
+          "id": "id_col",
+          "name": "id_col",
+          "dtype": "string",
+          "description": "protein identifier column",
+          "role": "param"
+        },
+        {
+          "id": "value_cols",
+          "name": "value_cols",
+          "dtype": "string",
+          "description": "auto, comma-separated sample columns, or regex",
+          "role": "param"
+        },
+        {
+          "id": "format",
+          "name": "format",
+          "dtype": "string",
+          "description": "long or wide",
+          "role": "param"
+        },
+        {
+          "id": "metadata",
+          "name": "metadata",
+          "dtype": "string",
+          "description": "semicolon or comma separated metadata comments",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "export table path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "export",
+          "name": "export",
+          "dtype": "file",
+          "description": "commented export table"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "data rows written"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample columns exported"
+        },
+        {
+          "id": "format",
+          "name": "format",
+          "dtype": "string",
+          "description": "export format written"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 614
+      }
+    },
+    {
+      "id": "input_table",
+      "ref": "sys:data:string",
+      "title": "input_table",
+      "params": {
+        "value": "~/workspace/data/proteomics-demo/proteinGroups.txt"
+      },
+      "desc": "input_table \u2014 T1012 stage node",
+      "kind": "tool",
+      "label": "input_table",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 190
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_table.value",
+      "to": "proteomics_id_free_quant_con.table"
+    },
+    {
+      "from": "proteomics_id_free_quant_con.table",
+      "to": "proteomics_contaminant_decoy.table"
+    },
+    {
+      "from": "proteomics_contaminant_decoy.table",
+      "to": "proteomics_qc_report.table"
+    },
+    {
+      "from": "proteomics_contaminant_decoy.table",
+      "to": "proteomics_de_limma_style.table"
+    },
+    {
+      "from": "proteomics_de_limma_style.table",
+      "to": "proteomics_volcano.de_table"
+    },
+    {
+      "from": "proteomics_de_limma_style.table",
+      "to": "string_network_evidence_fetc.response_tsv"
+    },
+    {
+      "from": "proteomics_contaminant_decoy.table",
+      "to": "proteomics_write_mztab_expor.table"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

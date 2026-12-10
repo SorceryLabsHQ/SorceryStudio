@@ -1,0 +1,205 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249eafa98cbf90e",
+  "name": "tumor-normal-dexseq-exon-usage",
+  "meta": {
+    "created": "2026-12-06T05:54:26.072Z",
+    "modified": "2026-12-06T05:54:26.072Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: exon-level count matrix from the simulated tissue samples",
+      "id": "in_counts",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/exon_counts.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "exon_counts.csv",
+      "kind": "tool",
+      "label": "exon_counts.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: sample metadata with condition labels",
+      "id": "in_meta",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/sample_metadata.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_metadata.csv",
+      "kind": "tool",
+      "label": "sample_metadata.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "DEXSeq differential exon usage, normal vs tumor (R-backed)",
+      "id": "dexseq",
+      "params": {
+        "code": "def dexseq_exon_usage(count_table='', sample_metadata='', condition_column='condition', fit_exp_to_var='condition', independent_filtering=True, out_file='dexseq_results.csv', out_rds='dexseq_results.rds'):\n    import os, subprocess, shutil, json\n    import pandas as pd\n    import os as _os\n    _envbin='~/envs/splicing-biostudio/bin'\n    if _os.path.isdir(_envbin) and _envbin not in _os.environ.get('PATH',''):\n        _os.environ['PATH']=_envbin+_os.pathsep+_os.environ.get('PATH','')\n\n    if not count_table or not os.path.isfile(count_table):\n        raise ValueError('count_table is not a file: '+str(count_table))\n    if not sample_metadata or not os.path.isfile(sample_metadata):\n        raise ValueError('sample_metadata is not a file: '+str(sample_metadata))\n    counts=pd.read_csv(count_table, sep=None, engine='python')\n    if counts.shape[1] < 4:\n        raise ValueError('count_table must contain feature_id, group_id, and at least two sample count columns')\n    idcol, groupcol = counts.columns[0], counts.columns[1]\n    samples=list(counts.columns[2:])\n    if counts[idcol].isna().any() or counts[groupcol].isna().any():\n        raise ValueError('feature_id/group_id columns contain missing values')\n    vals=counts[samples].apply(pd.to_numeric, errors='coerce')\n    if vals.isna().any().any() or (vals < 0).any().any():\n        raise ValueError('sample count columns must be non-negative numeric integer counts')\n    meta=pd.read_csv(sample_metadata, sep=None, engine='python')\n    if 'sample' not in meta.columns:\n        meta=meta.rename(columns={meta.columns[0]:'sample'})\n    if condition_column not in meta.columns:\n        raise ValueError('sample_metadata lacks condition column '+condition_column)\n    missing=[s for s in samples if s not in set(meta['sample'].astype(str))]\n    if missing:\n        raise ValueError('metadata missing sample rows for count columns: '+','.join(missing))\n    if meta[condition_column].nunique() < 2:\n        raise ValueError('at least two condition levels are required for differential exon usage')\n    rscript=shutil.which('Rscript')\n    if not rscript:\n        raise ValueError('Rscript executable not found; install bioconductor-dexseq via the splicing pack install.sh')\n\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    out_csv=os.path.join(work,out_file)\n    out_rds_path=os.path.join(work,out_rds)\n    os.makedirs(os.path.dirname(os.path.abspath(out_csv)), exist_ok=True)\n    cts=os.path.join(work,'_dexseq_counts.tsv')\n    mtd=os.path.join(work,'_dexseq_metadata.tsv')\n    counts.to_csv(cts,sep='\\t',index=False)\n    meta.to_csv(mtd,sep='\\t',index=False)\n    rscript_path=os.path.join(work,'_run_dexseq.R')\n    rcode = r\"\"\"\nargs <- commandArgs(TRUE)\ncounts_path <- args[1]; meta_path <- args[2]; out_csv <- args[3]; out_rds <- args[4]\ncondition_column <- args[5]; fit_var <- args[6]; independent_filtering <- as.logical(args[7])\nsuppressPackageStartupMessages(library(DEXSeq))\nsuppressPackageStartupMessages(library(BiocParallel))\nct <- read.delim(counts_path, check.names=FALSE)\nfeatureID <- as.character(ct[[1]]); groupID <- as.character(ct[[2]])\nmat <- as.matrix(ct[, -(1:2), drop=FALSE])\nstorage.mode(mat) <- \"integer\"\nmeta <- read.delim(meta_path, check.names=FALSE, stringsAsFactors=TRUE)\nif (!(\"sample\" %in% colnames(meta))) colnames(meta)[1] <- \"sample\"\nrownames(meta) <- meta$sample\nmeta <- meta[colnames(mat), , drop=FALSE]\nif (any(is.na(rownames(meta)))) stop(\"sample metadata does not align to count columns\")\nmeta$condition <- factor(meta[[condition_column]])\ndxd <- DEXSeqDataSet(countData=mat, sampleData=meta, design= ~ sample + exon + condition:exon, featureID=featureID, groupID=groupID)\ndxd <- estimateSizeFactors(dxd)\ndxd <- tryCatch(\n  estimateDispersions(dxd, BPPARAM=SerialParam()),\n  error=function(e) {\n    msg <- conditionMessage(e)\n    if (grepl(\"all gene-wise dispersion estimates|standard curve fitting techniques\", msg)) {\n      message(\"DEXSeq dispersion trend fit failed on this small/sparse design; using gene-wise dispersion estimates as final dispersions\")\n      # The direct DESeq2 helper needs the same rank-reduced model matrix\n      # used internally by estimateDispersions.DEXSeqDataSet. Recreate\n      # DEXSeq's upstream rmDepCols logic with base qr() rather than depending\n      # on an unexported helper: column removal is the documented preprocessing\n      # for this nested sample/condition design, not a change to the model.\n      mm <- model.matrix(design(dxd), as.data.frame(colData(dxd)))\n      mm_qr <- qr(mm)\n      if (mm_qr$rank < ncol(mm)) {\n        mm <- mm[, -mm_qr$pivot[(mm_qr$rank + 1):ncol(mm)], drop=FALSE]\n      }\n      if (qr(mm)$rank < ncol(mm)) stop(\"DEXSeq design is not full rank after dependency removal; inspect sample metadata and condition coding\")\n      gene_est <- estimateDispersionsGeneEst(dxd, modelMatrix=mm)\n      dispersions(gene_est) <- mcols(gene_est)$dispGeneEst\n      gene_est\n    } else {\n      stop(e)\n    }\n  }\n)\ndxd <- testForDEU(dxd, BPPARAM=SerialParam())\ndxd <- estimateExonFoldChanges(dxd, fitExpToVar=fit_var)\ndxr <- DEXSeqResults(dxd, independentFiltering=independent_filtering)\ncore <- c(\"groupID\",\"featureID\",\"exonBaseMean\",\"dispersion\",\"stat\",\"pvalue\",\"padj\")\nextra <- grep(\"log2fold|Exon|exon\", colnames(dxr), value=TRUE)\nkeep <- unique(c(core, extra))\nkeep <- keep[keep %in% colnames(dxr)]\nres <- as.data.frame(dxr[, keep, drop=FALSE])\nwrite.csv(res, out_csv, row.names=FALSE, quote=TRUE)\nsaveRDS(dxr, out_rds)\n\"\"\"\n    with open(rscript_path,'w') as fh: fh.write(rcode)\n    progress(25, 'running DEXSeq in R')\n    cmd=[rscript,rscript_path,cts,mtd,out_csv,out_rds_path,condition_column,fit_exp_to_var,'TRUE' if independent_filtering else 'FALSE']\n    try:\n        subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('DEXSeq R workflow failed (is bioconductor-dexseq installed?): '+blob)\n    if not os.path.isfile(out_csv):\n        raise RuntimeError('DEXSeq R workflow completed but did not write '+out_csv)\n    res=pd.read_csv(out_csv)\n    nsig=int((pd.to_numeric(res.get('padj'), errors='coerce') < 0.1).sum()) if 'padj' in res.columns else 0\n    stats={'engine':'DEXSeq','status':'completed','n_features':int(res.shape[0]),'n_genes':int(res['groupID'].nunique()) if 'groupID' in res.columns else 0,'n_significant_fdr_0_1':nsig,'fitExpToVar':fit_exp_to_var}\n    progress(100, 'DEXSeq complete')\n    result={'results_csv':out_csv,'rds_file':out_rds_path if os.path.isfile(out_rds_path) else '', 'n_features':int(res.shape[0]),'n_significant':nsig,'stats':stats}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "dexseq_exon_usage",
+        "condition_column": "condition",
+        "independent_filtering": true,
+        "out_file": "~/workspace/data/splicing-results/sp-s0303/dexseq_results.csv",
+        "out_rds": "~/workspace/data/splicing-results/sp-s0303/dexseq_results.rds"
+      },
+      "ref": "custom:node_sp0005",
+      "title": "DEXSeq: Exon Usage",
+      "kind": "script",
+      "label": "DEXSeq: Exon Usage",
+      "origin": "custom:node_sp0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "count_table",
+          "name": "count_table",
+          "dtype": "file",
+          "description": "feature_id,group_id,sample-count columns CSV/TSV",
+          "role": "data"
+        },
+        {
+          "id": "sample_metadata",
+          "name": "sample_metadata",
+          "dtype": "file",
+          "description": "sample/condition metadata table",
+          "role": "data"
+        },
+        {
+          "id": "condition_column",
+          "name": "condition_column",
+          "dtype": "string",
+          "description": "metadata condition column",
+          "role": "param"
+        },
+        {
+          "id": "fit_exp_to_var",
+          "name": "fit_exp_to_var",
+          "dtype": "string",
+          "description": "variable used for exon fold changes",
+          "role": "param"
+        },
+        {
+          "id": "independent_filtering",
+          "name": "independent_filtering",
+          "dtype": "bool",
+          "description": "DEXSeqResults independent filtering",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "results CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_rds",
+          "name": "out_rds",
+          "dtype": "file",
+          "description": "serialized DEXSeqResults RDS",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "results_csv",
+          "name": "results_csv",
+          "dtype": "file",
+          "description": "DEXSeq results table"
+        },
+        {
+          "id": "rds_file",
+          "name": "rds_file",
+          "dtype": "file",
+          "description": "serialized DEXSeqResults object"
+        },
+        {
+          "id": "n_features",
+          "name": "n_features",
+          "dtype": "int",
+          "description": "exon bins tested"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "features with padj < 0.1"
+        },
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "dict",
+          "description": "run status and result counts",
+          "fields": [
+            "engine",
+            "status",
+            "n_features",
+            "n_genes",
+            "n_significant_fdr_0_1"
+          ]
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_counts.value",
+      "to": "dexseq.count_table"
+    },
+    {
+      "from": "in_meta.value",
+      "to": "dexseq.sample_metadata"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

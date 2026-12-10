@@ -1,0 +1,811 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_133d6e885cc84e25",
+  "name": "sp-m0722-spatial-tissue-analysis-graph-autocorrelatio",
+  "meta": {
+    "created": "2026-12-06T01:55:27.000Z",
+    "modified": "2026-12-06T01:55:27.000Z",
+    "author": "",
+    "tags": [
+      "spatial",
+      "squidpy",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "visium_in",
+      "ref": "sys:data:string",
+      "title": "demo_visium_tiny.h5ad",
+      "desc": "Input: Visium-like spot x gene counts with obsm spatial coords (400 spots, 5 planted domains)",
+      "kind": "tool",
+      "label": "demo_visium_tiny.h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_visium_tiny.h5ad"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "coords_in",
+      "ref": "sys:data:string",
+      "title": "demo_coords.csv",
+      "desc": "Input: spot coordinates CSV (barcode,x,y)",
+      "kind": "tool",
+      "label": "demo_coords.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_coords.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "sq1",
+      "ref": "custom:node_sq0001",
+      "kind": "script",
+      "title": "Squidpy: Build Spatial Graph",
+      "label": "Squidpy: Build Spatial Graph",
+      "origin": "custom:node_sq0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "input .h5ad with observations to connect",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional CSV with cell/barcode/spot id plus x,y columns; row-order accepted only when no id column exists",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm key holding spatial coordinates",
+          "role": "param"
+        },
+        {
+          "id": "library_key",
+          "name": "library_key",
+          "dtype": "string",
+          "description": "optional categorical obs column of sections/libraries; graphs never connect across libraries",
+          "role": "param"
+        },
+        {
+          "id": "coord_type",
+          "name": "coord_type",
+          "dtype": "string",
+          "description": "'grid' for Visium-like grids or 'generic' for imaging/irregular coordinates",
+          "role": "param"
+        },
+        {
+          "id": "n_neighs",
+          "name": "n_neighs",
+          "dtype": "int",
+          "description": "neighbors per observation in grid/kNN mode",
+          "role": "param"
+        },
+        {
+          "id": "radius",
+          "name": "radius",
+          "dtype": "float",
+          "description": "generic-mode radius in coordinate units; 0 disables radius mode",
+          "role": "param"
+        },
+        {
+          "id": "delaunay",
+          "name": "delaunay",
+          "dtype": "bool",
+          "description": "use Delaunay triangulation in generic mode",
+          "role": "param"
+        },
+        {
+          "id": "n_rings",
+          "name": "n_rings",
+          "dtype": "int",
+          "description": "number of neighbor rings for grid mode",
+          "role": "param"
+        },
+        {
+          "id": "set_diag",
+          "name": "set_diag",
+          "dtype": "bool",
+          "description": "set connectivities diagonal to 1",
+          "role": "param"
+        },
+        {
+          "id": "key_added",
+          "name": "key_added",
+          "dtype": "string",
+          "description": "base key for spatial_connectivities/distances",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        },
+        {
+          "id": "out_graph_csv",
+          "name": "out_graph_csv",
+          "dtype": "file",
+          "description": "destination graph summary CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad carrying the spatial graph"
+        },
+        {
+          "id": "graph_csv",
+          "name": "graph_csv",
+          "dtype": "file",
+          "description": "one-row graph summary CSV"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "directed non-zero graph edges"
+        },
+        {
+          "id": "mean_degree",
+          "name": "mean_degree",
+          "dtype": "float",
+          "description": "mean directed degree"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "graph construction provenance and connectivity metrics"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def squidpy_build_spatial_graph(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", library_key=\"\", coord_type=\"generic\", n_neighs=6, radius=0.0, delaunay=False, n_rings=1, set_diag=False, key_added=\"spatial\", out_file=\"spatial_graph.h5ad\", out_graph_csv=\"spatial_graph_summary.csv\"):\n    \"\"\"Build a squidpy spatial neighbor graph from obsm coordinates or an external coordinate CSV.\n    Visium-style sections should use coord_type='grid' with n_rings=1; imaging/data without a grid should use generic kNN, radius, or Delaunay mode. The output h5ad carries obsp connectivities/distances required by every downstream spatial-statistics node.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n    from scipy.sparse import issparse\n    from scipy.sparse.csgraph import connected_components\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if coord_type not in (\"generic\", \"grid\"):\n        raise ValueError(\"coord_type must be 'generic' or 'grid'\")\n    if int(n_neighs) < 1:\n        raise ValueError(\"n_neighs must be >= 1\")\n    if float(radius) < 0:\n        raise ValueError(\"radius must be >= 0; use 0 to disable radius mode\")\n    if int(n_rings) < 1:\n        raise ValueError(\"n_rings must be >= 1\")\n    if not key_added:\n        raise ValueError(\"key_added must not be empty\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    if library_key:\n        if library_key not in adata.obs.columns:\n            raise ValueError(f\"library_key '{library_key}' is not an obs column (have {list(adata.obs.columns)})\")\n        if not isinstance(adata.obs[library_key].dtype, pd.CategoricalDtype):\n            adata.obs[library_key] = adata.obs[library_key].astype(\"category\")\n    progress(25, \"building spatial graph\")\n    radius_arg = float(radius) if float(radius) > 0 else None\n    sq.gr.spatial_neighbors(\n        adata,\n        spatial_key=spatial_key,\n        library_key=library_key or None,\n        coord_type=coord_type,\n        n_neighs=int(n_neighs),\n        radius=radius_arg,\n        delaunay=bool(delaunay),\n        n_rings=int(n_rings),\n        set_diag=bool(set_diag),\n        key_added=key_added,\n    )\n    conn_key = key_added if key_added.endswith(\"_connectivities\") else f\"{key_added}_connectivities\"\n    dist_key = key_added if key_added.endswith(\"_distances\") else f\"{key_added}_distances\"\n    if conn_key not in adata.obsp:\n        raise ValueError(f\"squidpy did not create expected graph obsp['{conn_key}']\")\n    conn = adata.obsp[conn_key]\n    n_edges = int(conn.nnz) if issparse(conn) else int(np.count_nonzero(conn))\n    mean_degree = float(n_edges / max(int(adata.n_obs), 1))\n    try:\n        n_components, labels = connected_components(conn, directed=False, return_labels=True)\n        largest_component = int(np.bincount(labels).max()) if len(labels) else 0\n        n_components = int(n_components)\n    except Exception:\n        n_components = -1\n        largest_component = -1\n    progress(75, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(work_dir, out_file)\n    csv_path = out_graph_csv if os.path.isabs(out_graph_csv) else os.path.join(work_dir, out_graph_csv)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    summary = {\n        \"n_obs\": int(adata.n_obs),\n        \"coord_source\": coord_source,\n        \"coord_type\": coord_type,\n        \"library_key\": library_key or None,\n        \"connectivities_key\": conn_key,\n        \"distances_key\": dist_key,\n        \"n_edges_directed\": n_edges,\n        \"mean_degree\": mean_degree,\n        \"n_components\": n_components,\n        \"largest_component_obs\": largest_component,\n    }\n    pd.DataFrame([summary]).to_csv(csv_path, index=False)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(out_path)\n    progress(100, \"done\")\n    result = {\n        \"h5ad\": out_path,\n        \"graph_csv\": csv_path,\n        \"n_edges\": n_edges,\n        \"mean_degree\": mean_degree,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_build_spatial_graph",
+        "coord_type": "generic",
+        "n_neighs": 10,
+        "spatial_key": "spatial",
+        "key_added": "spatial",
+        "out_file": "~/workspace/data/spatial-demo/results/medium/T0722/out_file.h5ad",
+        "out_graph_csv": "~/workspace/data/spatial-demo/results/medium/T0722/out_graph_csv.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Squidpy: Build Spatial Graph",
+      "env": {
+        "python": "~/envs/squidpy-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sq6",
+      "ref": "custom:node_sq0006",
+      "kind": "script",
+      "title": "Squidpy: Ripley's Statistics",
+      "label": "Squidpy: Ripley's Statistics",
+      "origin": "custom:node_sq0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV when obsm['spatial'] is absent",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm coordinate key",
+          "role": "param"
+        },
+        {
+          "id": "cluster_key",
+          "name": "cluster_key",
+          "dtype": "string",
+          "description": "categorical obs column of point labels",
+          "role": "param"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "F, G, or L statistic",
+          "role": "param"
+        },
+        {
+          "id": "metric",
+          "name": "metric",
+          "dtype": "string",
+          "description": "distance metric",
+          "role": "param"
+        },
+        {
+          "id": "n_neigh",
+          "name": "n_neigh",
+          "dtype": "int",
+          "description": "nearest neighbors for F/G modes",
+          "role": "param"
+        },
+        {
+          "id": "n_simulations",
+          "name": "n_simulations",
+          "dtype": "int",
+          "description": "Poisson simulations",
+          "role": "param"
+        },
+        {
+          "id": "n_observations",
+          "name": "n_observations",
+          "dtype": "int",
+          "description": "points per simulation",
+          "role": "param"
+        },
+        {
+          "id": "max_dist",
+          "name": "max_dist",
+          "dtype": "float",
+          "description": "maximum support distance; 0 uses automatic sqrt(area/2)",
+          "role": "param"
+        },
+        {
+          "id": "n_steps",
+          "name": "n_steps",
+          "dtype": "int",
+          "description": "number of support distances",
+          "role": "param"
+        },
+        {
+          "id": "random_state",
+          "name": "random_state",
+          "dtype": "int",
+          "description": "simulation seed",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination Ripley statistics CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "stats_csv",
+          "name": "stats_csv",
+          "dtype": "file",
+          "description": "long-form Ripley statistic/p-value table"
+        },
+        {
+          "id": "n_clusters",
+          "name": "n_clusters",
+          "dtype": "int",
+          "description": "clusters evaluated"
+        },
+        {
+          "id": "min_pvalue",
+          "name": "min_pvalue",
+          "dtype": "float",
+          "description": "minimum simulation p-value in the table"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "mode, support, and simulation provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def squidpy_ripley(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", cluster_key=\"leiden\", mode=\"L\", metric=\"euclidean\", n_neigh=2, n_simulations=20, n_observations=200, max_dist=0.0, n_steps=20, random_state=0, out_csv=\"ripley_stats.csv\"):\n    \"\"\"Compute Ripley's F, G, or L statistics per cluster from point coordinates.\n    The output table is long-form with cluster, distance bin, observed statistic, and simulation-derived p-value; mode L uses sklearn KDTree-supported metrics.\"\"\"\n    import os\n    import inspect\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if mode not in (\"F\", \"G\", \"L\"):\n        raise ValueError(\"mode must be 'F', 'G', or 'L'\")\n    if int(n_neigh) < 1:\n        raise ValueError(\"n_neigh must be >= 1\")\n    if int(n_simulations) < 1:\n        raise ValueError(\"n_simulations must be >= 1\")\n    if int(n_observations) < 3:\n        raise ValueError(\"n_observations must be >= 3\")\n    if int(n_steps) < 2:\n        raise ValueError(\"n_steps must be >= 2\")\n    if float(max_dist) < 0:\n        raise ValueError(\"max_dist must be >= 0; use 0 for squidpy's automatic sqrt(area/2)\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    if cluster_key not in adata.obs.columns:\n        raise ValueError(f\"cluster_key '{cluster_key}' is not an obs column (have {list(adata.obs.columns)})\")\n    if not isinstance(adata.obs[cluster_key].dtype, pd.CategoricalDtype):\n        adata.obs[cluster_key] = adata.obs[cluster_key].astype(\"category\")\n    if len(adata.obs[cluster_key].cat.categories) < 2:\n        raise ValueError(f\"cluster_key '{cluster_key}' needs at least two categories\")\n    progress(25, f\"computing Ripley's {mode}\")\n    kwargs = dict(\n        cluster_key=cluster_key,\n        mode=mode,\n        spatial_key=spatial_key,\n        metric=metric,\n        n_neigh=int(n_neigh),\n        n_simulations=int(n_simulations),\n        n_observations=int(n_observations),\n        max_dist=float(max_dist) if float(max_dist) > 0 else None,\n        n_steps=int(n_steps),\n        copy=True,\n    )\n    params = inspect.signature(sq.gr.ripley).parameters\n    if \"rng\" in params:\n        kwargs[\"rng\"] = int(random_state)\n    elif \"seed\" in params:\n        kwargs[\"seed\"] = int(random_state)\n    res = sq.gr.ripley(adata, **kwargs)\n    stat_key = f\"{mode}_stat\"\n    if stat_key not in res:\n        raise ValueError(f\"squidpy result lacks expected key '{stat_key}'\")\n    stat_df = res[stat_key].copy()\n    pvalues = np.asarray(res.get(\"pvalues\"), dtype=float)\n    clusters_order = list(dict.fromkeys([str(x) for x in stat_df[cluster_key].tolist()]))\n    bins_order = list(dict.fromkeys([float(x) for x in stat_df[\"bins\"].tolist()]))\n    pmap = {}\n    for ci, cl in enumerate(clusters_order):\n        for bi, b in enumerate(bins_order):\n            if ci < pvalues.shape[0] and bi < pvalues.shape[1]:\n                pmap[(cl, float(b))] = float(pvalues[ci, bi])\n            else:\n                pmap[(cl, float(b))] = float(\"nan\")\n    stat_df[cluster_key] = stat_df[cluster_key].astype(str)\n    stat_df[\"pvalue\"] = [pmap.get((str(c), float(b)), float(\"nan\")) for c, b in zip(stat_df[cluster_key], stat_df[\"bins\"])]\n    stat_df = stat_df.rename(columns={\"stats\": \"ripley_stat\"})\n    progress(80, \"writing table\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    csv_path = out_csv if os.path.isabs(out_csv) else os.path.join(work_dir, out_csv)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    stat_df.to_csv(csv_path, index=False)\n    min_p = float(np.nanmin(stat_df[\"pvalue\"].to_numpy(dtype=float))) if len(stat_df) else float(\"nan\")\n    summary = {\n        \"cluster_key\": cluster_key,\n        \"mode\": mode,\n        \"n_clusters\": int(len(clusters_order)),\n        \"n_bins\": int(len(bins_order)),\n        \"n_simulations\": int(n_simulations),\n        \"n_observations\": int(n_observations),\n        \"coord_source\": coord_source,\n    }\n    progress(100, \"done\")\n    result = {\n        \"stats_csv\": csv_path,\n        \"n_clusters\": int(len(clusters_order)),\n        \"min_pvalue\": min_p,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_ripley",
+        "cluster_key": "cell_type",
+        "n_simulations": 100,
+        "out_csv": "~/workspace/data/spatial-demo/results/medium/T0722/out_csv.csv"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "Squidpy: Ripley's Statistics",
+      "env": {
+        "python": "~/envs/squidpy-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sq4",
+      "ref": "custom:node_sq0004",
+      "kind": "script",
+      "title": "Squidpy: Co-occurrence Score",
+      "label": "Squidpy: Co-occurrence Score",
+      "origin": "custom:node_sq0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV when obsm['spatial'] is absent",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm coordinate key",
+          "role": "param"
+        },
+        {
+          "id": "cluster_key",
+          "name": "cluster_key",
+          "dtype": "string",
+          "description": "categorical obs column of clusters/cell types",
+          "role": "param"
+        },
+        {
+          "id": "interval",
+          "name": "interval",
+          "dtype": "int",
+          "description": "number of uniformly spaced distance thresholds",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination long-form co-occurrence CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "cooccurrence_csv",
+          "name": "cooccurrence_csv",
+          "dtype": "file",
+          "description": "long-form co-occurrence table"
+        },
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad with co-occurrence arrays in uns"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "rows in output table"
+        },
+        {
+          "id": "max_occurrence",
+          "name": "max_occurrence",
+          "dtype": "int",
+          "description": "maximum co-occurrence probability"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "cluster/bin counts and coordinate provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def squidpy_co_occurrence(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", cluster_key=\"leiden\", interval=12, out_csv=\"co_occurrence.csv\", out_file=\"co_occurrence.h5ad\"):\n    \"\"\"Compute squidpy cluster co-occurrence probabilities across distance intervals directly from coordinates.\n    The long-form CSV has one row per source cluster, target cluster, and distance bin; distances are bin midpoints in the input coordinate units.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if int(interval) < 2:\n        raise ValueError(\"interval must be >= 2 distance thresholds\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    if cluster_key not in adata.obs.columns:\n        raise ValueError(f\"cluster_key '{cluster_key}' is not an obs column (have {list(adata.obs.columns)})\")\n    if not isinstance(adata.obs[cluster_key].dtype, pd.CategoricalDtype):\n        adata.obs[cluster_key] = adata.obs[cluster_key].astype(\"category\")\n    if len(adata.obs[cluster_key].cat.categories) < 2:\n        raise ValueError(f\"cluster_key '{cluster_key}' needs at least two categories\")\n    progress(25, \"computing co-occurrence\")\n    occ, thresholds = sq.gr.co_occurrence(\n        adata,\n        cluster_key=cluster_key,\n        spatial_key=spatial_key,\n        interval=int(interval),\n        copy=True,\n    )\n    occ = np.asarray(occ, dtype=float)\n    thresholds = np.asarray(thresholds, dtype=float)\n    cats = [str(x) for x in adata.obs[cluster_key].cat.categories]\n    rows = []\n    for si, source_cluster in enumerate(cats):\n        for ti, target_cluster in enumerate(cats):\n            for bi in range(occ.shape[2]):\n                left = float(thresholds[bi])\n                right = float(thresholds[bi + 1]) if bi + 1 < len(thresholds) else float(thresholds[bi])\n                rows.append({\n                    \"source_cluster\": source_cluster,\n                    \"target_cluster\": target_cluster,\n                    \"bin\": int(bi),\n                    \"distance\": (left + right) / 2.0,\n                    \"distance_left\": left,\n                    \"distance_right\": right,\n                    \"co_occurrence\": float(occ[si, ti, bi]),\n                })\n    df = pd.DataFrame(rows)\n    adata.uns[f\"{cluster_key}_co_occurrence\"] = {\"occ\": occ, \"interval\": thresholds}\n    progress(75, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    csv_path = out_csv if os.path.isabs(out_csv) else os.path.join(work_dir, out_csv)\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(work_dir, out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    df.to_csv(csv_path, index=False)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(out_path)\n    summary = {\n        \"cluster_key\": cluster_key,\n        \"n_clusters\": int(len(cats)),\n        \"n_distance_bins\": int(occ.shape[2]),\n        \"max_co_occurrence\": float(np.nanmax(occ)) if occ.size else None,\n        \"coord_source\": coord_source,\n    }\n    progress(100, \"done\")\n    result = {\n        \"cooccurrence_csv\": csv_path,\n        \"h5ad\": out_path,\n        \"n_rows\": int(len(df)),\n        \"max_occurrence\": float(np.nanmax(occ)) if occ.size else 0.0,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_co_occurrence",
+        "cluster_key": "cell_type",
+        "interval": 200,
+        "out_csv": "~/workspace/data/spatial-demo/results/medium/T0722/out_csv.csv",
+        "out_file": "~/workspace/data/spatial-demo/results/medium/T0722/out_file.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "Squidpy: Co-occurrence Score",
+      "env": {
+        "python": "~/envs/squidpy-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sq7",
+      "ref": "custom:node_sq0007",
+      "kind": "script",
+      "title": "Squidpy: Centrality Scores",
+      "label": "Squidpy: Centrality Scores",
+      "origin": "custom:node_sq0007",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "spatial .h5ad, ideally graph-builder output",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV when obsm['spatial'] is absent",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm coordinate key",
+          "role": "param"
+        },
+        {
+          "id": "connectivity_key",
+          "name": "connectivity_key",
+          "dtype": "string",
+          "description": "obsp spatial connectivities key",
+          "role": "param"
+        },
+        {
+          "id": "library_key",
+          "name": "library_key",
+          "dtype": "string",
+          "description": "optional section/library column for fallback graph construction",
+          "role": "param"
+        },
+        {
+          "id": "cluster_key",
+          "name": "cluster_key",
+          "dtype": "string",
+          "description": "categorical obs column of clusters/cell types",
+          "role": "param"
+        },
+        {
+          "id": "scores",
+          "name": "scores",
+          "dtype": "string",
+          "description": "comma-separated subset of degree_centrality,average_clustering,closeness_centrality; empty = all",
+          "role": "param"
+        },
+        {
+          "id": "n_jobs",
+          "name": "n_jobs",
+          "dtype": "int",
+          "description": "numba threads",
+          "role": "param"
+        },
+        {
+          "id": "auto_build_graph",
+          "name": "auto_build_graph",
+          "dtype": "bool",
+          "description": "build fallback kNN graph when missing",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination centrality CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "scores_csv",
+          "name": "scores_csv",
+          "dtype": "float",
+          "description": "cluster centrality table"
+        },
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad with centrality DataFrame in uns"
+        },
+        {
+          "id": "n_clusters",
+          "name": "n_clusters",
+          "dtype": "int",
+          "description": "clusters scored"
+        },
+        {
+          "id": "top_degree_cluster",
+          "name": "top_degree_cluster",
+          "dtype": "string",
+          "description": "cluster with largest degree centrality"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "scores computed and graph provenance"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def squidpy_centrality_scores(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", connectivity_key=\"spatial_connectivities\", library_key=\"\", cluster_key=\"leiden\", scores=\"\", n_jobs=1, auto_build_graph=True, out_csv=\"centrality_scores.csv\", out_file=\"centrality_scores.h5ad\"):\n    \"\"\"Compute group centrality scores on the spatial interaction graph.\n    Scores are degree_centrality, average_clustering, and closeness_centrality per cluster; empty scores computes all three.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if int(n_jobs) < 1:\n        raise ValueError(\"n_jobs must be >= 1\")\n    score_list = [s.strip() for s in str(scores).split(\",\") if s.strip()]\n    valid = {\"degree_centrality\", \"average_clustering\", \"closeness_centrality\"}\n    bad = [s for s in score_list if s not in valid]\n    if bad:\n        raise ValueError(f\"unknown centrality score(s) {bad}; valid: {sorted(valid)}\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    if cluster_key not in adata.obs.columns:\n        raise ValueError(f\"cluster_key '{cluster_key}' is not an obs column (have {list(adata.obs.columns)})\")\n    if not isinstance(adata.obs[cluster_key].dtype, pd.CategoricalDtype):\n        adata.obs[cluster_key] = adata.obs[cluster_key].astype(\"category\")\n    if len(adata.obs[cluster_key].cat.categories) < 2:\n        raise ValueError(f\"cluster_key '{cluster_key}' needs at least two categories\")\n    conn_key = connectivity_key or \"spatial_connectivities\"\n    auto_built_graph = False\n    if library_key:\n        if library_key not in adata.obs.columns:\n            raise ValueError(f\"library_key '{library_key}' is not an obs column (have {list(adata.obs.columns)})\")\n        if not isinstance(adata.obs[library_key].dtype, pd.CategoricalDtype):\n            adata.obs[library_key] = adata.obs[library_key].astype(\"category\")\n    if conn_key not in adata.obsp:\n        if not auto_build_graph:\n            raise ValueError(\n                f\"h5ad lacks obsp['{conn_key}']; run Squidpy: Build Spatial Graph first \"\n                \"or set auto_build_graph=True\"\n            )\n        base_key = conn_key[: -len(\"_connectivities\")] if conn_key.endswith(\"_connectivities\") else conn_key\n        sq.gr.spatial_neighbors(\n            adata,\n            spatial_key=spatial_key,\n            library_key=library_key or None,\n            coord_type=\"generic\",\n            n_neighs=6,\n            key_added=base_key,\n        )\n        auto_built_graph = True\n    if conn_key not in adata.obsp:\n        raise ValueError(f\"spatial graph construction did not create obsp['{conn_key}']\")\n    progress(25, \"computing centrality scores\")\n    df = sq.gr.centrality_scores(\n        adata,\n        cluster_key=cluster_key,\n        score=score_list or None,\n        connectivity_key=conn_key,\n        copy=True,\n        n_jobs=int(n_jobs),\n        show_progress_bar=False,\n    )\n    if df is None or len(df) == 0:\n        raise ValueError(\"squidpy returned no centrality rows\")\n    adata.uns[f\"{cluster_key}_centrality_scores\"] = df.copy()\n    progress(75, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    csv_path = out_csv if os.path.isabs(out_csv) else os.path.join(work_dir, out_csv)\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(work_dir, out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    df.to_csv(csv_path, index_label=\"cluster\")\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(out_path)\n    top_degree = str(df[\"degree_centrality\"].idxmax()) if \"degree_centrality\" in df.columns else \"\"\n    summary = {\n        \"cluster_key\": cluster_key,\n        \"n_clusters\": int(len(df)),\n        \"scores\": list(df.columns),\n        \"top_degree_cluster\": top_degree,\n        \"auto_built_graph\": bool(auto_built_graph),\n        \"connectivities_key\": conn_key,\n    }\n    progress(100, \"done\")\n    result = {\n        \"scores_csv\": csv_path,\n        \"h5ad\": out_path,\n        \"n_clusters\": int(len(df)),\n        \"top_degree_cluster\": top_degree,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_centrality_scores",
+        "cluster_key": "cell_type",
+        "auto_build_graph": false,
+        "out_csv": "~/workspace/data/spatial-demo/results/medium/T0722/out_csv.csv",
+        "out_file": "~/workspace/data/spatial-demo/results/medium/T0722/out_file.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "Squidpy: Centrality Scores",
+      "env": {
+        "python": "~/envs/squidpy-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "sq8",
+      "ref": "custom:node_sq0008",
+      "kind": "script",
+      "title": "Squidpy: Spatial Plots",
+      "label": "Squidpy: Spatial Plots",
+      "origin": "custom:node_sq0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV when obsm['spatial'] is absent",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm coordinate key",
+          "role": "param"
+        },
+        {
+          "id": "color",
+          "name": "color",
+          "dtype": "string",
+          "description": "obs column or gene to color by; empty for uncolored points",
+          "role": "param"
+        },
+        {
+          "id": "library_key",
+          "name": "library_key",
+          "dtype": "string",
+          "description": "optional section/library obs column",
+          "role": "param"
+        },
+        {
+          "id": "connectivity_key",
+          "name": "connectivity_key",
+          "dtype": "string",
+          "description": "obsp graph key to overlay; ignored when absent",
+          "role": "param"
+        },
+        {
+          "id": "size",
+          "name": "size",
+          "dtype": "float",
+          "description": "point size",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "point opacity",
+          "role": "param"
+        },
+        {
+          "id": "edges_width",
+          "name": "edges_width",
+          "dtype": "float",
+          "description": "graph edge width; 0 disables edges",
+          "role": "param"
+        },
+        {
+          "id": "fig_width",
+          "name": "fig_width",
+          "dtype": "float",
+          "description": "figure width inches",
+          "role": "sink"
+        },
+        {
+          "id": "fig_height",
+          "name": "fig_height",
+          "dtype": "float",
+          "description": "figure height inches",
+          "role": "sink"
+        },
+        {
+          "id": "dpi",
+          "name": "dpi",
+          "dtype": "int",
+          "description": "PNG resolution",
+          "role": "param"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "destination PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "png_path",
+          "name": "png_path",
+          "dtype": "file",
+          "description": "written spatial plot PNG"
+        },
+        {
+          "id": "n_obs",
+          "name": "n_obs",
+          "dtype": "int",
+          "description": "observations plotted"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "plot provenance including edge overlay status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def squidpy_spatial_plot(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", color=\"leiden\", library_key=\"\", connectivity_key=\"spatial_connectivities\", size=12.0, alpha=0.9, edges_width=0.5, fig_width=7.0, fig_height=6.0, dpi=160, out_png=\"spatial_plot.png\"):\n    \"\"\"Draw observations on tissue coordinates with squidpy, optionally overlaying spatial graph edges.\n    Uses img=False so coordinate-only h5ads plot correctly; when a Visium image is present users can still inspect morphology in dedicated viewers. The y-axis/image orientation follows squidpy's spatial plotting conventions.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if float(size) <= 0:\n        raise ValueError(\"size must be > 0\")\n    if not (0.0 < float(alpha) <= 1.0):\n        raise ValueError(\"alpha must be in (0, 1]\")\n    if float(edges_width) < 0:\n        raise ValueError(\"edges_width must be >= 0\")\n    if float(fig_width) <= 0 or float(fig_height) <= 0:\n        raise ValueError(\"fig_width and fig_height must be > 0\")\n    if int(dpi) < 30:\n        raise ValueError(\"dpi must be >= 30\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    color_arg = color or None\n    if color_arg is not None and color_arg not in adata.obs.columns and color_arg not in set(adata.var_names.astype(str)):\n        raise ValueError(f\"color '{color_arg}' is neither an obs column nor a var_name\")\n    if library_key and library_key not in adata.obs.columns:\n        raise ValueError(f\"library_key '{library_key}' is not an obs column\")\n    progress(35, \"plotting spatial scatter\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    png_path = out_png if os.path.isabs(out_png) else os.path.join(work_dir, out_png)\n    if not os.path.splitext(png_path)[1]:\n        png_path += \".png\"\n    os.makedirs(os.path.dirname(os.path.abspath(png_path)), exist_ok=True)\n    conn_key = connectivity_key or \"\"\n    edges_overlay = bool(conn_key and conn_key in adata.obsp and float(edges_width) > 0)\n    kwargs = dict(\n        shape=None,\n        color=color_arg,\n        library_key=library_key or None,\n        spatial_key=spatial_key,\n        img=False,\n        size=float(size),\n        alpha=float(alpha),\n        figsize=(float(fig_width), float(fig_height)),\n        dpi=int(dpi),\n        save=png_path,\n        return_ax=True,\n    )\n    if edges_overlay:\n        kwargs[\"connectivity_key\"] = conn_key\n        kwargs[\"edges_width\"] = float(edges_width)\n    try:\n        sq.pl.spatial_scatter(adata, **kwargs)\n    except TypeError:\n        # older squidpy releases did not expose return_ax in the public wrapper\n        kwargs.pop(\"return_ax\", None)\n        sq.pl.spatial_scatter(adata, **kwargs)\n    if not os.path.isfile(png_path):\n        plt.savefig(png_path, dpi=int(dpi), bbox_inches=\"tight\")\n    plt.close(\"all\")\n    if not os.path.isfile(png_path) or os.path.getsize(png_path) == 0:\n        raise ValueError(f\"spatial plot was not written to {png_path}\")\n    summary = {\n        \"color\": color_arg,\n        \"n_obs\": int(adata.n_obs),\n        \"edges_overlay\": edges_overlay,\n        \"connectivities_key\": conn_key if edges_overlay else None,\n        \"coord_source\": coord_source,\n        \"img\": False,\n    }\n    progress(100, \"done\")\n    result = {\n        \"png_path\": png_path,\n        \"n_obs\": int(adata.n_obs),\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_spatial_plot",
+        "fig_width": "~/workspace/data/spatial-demo/results/medium/T0722/fig_width.h5ad",
+        "fig_height": "~/workspace/data/spatial-demo/results/medium/T0722/fig_height.h5ad",
+        "out_png": "~/workspace/data/spatial-demo/results/medium/T0722/out_png.png"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "Squidpy: Spatial Plots",
+      "env": {
+        "python": "~/envs/squidpy-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "visium_in.value",
+      "to": "sq1.h5ad"
+    },
+    {
+      "from": "coords_in.value",
+      "to": "sq1.coords_csv"
+    },
+    {
+      "from": "sq1.h5ad",
+      "to": "sq6.h5ad"
+    },
+    {
+      "from": "sq6.h5ad",
+      "to": "sq4.h5ad"
+    },
+    {
+      "from": "sq4.h5ad",
+      "to": "sq7.h5ad"
+    },
+    {
+      "from": "sq7.h5ad",
+      "to": "sq8.h5ad"
+    }
+  ]
+}

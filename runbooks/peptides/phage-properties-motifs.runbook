@@ -1,0 +1,396 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249cac4d77d8847",
+  "name": "phage-properties-motifs",
+  "meta": {
+    "created": "2026-12-06T05:19:15.159Z",
+    "modified": "2026-12-06T05:19:15.159Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: phage-display hit peptides (FASTA)",
+      "id": "in_hits",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/phage_hits.fasta"
+      },
+      "ref": "sys:data:string",
+      "title": "phage_hits.fasta",
+      "kind": "tool",
+      "label": "phage_hits.fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: background peptide set for motif enrichment (FASTA)",
+      "id": "in_bg",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/background.fasta"
+      },
+      "ref": "sys:data:string",
+      "title": "background.fasta",
+      "kind": "tool",
+      "label": "background.fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "id": "fasta_ad",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "Peptide X: FASTA to Sequence Lists",
+      "params": {
+        "code": "def fasta_to_sequences(hits_fasta='', background_fasta=''):\n    import os\n    def read_fasta(path):\n        seqs=[]\n        if path and os.path.isfile(path):\n            cur=None\n            for line in open(path):\n                line=line.strip()\n                if line.startswith('>'):\n                    if cur is not None:\n                        seqs.append(cur)\n                    cur=''\n                elif line and cur is not None:\n                    cur+=line\n            if cur is not None:\n                seqs.append(cur)\n        return seqs\n    hits=read_fasta(hits_fasta)\n    bg=read_fasta(background_fasta)\n    print(f'parsed {len(hits)} hit sequences, {len(bg)} background sequences')\n    return {'sequences': hits, 'background': bg, 'representative': hits[0] if hits else '', 'n_hits': len(hits), 'n_background': len(bg)}",
+        "function_name": "fasta_to_sequences"
+      },
+      "tags": [],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "hits_fasta",
+          "name": "hits_fasta",
+          "dtype": "file",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "background_fasta",
+          "name": "background_fasta",
+          "dtype": "file",
+          "description": "",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "sequences",
+          "name": "sequences",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "background",
+          "name": "background",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "representative",
+          "name": "representative",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "n_background",
+          "name": "n_background",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "seqs",
+          "name": "seqs",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "description": "Format adapter: parse the two FASTA files into sequence lists plus a representative (no chemistry \u2014 the pack nodes own that)",
+      "title": "Peptide X: FASTA to Sequence Lists",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Physicochemical profile of the representative hit (single-sequence catalog node)",
+      "id": "props",
+      "ref": "custom:node_b815a66c",
+      "title": "Peptide: Residue Properties",
+      "kind": "script",
+      "label": "Peptide: Residue Properties",
+      "origin": "custom:node_b815a66c",
+      "language": "python",
+      "in": [
+        {
+          "id": "sequence",
+          "name": "sequence",
+          "dtype": "string",
+          "description": "ACDEK \u2014 one-letter peptide sequence (canonical 20 + B, J, Z)",
+          "role": "param"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "bool",
+          "description": "false \u2014 peptide is cyclised/crosslinked (adjusts MW and terminal charges)",
+          "role": "param"
+        },
+        {
+          "id": "cyclic_bond_type",
+          "name": "cyclic_bond_type",
+          "dtype": "string",
+          "description": "head_to_tail \u2014 head_to_tail | thioether",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "sequence",
+          "name": "sequence",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "length",
+          "name": "length",
+          "dtype": "int",
+          "description": "5 \u2014 number of residues"
+        },
+        {
+          "id": "mw",
+          "name": "mw",
+          "dtype": "float",
+          "description": "564.2214 \u2014 molecular weight in Da (residue sum + water; -water if head-to-tail cyclic)"
+        },
+        {
+          "id": "gravy",
+          "name": "gravy",
+          "dtype": "float",
+          "description": "-1.32 \u2014 Kyte-Doolittle hydropathy (positive = hydrophobic)"
+        },
+        {
+          "id": "pI_estimate",
+          "name": "pI_estimate",
+          "dtype": "float",
+          "description": "6.69 \u2014 isoelectric point from side-chain pKa values"
+        },
+        {
+          "id": "net_charge_approx",
+          "name": "net_charge_approx",
+          "dtype": "int",
+          "description": "-1 \u2014 approximate net charge at pH 7 (D/E vs K/R/H + termini)"
+        },
+        {
+          "id": "composition",
+          "name": "composition",
+          "dtype": "dict",
+          "description": "{\"n_charged\": 4, \"n_aromatic\": 0} \u2014 residue class counts"
+        },
+        {
+          "id": "fractions",
+          "name": "fractions",
+          "dtype": "float",
+          "description": "{\"n_charged\": 0.8} \u2014 residue class fractions"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def peptide_properties(sequence=\"ACDEK\", cyclic=False, cyclic_bond_type=\"head_to_tail\"):\n    import math\n\n    RESIDUE_DB = {\n    \"A\": {\n        \"name\": \"Alanine\",\n        \"residue_smiles\": \"NC(C)C(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": 1.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ALA\"\n    },\n    \"C\": {\n        \"name\": \"Cysteine\",\n        \"residue_smiles\": \"NC(CS)C(=O)\",\n        \"mw\": 103.0092,\n        \"gravy\": 2.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"CYS\",\n        \"side_chain_atom\": \"SG\"\n    },\n    \"D\": {\n        \"name\": \"Aspartic acid\",\n        \"residue_smiles\": \"NC(CC(=O)O)C(=O)\",\n        \"mw\": 115.0269,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASP\"\n    },\n    \"E\": {\n        \"name\": \"Glutamic acid\",\n        \"residue_smiles\": \"NC(CCC(=O)O)C(=O)\",\n        \"mw\": 129.0426,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLU\"\n    },\n    \"F\": {\n        \"name\": \"Phenylalanine\",\n        \"residue_smiles\": \"NC(Cc1ccccc1)C(=O)\",\n        \"mw\": 147.0684,\n        \"gravy\": 2.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"PHE\"\n    },\n    \"G\": {\n        \"name\": \"Glycine\",\n        \"residue_smiles\": \"NCC(=O)\",\n        \"mw\": 57.0215,\n        \"gravy\": -0.4,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLY\"\n    },\n    \"H\": {\n        \"name\": \"Histidine\",\n        \"residue_smiles\": \"NC(Cc1cnc[nH]1)C(=O)\",\n        \"mw\": 137.0589,\n        \"gravy\": -3.2,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"HIS\"\n    },\n    \"I\": {\n        \"name\": \"Isoleucine\",\n        \"residue_smiles\": \"NC(C(CC)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 4.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ILE\"\n    },\n    \"K\": {\n        \"name\": \"Lysine\",\n        \"residue_smiles\": \"NC(CCCCN)C(=O)\",\n        \"mw\": 128.095,\n        \"gravy\": -3.9,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"LYS\"\n    },\n    \"L\": {\n        \"name\": \"Leucine\",\n        \"residue_smiles\": \"NC(CC(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"LEU\"\n    },\n    \"M\": {\n        \"name\": \"Methionine\",\n        \"residue_smiles\": \"NC(CCSC)C(=O)\",\n        \"mw\": 131.0405,\n        \"gravy\": 1.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"MET\"\n    },\n    \"N\": {\n        \"name\": \"Asparagine\",\n        \"residue_smiles\": \"NC(CC(=O)N)C(=O)\",\n        \"mw\": 114.0429,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASN\"\n    },\n    \"P\": {\n        \"name\": \"Proline\",\n        \"residue_smiles\": \"N1CCC(C1)C(=O)\",\n        \"mw\": 97.0528,\n        \"gravy\": -1.6,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"PRO\"\n    },\n    \"Q\": {\n        \"name\": \"Glutamine\",\n        \"residue_smiles\": \"NC(CCC(=O)N)C(=O)\",\n        \"mw\": 128.0586,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLN\"\n    },\n    \"R\": {\n        \"name\": \"Arginine\",\n        \"residue_smiles\": \"NC(CCCNC(=N)N)C(=O)\",\n        \"mw\": 156.1011,\n        \"gravy\": -4.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ARG\"\n    },\n    \"S\": {\n        \"name\": \"Serine\",\n        \"residue_smiles\": \"NC(CO)C(=O)\",\n        \"mw\": 87.032,\n        \"gravy\": -0.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SER\"\n    },\n    \"T\": {\n        \"name\": \"Threonine\",\n        \"residue_smiles\": \"NC(C(C)O)C(=O)\",\n        \"mw\": 101.0477,\n        \"gravy\": -0.7,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"THR\"\n    },\n    \"V\": {\n        \"name\": \"Valine\",\n        \"residue_smiles\": \"NC(C(C)C)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 4.2,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"VAL\"\n    },\n    \"W\": {\n        \"name\": \"Tryptophan\",\n        \"residue_smiles\": \"NC(Cc1c[nH]c2ccccc12)C(=O)\",\n        \"mw\": 186.0793,\n        \"gravy\": -0.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TRP\"\n    },\n    \"Y\": {\n        \"name\": \"Tyrosine\",\n        \"residue_smiles\": \"NC(Cc1ccc(O)cc1)C(=O)\",\n        \"mw\": 163.0633,\n        \"gravy\": -1.3,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TYR\"\n    },\n    \"B\": {\n        \"name\": \"Sarcosine (N-methylglycine)\",\n        \"parent_canonical\": \"G\",\n        \"residue_smiles\": \"N(C)CC(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": -0.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SAR\"\n    },\n    \"J\": {\n        \"name\": \"tert-Butylglycine\",\n        \"parent_canonical\": \"A\",\n        \"residue_smiles\": \"NC(C(C)(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TBG\"\n    },\n    \"Z\": {\n        \"name\": \"Norvaline\",\n        \"parent_canonical\": \"V\",\n        \"residue_smiles\": \"NC(CCC)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 2.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"NVA\"\n    }\n}\n    WATER_MW = 18.010564684\n\n    sequence = (sequence or \"\").strip().upper()\n    if not sequence:\n        raise ValueError(\"sequence is empty\")\n\n    n = len(sequence)\n    unknown = [c for c in sequence if c not in RESIDUE_DB]\n    if unknown:\n        raise ValueError(f\"Unknown residue code(s): {','.join(sorted(set(unknown)))}\")\n\n    mw = sum(RESIDUE_DB[c][\"mw\"] for c in sequence) + WATER_MW\n    if cyclic and cyclic_bond_type == \"head_to_tail\":\n        mw -= WATER_MW\n    if cyclic and cyclic_bond_type == \"thioether\":\n        mw += 24.021  # C2H4 linker minus two thiol hydrogens\n\n    gravy = sum(RESIDUE_DB[c].get(\"gravy\", 0.0) for c in sequence) / n\n\n    pKa_neg = {\"D\": 3.65, \"E\": 4.25, \"C\": 8.33, \"Y\": 10.07}\n    pKa_pos = {\"K\": 10.53, \"R\": 12.48, \"H\": 6.00}\n    all_pka = []\n    for code in sequence:\n        if code in pKa_neg:\n            all_pka.append(pKa_neg[code])\n        if code in pKa_pos:\n            all_pka.append(pKa_pos[code])\n    pI = sum(all_pka) / len(all_pka) if all_pka else 7.0\n\n    composition = {\n        \"n_charged\": sum(RESIDUE_DB[c].get(\"n_charged\", 0) for c in sequence),\n        \"n_aromatic\": sum(RESIDUE_DB[c].get(\"n_aromatic\", 0) for c in sequence),\n        \"n_polar\": sum(RESIDUE_DB[c].get(\"n_polar\", 0) for c in sequence),\n        \"n_hydrophobic\": sum(RESIDUE_DB[c].get(\"n_hydrophobic\", 0) for c in sequence),\n    }\n    fractions = {k: round(v / n, 4) for k, v in composition.items()}\n\n    # net charge at pH 7: strong ionizable side chains only (Cys/Y stay neutral)\n    n_pos = sum(1 for c in sequence if c in (\"K\", \"R\", \"H\"))\n    n_neg = sum(1 for c in sequence if c in (\"D\", \"E\"))\n    if not cyclic:\n        n_pos += 1  # free N-terminus\n        n_neg += 1  # free C-terminus\n\n    result = {\n        \"sequence\": sequence,\n        \"length\": n,\n        \"mw\": round(mw, 4),\n        \"gravy\": round(gravy, 4),\n        \"pI_estimate\": round(pI, 2),\n        \"net_charge_approx\": n_pos - n_neg,\n        \"composition\": composition,\n        \"fractions\": fractions,\n        \"cyclic\": bool(cyclic),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "peptide_properties"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "K-mer motif enrichment of the hit set against the background",
+      "id": "motif",
+      "params": {
+        "code": "def motif_discovery(peptides=[], background=[], k_min=3, k_max=5, min_count=2, top_n=25):\n    import math\n    from collections import Counter\n\n    peptides = [str(p).upper() for p in (peptides or []) if p]\n    if not peptides:\n        raise ValueError(\"peptides list is empty\")\n    background = [str(p).upper() for p in (background or []) if p]\n\n    def _kmers(seq, k):\n        return [seq[i:i+k] for i in range(len(seq) - k + 1)]\n\n    results = []\n    for k in range(int(k_min), int(k_max) + 1):\n        fore_counts = Counter()\n        fore_len = 0\n        for p in peptides:\n            fore_counts.update(_kmers(p, k))\n            fore_len += max(0, len(p) - k + 1)\n        if fore_len == 0:\n            continue\n        if background:\n            bg_counts = Counter()\n            bg_len = 0\n            for p in background:\n                bg_counts.update(_kmers(p, k))\n                bg_len += max(0, len(p) - k + 1)\n        else:\n            bg_counts, bg_len = None, fore_len\n            uniform = 1.0 / (20 ** k)\n\n        for km, cnt in fore_counts.most_common():\n            if cnt < int(min_count):\n                continue\n            if background:\n                # +0.5 pseudocount keeps enrichment finite when a k-mer is\n                # absent from the background (otherwise it would be infinite)\n                bg_freq = (bg_counts.get(km, 0) + 0.5) / (bg_len + 0.5) if bg_len else uniform\n            else:\n                bg_freq = uniform\n            freq = cnt / fore_len\n            enrichment = freq / bg_freq if bg_freq > 0 else float(\"inf\")\n            log2_enr = math.log2(enrichment) if enrichment > 0 else 0.0\n            results.append({\n                \"kmer\": km, \"k\": k, \"count\": cnt,\n                \"freq\": round(freq, 5),\n                \"bg_freq\": round(bg_freq, 7),\n                \"log2_enrichment\": round(log2_enr, 2),\n            })\n\n    results.sort(key=lambda x: (-x[\"log2_enrichment\"], -x[\"count\"]))\n    motifs = results[:int(top_n)]\n\n    lengths = Counter(len(p) for p in peptides)\n    ref_len = lengths.most_common(1)[0][0]\n    aligned = [p for p in peptides if len(p) == ref_len]\n    alphabet = \"ACDEFGHIKLMNPQRSTVWYBJZ\"\n    pfm = {a: [0] * ref_len for a in alphabet}\n    for p in aligned:\n        for i, c in enumerate(p):\n            if c in pfm:\n                pfm[c][i] += 1\n    consensus = []\n    for i in range(ref_len):\n        col = {a: pfm[a][i] for a in alphabet}\n        best = max(col, key=col.get)\n        consensus.append(best if col[best] / max(1, len(aligned)) >= 0.5 else \"x\")\n    pfm = {a: pfm[a] for a in pfm if any(pfm[a])}\n\n    result = {\n        \"motifs\": motifs,\n        \"num_motifs\": len(results),\n        \"consensus\": \"\".join(consensus),\n        \"position_frequency_matrix\": pfm,\n        \"num_peptides\": len(peptides),\n        \"num_background\": len(background),\n        \"reference_length\": ref_len,\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "motif_discovery",
+        "k_max": 4,
+        "k_min": 2,
+        "min_count": 3,
+        "top_n": 10
+      },
+      "ref": "custom:node_90bd9728",
+      "title": "Peptide: Motif Discovery",
+      "kind": "script",
+      "label": "Peptide: Motif Discovery",
+      "origin": "custom:node_90bd9728",
+      "language": "python",
+      "in": [
+        {
+          "id": "peptides",
+          "name": "peptides",
+          "dtype": "list",
+          "description": "[\"ACDEKWXY\", \"ACDEKFGH\"] \u2014 selected/enriched peptides (foreground)",
+          "role": "data"
+        },
+        {
+          "id": "background",
+          "name": "background",
+          "dtype": "list",
+          "description": "[\"GGGHHH\", \"PPQQRR\"] \u2014 background peptides (empty = uniform background)",
+          "role": "data"
+        },
+        {
+          "id": "k_min",
+          "name": "k_min",
+          "dtype": "int",
+          "description": "3 \u2014 shortest k-mer length",
+          "role": "param"
+        },
+        {
+          "id": "k_max",
+          "name": "k_max",
+          "dtype": "int",
+          "description": "5 \u2014 longest k-mer length",
+          "role": "param"
+        },
+        {
+          "id": "min_count",
+          "name": "min_count",
+          "dtype": "int",
+          "description": "2 \u2014 minimum foreground count for a k-mer",
+          "role": "param"
+        },
+        {
+          "id": "top_n",
+          "name": "top_n",
+          "dtype": "int",
+          "description": "25 \u2014 maximum motifs returned",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "motifs",
+          "name": "motifs",
+          "dtype": "list",
+          "description": "[{\"kmer\": \"ACD\", \"log2_enrichment\": 2.73}] \u2014 enriched k-mers with count, freq, bg_freq"
+        },
+        {
+          "id": "num_motifs",
+          "name": "num_motifs",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "consensus",
+          "name": "consensus",
+          "dtype": "string",
+          "description": "ACDEKxxx \u2014 consensus (x = position below 50% identity)"
+        },
+        {
+          "id": "position_frequency_matrix",
+          "name": "position_frequency_matrix",
+          "dtype": "dict",
+          "description": "{\"A\": [4, 0, 0]} \u2014 residue -> per-position counts"
+        },
+        {
+          "id": "num_peptides",
+          "name": "num_peptides",
+          "dtype": "int",
+          "description": "5 \u2014 foreground peptide count"
+        },
+        {
+          "id": "num_background",
+          "name": "num_background",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "reference_length",
+          "name": "reference_length",
+          "dtype": "string",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 372
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_hits.value",
+      "to": "fasta_ad.hits_fasta"
+    },
+    {
+      "from": "in_bg.value",
+      "to": "fasta_ad.background_fasta"
+    },
+    {
+      "from": "fasta_ad.representative",
+      "to": "props.sequence"
+    },
+    {
+      "from": "fasta_ad.sequences",
+      "to": "motif.peptides"
+    },
+    {
+      "from": "fasta_ad.background",
+      "to": "motif.background"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

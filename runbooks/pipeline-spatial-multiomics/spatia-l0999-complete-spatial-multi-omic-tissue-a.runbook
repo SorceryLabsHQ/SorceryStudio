@@ -1,0 +1,1590 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24c1f93f2c9790e",
+  "name": "spatia-l0999-complete-spatial-multi-omic-tissue-a",
+  "meta": {
+    "created": "2026-12-06T16:11:07.634Z",
+    "modified": "2026-12-06T16:11:07.634Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "scanpy_read_data",
+      "ref": "custom:node_0e615d3a",
+      "title": "Scanpy: Read Data",
+      "params": {
+        "code": "def scanpy_read(path=\"\", fmt=\"auto\", out_file=\"input.h5ad\", make_unique=True):\n    \"\"\"Read counts into AnnData and write a canonical .h5ad \u2014 h5ad,\n    10x mtx dir, 10x h5, csv/tsv (cells x genes, first column = cell id).\n    10x dirs may be gzipped OR plain, with 2- OR 3-column features.tsv.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not path:\n        raise ValueError(\"path is required \u2014 .h5ad file, 10x mtx dir, \"\n                         \"10x .h5, or a csv/tsv counts table\")\n    progress(5, \"reading input\")\n\n    def _read_10x_manual():\n        \"\"\"scanpy-independent 10x reader: plain or .gz files, features\n        with 2 or 3 columns (scanpy \u22651.12 hard-requires the third).\"\"\"\n        import gzip\n        import pandas as pd\n        import anndata as ad\n        from scipy.io import mmread\n\n        def find(*names):\n            for n in names:\n                for cand in (n, n + \".gz\"):\n                    p = os.path.join(path, cand)\n                    if os.path.isfile(p):\n                        return p\n            return None\n\n        mtx, feats, bcs = (find(\"matrix.mtx\"),\n                           find(\"features.tsv\", \"genes.tsv\"),\n                           find(\"barcodes.tsv\"))\n        missing = [x for x, v in ((\"matrix.mtx\", mtx),\n                                  (\"features/genes.tsv\", feats),\n                                  (\"barcodes.tsv\", bcs)) if v is None]\n        if missing:\n            raise FileNotFoundError(\n                f\"10x dir '{path}' is missing {', '.join(missing)}\")\n\n        def lines(fp):\n            op = gzip.open if str(fp).endswith(\".gz\") else open\n            with op(fp, \"rt\") as fh:\n                return fh.read().splitlines()\n\n        M = mmread(mtx)\n        feat_rows = [ln.split(\"\\t\") for ln in lines(feats) if ln.strip()]\n        barcodes = [ln.split(\"\\t\")[0].strip()\n                    for ln in lines(bcs) if ln.strip()]\n        var = pd.DataFrame({\n            \"gene_ids\": [r[0] for r in feat_rows],\n            \"feature_types\": [r[2] if len(r) > 2 else \"\"\n                              for r in feat_rows],\n        }, index=pd.Index(\n            [r[1] if len(r) > 1 else r[0] for r in feat_rows],\n            dtype=str))\n        return ad.AnnData(\n            X=M.T.tocsr().astype(\"float32\"),    # 10x mtx is genes \u00d7 cells\n            obs=pd.DataFrame(index=pd.Index(barcodes, dtype=str)),\n            var=var)\n\n    f = str(fmt).lower()\n    reader = \"scanpy\"\n    if f == \"auto\":\n        if os.path.isdir(path):\n            f = \"10x_mtx\"\n        elif str(path).lower().endswith((\".h5ad\", \".h5\")):\n            f = \"h5ad\" if str(path).lower().endswith(\".h5ad\") else \"10x_h5\"\n        elif str(path).lower().endswith((\".csv\", \".txt\", \".tsv\")):\n            f = \"csv\"\n        else:\n            raise ValueError(f\"cannot infer format from '{path}' \u2014 set fmt\")\n    if f == \"h5ad\":\n        adata = sc.read_h5ad(path)\n    elif f == \"10x_mtx\":\n        adata = None\n        errs = []\n        for kw in ({}, {\"compressed\": False}):\n            try:\n                adata = sc.read_10x_mtx(path, **kw)\n                break\n            except Exception as e:\n                errs.append(str(e))\n        if adata is None:\n            try:\n                adata = _read_10x_manual()\n                reader = \"manual\"\n            except Exception as e:\n                raise ValueError(\n                    f\"could not read 10x dir '{path}' \u2014 scanpy failed \"\n                    f\"({errs[-1] if errs else '?'}); manual read failed \"\n                    f\"({type(e).__name__}: {e})\")\n    elif f == \"10x_h5\":\n        adata = sc.read_10x_h5(path)\n    elif f == \"csv\":\n        import pandas as pd\n        import anndata as ad\n        sep = \"\\t\" if str(path).lower().endswith((\".tsv\", \".txt\")) else \",\"\n        df = pd.read_csv(path, sep=sep, index_col=0)\n        adata = ad.AnnData(\n            X=df.values.astype(\"float32\"),\n            obs=pd.DataFrame(index=df.index.astype(str)),\n            var=pd.DataFrame(index=df.columns.astype(str)))\n    else:\n        raise ValueError(f\"unknown fmt '{fmt}' \u2014 h5ad|10x_mtx|10x_h5|csv\")\n    if make_unique:\n        adata.var_names_make_unique()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"fmt\": f, \"reader\": reader,\n                          \"obs_columns\": list(map(str, adata.obs.columns)),\n                          \"var_columns\": list(map(str, adata.var.columns))}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_read",
+        "fmt": "h5ad",
+        "out_file": "~/workspace/results/T0999/scanpy_read_data.txt"
+      },
+      "desc": "Scanpy: Read Data \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Scanpy: Read Data",
+      "origin": "custom:node_0e615d3a",
+      "language": "python",
+      "in": [
+        {
+          "id": "path",
+          "name": "path",
+          "dtype": "file",
+          "description": "input file or 10x mtx directory",
+          "role": "data"
+        },
+        {
+          "id": "fmt",
+          "name": "fmt",
+          "dtype": "string",
+          "description": "auto|h5ad|10x_mtx|10x_h5|csv",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        },
+        {
+          "id": "make_unique",
+          "name": "make_unique",
+          "dtype": "bool",
+          "description": "deduplicate var names",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells loaded"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes loaded"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "format + column report"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "p",
+          "name": "p",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "scanpy_qc_metrics",
+      "ref": "custom:node_9f7f1078",
+      "title": "Scanpy: QC Metrics",
+      "params": {
+        "code": "def scanpy_qc(h5ad=\"\", mito_prefix=\"MT-\", out_file=\"qc.h5ad\"):\n    \"\"\"Per-cell QC metrics on a raw-counts .h5ad \u2014 total counts, genes\n    detected, and mitochondrial fraction. Adds obs/var columns in place.\"\"\"\n    import os\n    import pandas as pd\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    progress(30, \"calculating qc metrics\")\n    adata.var[\"mt\"] = adata.var_names.str.startswith(mito_prefix)\n    sc.pp.calculate_qc_metrics(\n        adata, qc_vars=[\"mt\"], percent_top=[50, 100, 200],\n        log1p=False, inplace=True)\n    # count-space sanity: this node's metrics only mean something on raw\n    # UMI counts. Non-integer values, or per-cell totals pinned at a\n    # normalization constant (~1e4/1e6), mark a PRE-normalized matrix \u2014\n    # warn loudly instead of reporting misleading QC numbers silently.\n    import numpy as np\n    x = adata.X[: min(int(adata.n_obs), 2000)]\n    vals = x.data if hasattr(x, \"data\") else np.asarray(x).ravel()\n    vals = vals[np.isfinite(vals) & (vals > 0)]\n    nonint = (float(np.mean(np.abs(vals - np.round(vals)) > 1e-6))\n              if vals.size else 0.0)\n    med_tot = float(pd.Series(adata.obs[\"total_counts\"]).median())\n    warnings = []\n    if nonint > 0.05 or 9000 <= med_tot <= 11000 \\\n            or 900000 <= med_tot <= 1100000:\n        warnings.append(\n            \"input does not look like raw integer counts \"\n            f\"(non-integer fraction {nonint:.2f}, median total/cell \"\n            f\"{med_tot:.0f}) \u2014 QC metrics and downstream count-based \"\n            \"normalization are conditional on a PRE-NORMALIZED matrix; \"\n            \"verify provenance before interpreting thresholds\")\n        print(\"WARNING:\", warnings[-1])\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\n        \"h5ad\": os.path.abspath(out_file),\n        \"n_cells\": int(adata.n_obs),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": {\n            \"median_counts_per_cell\": med_tot,\n            \"median_genes_per_cell\": float(pd.Series(adata.obs[\"n_genes_by_counts\"]).median()),\n            \"mean_pct_mito\": float(adata.obs[\"pct_counts_mt\"].mean()),\n            \"n_mt_genes\": int(adata.var[\"mt\"].sum()),\n            \"looks_normalized\": bool(warnings),\n            \"warnings\": warnings,\n        },\n    }\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_qc",
+        "mito_prefix": "MT-",
+        "out_file": "~/workspace/results/T0999/scanpy_qc_metrics.txt"
+      },
+      "desc": "Scanpy: QC Metrics \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Scanpy: QC Metrics",
+      "origin": "custom:node_9f7f1078",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "raw counts .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "mito_prefix",
+          "name": "mito_prefix",
+          "dtype": "string",
+          "description": "mitochondrial gene prefix",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "median counts/genes, mean pct mito"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "scanpy_filter_cells_genes",
+      "ref": "custom:node_ffb1cd51",
+      "title": "Scanpy: Filter Cells & Genes",
+      "params": {
+        "code": "def scanpy_filter(h5ad=\"\", min_genes=200, min_cells=3, max_pct_mito=20.0,\n                  mito_prefix=\"MT-\", out_file=\"filtered.h5ad\"):\n    \"\"\"Filter low-quality cells and rarely-detected genes. Uses the\n    pct_counts_mt QC column when present; computes it from mito_prefix\n    when not.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    n_c0, n_g0 = int(adata.n_obs), int(adata.n_vars)\n    progress(30, \"filtering\")\n    sc.pp.filter_cells(adata, min_genes=int(min_genes))\n    sc.pp.filter_genes(adata, min_cells=int(min_cells))\n    if float(max_pct_mito) < 100:\n        if \"pct_counts_mt\" not in adata.obs.columns:\n            adata.var[\"mt\"] = adata.var_names.str.startswith(mito_prefix)\n            sc.pp.calculate_qc_metrics(adata, qc_vars=[\"mt\"], inplace=True)\n        adata = adata[adata.obs[\"pct_counts_mt\"] <= float(max_pct_mito)].copy()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\n        \"h5ad\": os.path.abspath(out_file),\n        \"n_cells\": int(adata.n_obs),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": {\"cells_before\": n_c0, \"cells_after\": int(adata.n_obs),\n                    \"genes_before\": n_g0, \"genes_after\": int(adata.n_vars),\n                    \"min_genes\": int(min_genes), \"min_cells\": int(min_cells),\n                    \"max_pct_mito\": float(max_pct_mito)},\n    }\n    if adata.n_obs == 0 or adata.n_vars == 0:\n        raise ValueError(\"filters removed every cell or gene \u2014 loosen \"\n                         \"min_genes/min_cells/max_pct_mito\")\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_filter",
+        "min_genes": 50,
+        "min_cells": 10,
+        "max_pct_mito": 20,
+        "mito_prefix": "MT-",
+        "out_file": "~/workspace/results/T0999/scanpy_filter_cells_genes.txt"
+      },
+      "desc": "Scanpy: Filter Cells & Genes \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Scanpy: Filter Cells & Genes",
+      "origin": "custom:node_ffb1cd51",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "raw/QC'd .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "min_genes",
+          "name": "min_genes",
+          "dtype": "int",
+          "description": "min genes detected per cell",
+          "role": "param"
+        },
+        {
+          "id": "min_cells",
+          "name": "min_cells",
+          "dtype": "int",
+          "description": "min cells expressing a gene",
+          "role": "param"
+        },
+        {
+          "id": "max_pct_mito",
+          "name": "max_pct_mito",
+          "dtype": "float",
+          "description": "max mito fraction (%)",
+          "role": "param"
+        },
+        {
+          "id": "mito_prefix",
+          "name": "mito_prefix",
+          "dtype": "string",
+          "description": "mitochondrial gene prefix",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells kept"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes kept"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "before/after counts"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 242
+      }
+    },
+    {
+      "id": "scanpy_normalize_counts",
+      "ref": "custom:node_3c4e931a",
+      "title": "Scanpy: Normalize Counts",
+      "params": {
+        "code": "def scanpy_normalize(h5ad=\"\", target_sum=10000.0, do_log1p=True,\n                     out_file=\"norm.h5ad\"):\n    \"\"\"Library-size normalize + log1p. Raw counts are kept in\n    layers['counts'] so downstream marker calls can reach them.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    # pre-normalized input check: library-size normalization on an\n    # already-normalized matrix is a second normalization layer \u2014 flag\n    # it so the summary/report can caveat everything downstream\n    import numpy as np\n    x = adata.X[: min(int(adata.n_obs), 2000)]\n    vals = x.data if hasattr(x, \"data\") else np.asarray(x).ravel()\n    vals = vals[np.isfinite(vals) & (vals > 0)]\n    nonint = (float(np.mean(np.abs(vals - np.round(vals)) > 1e-6))\n              if vals.size else 0.0)\n    med_tot = float(np.median(np.asarray(x.sum(axis=1)).ravel()))\n    already = nonint > 0.05 or 9000 <= med_tot <= 11000 \\\n        or 900000 <= med_tot <= 1100000\n    if already:\n        print(\"WARNING: input appears PRE-NORMALIZED (non-integer \"\n              f\"fraction {nonint:.2f}, median total/cell {med_tot:.0f})\"\n              \" \u2014 applying normalize_total a second time\")\n    adata.layers[\"counts\"] = adata.X.copy()\n    progress(40, \"normalize_total\")\n    sc.pp.normalize_total(adata, target_sum=float(target_sum))\n    if do_log1p:\n        sc.pp.log1p(adata)\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"target_sum\": float(target_sum),\n                          \"log1p\": bool(do_log1p),\n                          \"input_looked_normalized\": already}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_normalize",
+        "target_sum": 10000,
+        "do_log1p": true,
+        "out_file": "~/workspace/results/T0999/scanpy_normalize_counts.txt"
+      },
+      "desc": "Scanpy: Normalize Counts \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Scanpy: Normalize Counts",
+      "origin": "custom:node_3c4e931a",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "filtered .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "target_sum",
+          "name": "target_sum",
+          "dtype": "float",
+          "description": "counts per cell after norm",
+          "role": "param"
+        },
+        {
+          "id": "do_log1p",
+          "name": "do_log1p",
+          "dtype": "bool",
+          "description": "apply log1p transform",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "params used"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "id": "scanpy_cluster_cells_leiden",
+      "ref": "custom:node_b11cfd41",
+      "title": "Scanpy: Cluster Cells (Leiden)",
+      "params": {
+        "code": "def scanpy_cluster(h5ad=\"\", resolution=1.0, key_added=\"leiden\",\n                   out_file=\"clustered.h5ad\"):\n    \"\"\"Leiden clustering on the neighbor graph \u2014 writes a categorical\n    obs column named by key_added. resolution is the campaign-tunable.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    if \"neighbors\" not in adata.uns:\n        raise ValueError(\"no neighbor graph \u2014 run Scanpy: Neighbor Graph first\")\n    try:\n        import igraph  # noqa: F401\n        import leidenalg  # noqa: F401\n    except ImportError:\n        raise ImportError(\"igraph + leidenalg are required \u2014 \"\n                          \"pip install 'scanpy[leiden]'\")\n    progress(40, f\"leiden res={resolution}\")\n    sc.tl.leiden(adata, resolution=float(resolution), key_added=key_added,\n                 flavor=\"igraph\")\n    sizes = adata.obs[key_added].value_counts().sort_index()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\n        \"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": {\"key\": key_added, \"n_clusters\": int(sizes.size),\n                    \"resolution\": float(resolution),\n                    \"sizes\": {str(k): int(v) for k, v in sizes.items()}},\n    }\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_cluster",
+        "resolution": 0.4,
+        "key_added": "leiden",
+        "out_file": "~/workspace/results/T0999/scanpy_cluster_cells_leiden.txt"
+      },
+      "desc": "Scanpy: Cluster Cells (Leiden) \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Scanpy: Cluster Cells (Leiden)",
+      "origin": "custom:node_b11cfd41",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "neighbors .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "resolution",
+          "name": "resolution",
+          "dtype": "float",
+          "description": "Leiden resolution",
+          "role": "param"
+        },
+        {
+          "id": "key_added",
+          "name": "key_added",
+          "dtype": "string",
+          "description": "obs column to write",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "n_clusters + sizes"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    },
+    {
+      "id": "scanpy_rank_marker_genes",
+      "ref": "custom:node_d34f6f9a",
+      "title": "Scanpy: Rank Marker Genes",
+      "params": {
+        "code": "def scanpy_markers(h5ad=\"\", groupby=\"leiden\", method=\"wilcoxon\", n_genes=25,\n                   out_file=\"markers.h5ad\", csv_path=\"markers.csv\"):\n    \"\"\"Differential expression per group \u2014 rank_genes_groups flattened\n    to a CSV table (group, gene, score, log2fc, pval_adj).\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    if groupby not in adata.obs.columns:\n        raise ValueError(f\"obs column '{groupby}' missing \u2014 cluster first \"\n                         f\"(have {list(adata.obs.columns)})\")\n    progress(40, f\"rank_genes_groups {method}\")\n    sc.tl.rank_genes_groups(adata, groupby, method=method,\n                            n_genes=int(n_genes))\n    import pandas as pd\n    obs_col = adata.obs[groupby]\n    cats = (list(obs_col.cat.categories) if hasattr(obs_col, \"cat\")\n            else sorted(obs_col.unique()))\n    dfs = []\n    for g in cats:\n        d = sc.get.rank_genes_groups_df(adata, group=str(g))\n        d.insert(0, \"group\", str(g))\n        dfs.append(d)\n    df = pd.concat(dfs, ignore_index=True) if dfs else pd.DataFrame(\n        columns=[\"group\", \"names\", \"scores\", \"logfoldchanges\",\n                 \"pvals\", \"pvals_adj\"])\n    progress(70, \"writing outputs\")\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)) or \".\", exist_ok=True)\n    df.to_csv(csv_path, index=False)\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    top = {str(g): df[df[\"group\"].astype(str) == str(g)]\n           .nsmallest(5, \"pvals_adj\")[\"names\"].astype(str).tolist()\n           for g in df[\"group\"].unique()}\n    result = {\"h5ad\": os.path.abspath(out_file),\n              \"csv_path\": os.path.abspath(csv_path),\n              \"summary\": {\"groupby\": groupby, \"method\": method,\n                          \"n_rows\": int(len(df)),\n                          \"top_genes\": top}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_markers",
+        "groupby": "leiden",
+        "method": "wilcoxon",
+        "n_genes": 20,
+        "csv_path": "~/workspace/results/T0999/scanpy_rank_marker_genes.csv",
+        "out_file": "~/workspace/results/T0999/scanpy_rank_marker_genes.txt"
+      },
+      "desc": "Scanpy: Rank Marker Genes \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Scanpy: Rank Marker Genes",
+      "origin": "custom:node_d34f6f9a",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "clustered .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "groupby",
+          "name": "groupby",
+          "dtype": "string",
+          "description": "obs column of groups",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "wilcoxon|t-test|logreg",
+          "role": "param"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes ranked per group",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        },
+        {
+          "id": "csv_path",
+          "name": "csv_path",
+          "dtype": "file",
+          "description": "destination markers CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "csv_path",
+          "name": "csv_path",
+          "dtype": "file",
+          "description": "written marker table CSV"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "row count + top genes"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "cell2location_train_referenc",
+      "ref": "custom:node_dc0001",
+      "title": "Cell2location: Train Reference",
+      "params": {
+        "code": "def cell2location_train_reference(sc_h5ad=\"\", labels_key=\"cell_type\", batch_key=\"\", layer=\"counts\", min_cells_per_type=20, max_epochs=250, batch_size=2500, learning_rate=0.002, num_samples=100, accelerator=\"cpu\", out_file=\"cell2location_reference.h5ad\", out_signatures_csv=\"cell2location_reference_signatures.csv\"):\n    \"\"\"Train a cell2location RegressionModel reference and export per-cell-type expression signatures.\n    Input must be raw-count scRNA/snRNA with a biological cell-type label; the node uses layers['counts'] when available and drops label classes below min_cells_per_type before fitting. The CSV is genes x cell types and is the handoff to Cell2location: Spatial Mapping.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    from scipy import sparse\n    from cell2location.models import RegressionModel\n\n    if not sc_h5ad or not os.path.isfile(sc_h5ad):\n        raise ValueError(f\"sc_h5ad is not a file: {sc_h5ad}\")\n    if not labels_key:\n        raise ValueError(\"labels_key is required and must name the cell-type obs column\")\n    if int(min_cells_per_type) < 1:\n        raise ValueError(\"min_cells_per_type must be >= 1; the spatial skill recommends >=20 for real references\")\n    if int(max_epochs) < 1:\n        raise ValueError(\"max_epochs must be >= 1\")\n    if int(batch_size) < 1:\n        raise ValueError(\"batch_size must be >= 1\")\n    if float(learning_rate) <= 0:\n        raise ValueError(\"learning_rate must be > 0\")\n    if int(num_samples) < 1:\n        raise ValueError(\"num_samples must be >= 1\")\n    progress(5, \"loading reference h5ad\")\n    adata = sc.read_h5ad(sc_h5ad)\n    adata.obs_names = adata.obs_names.astype(str)  # normalize nullable StringDtype index from anndata 0.11\n    adata.var_names = adata.var_names.astype(str)\n    if labels_key not in adata.obs.columns:\n        raise ValueError(f\"labels_key '{labels_key}' is not an obs column (have {list(adata.obs.columns)})\")\n    if batch_key and batch_key not in adata.obs.columns:\n        raise ValueError(f\"batch_key '{batch_key}' is not an obs column (have {list(adata.obs.columns)})\")\n    adata.obs[labels_key] = adata.obs[labels_key].astype(\"category\")\n    if batch_key:\n        adata.obs[batch_key] = adata.obs[batch_key].astype(\"category\")\n    counts_per_type = adata.obs[labels_key].value_counts()\n    keep_types = set(counts_per_type[counts_per_type >= int(min_cells_per_type)].index.astype(str))\n    labels_as_str = adata.obs[labels_key].astype(str)\n    keep_mask = labels_as_str.isin(keep_types).to_numpy()\n    dropped = sorted(set(labels_as_str.unique()) - keep_types)\n    if len(keep_types) < 2:\n        raise ValueError(\n            f\"fewer than two label classes have >= {int(min_cells_per_type)} cells; \"\n            f\"counts are {counts_per_type.to_dict()}\"\n        )\n    if bool((~keep_mask).any()):\n        adata = adata[keep_mask].copy()\n    if layer:\n        if layer in adata.layers:\n            matrix = adata.layers[layer]\n            layer_arg = layer\n            matrix_source = f\"layers['{layer}']\"\n        elif layer == \"counts\":\n            matrix = adata.X\n            layer_arg = None\n            matrix_source = \"X (counts layer absent)\"\n        else:\n            raise ValueError(f\"layer '{layer}' is not present in the reference h5ad\")\n    else:\n        matrix = adata.X\n        layer_arg = None\n        matrix_source = \"X\"\n    vals = matrix.data if sparse.issparse(matrix) else np.asarray(matrix[: min(100, matrix.shape[0]), :]).ravel()\n    vals = np.asarray(vals, dtype=float).copy()\n    vals = vals[np.isfinite(vals)]\n    if vals.size == 0 or float(np.min(vals)) < 0:\n        raise ValueError(f\"{matrix_source} is empty or negative; cell2location requires non-negative raw counts\")\n    nonint = float(np.mean(np.abs(vals - np.round(vals)) > 1e-6))\n    if nonint > 0.05:\n        raise ValueError(\n            f\"{matrix_source} appears non-integer ({nonint:.1%} fractional values); \"\n            \"use raw counts, not log-normalized/scaled expression\"\n        )\n    progress(15, \"registering reference model\")\n    RegressionModel.setup_anndata(\n        adata,\n        layer=layer_arg,\n        batch_key=batch_key or None,\n        labels_key=labels_key,\n    )\n    model = RegressionModel(adata)\n    progress(25, f\"training reference for {int(max_epochs)} epochs on {accelerator}\")\n    model.train(\n        max_epochs=int(max_epochs),\n        batch_size=int(batch_size),\n        lr=float(learning_rate),\n        accelerator=accelerator,\n    )\n    progress(75, \"exporting posterior signatures\")\n    adata = model.export_posterior(\n        adata,\n        sample_kwargs={\"num_samples\": int(num_samples), \"batch_size\": int(batch_size)},\n    )\n    factor_names = [str(x) for x in model.factor_names_]\n    key = \"means_per_cluster_mu_fg\"\n    if key in adata.varm:\n        signatures = adata.varm[key].copy()\n    else:\n        expected = [f\"means_per_cluster_mu_fg_{x}\" for x in factor_names]\n        missing = [c for c in expected if c not in adata.var.columns]\n        if missing:\n            raise ValueError(f\"trained reference lacks expected signature columns (first missing: {missing[:3]})\")\n        signatures = adata.var[expected].copy()\n    if signatures.shape[1] != len(factor_names):\n        raise ValueError(f\"signature column count {signatures.shape[1]} != number of cell types {len(factor_names)}\")\n    signatures.columns = factor_names\n    signatures.index = adata.var_names.astype(str)\n    progress(85, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(work_dir, out_file)\n    csv_path = out_signatures_csv if os.path.isabs(out_signatures_csv) else os.path.join(work_dir, out_signatures_csv)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    signatures.to_csv(csv_path, index_label=\"gene\")\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(out_path)\n    summary = {\n        \"labels_key\": labels_key,\n        \"batch_key\": batch_key or None,\n        \"matrix_source\": matrix_source,\n        \"n_input_cells\": int(len(labels_as_str)),\n        \"n_cells_trained\": int(adata.n_obs),\n        \"dropped_types_below_min_cells\": dropped,\n        \"n_cell_types\": int(len(factor_names)),\n        \"cell_types\": factor_names,\n        \"n_genes\": int(adata.n_vars),\n        \"max_epochs\": int(max_epochs),\n        \"accelerator\": accelerator,\n    }\n    progress(100, \"done\")\n    result = {\n        \"h5ad\": out_path,\n        \"signatures_csv\": csv_path,\n        \"n_cell_types\": int(len(factor_names)),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "cell2location_train_reference",
+        "labels_key": "cell_type",
+        "layer": "",
+        "min_cells_per_type": 30,
+        "max_epochs": 10,
+        "batch_size": 64,
+        "accelerator": "cpu",
+        "out_signatures_csv": "~/workspace/results/T0999/cell2location_train_reference.csv",
+        "out_file": "~/workspace/results/T0999/cell2location_train_reference.txt"
+      },
+      "desc": "Cell2location: Train Reference \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Cell2location: Train Reference",
+      "origin": "custom:node_dc0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "sc_h5ad",
+          "name": "sc_h5ad",
+          "dtype": "file",
+          "description": "raw-count single-cell/reference .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "labels_key",
+          "name": "labels_key",
+          "dtype": "string",
+          "description": "obs column containing cell-type labels",
+          "role": "param"
+        },
+        {
+          "id": "batch_key",
+          "name": "batch_key",
+          "dtype": "string",
+          "description": "optional obs column of technical batches",
+          "role": "param"
+        },
+        {
+          "id": "layer",
+          "name": "layer",
+          "dtype": "string",
+          "description": "count layer; 'counts' falls back to X only when absent",
+          "role": "param"
+        },
+        {
+          "id": "min_cells_per_type",
+          "name": "min_cells_per_type",
+          "dtype": "int",
+          "description": "drop label classes smaller than this; >=20 recommended for real references",
+          "role": "param"
+        },
+        {
+          "id": "max_epochs",
+          "name": "max_epochs",
+          "dtype": "int",
+          "description": "reference regression training epochs",
+          "role": "param"
+        },
+        {
+          "id": "batch_size",
+          "name": "batch_size",
+          "dtype": "int",
+          "description": "training and posterior minibatch size",
+          "role": "param"
+        },
+        {
+          "id": "learning_rate",
+          "name": "learning_rate",
+          "dtype": "float",
+          "description": "ClippedAdam learning rate",
+          "role": "param"
+        },
+        {
+          "id": "num_samples",
+          "name": "num_samples",
+          "dtype": "int",
+          "description": "posterior samples for mean export",
+          "role": "param"
+        },
+        {
+          "id": "accelerator",
+          "name": "accelerator",
+          "dtype": "string",
+          "description": "cpu, gpu, or accelerator string understood by scvi-tools",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination reference .h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_signatures_csv",
+          "name": "out_signatures_csv",
+          "dtype": "file",
+          "description": "destination genes x cell-types signature CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "reference h5ad with posterior in varm/uns"
+        },
+        {
+          "id": "signatures_csv",
+          "name": "signatures_csv",
+          "dtype": "file",
+          "description": "genes x cell-types mean reference signatures"
+        },
+        {
+          "id": "n_cell_types",
+          "name": "n_cell_types",
+          "dtype": "int",
+          "description": "reference cell types retained"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes in reference signatures"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "training provenance, dropped types, and matrix source"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      }
+    },
+    {
+      "id": "cell2location_spatial_mappin",
+      "ref": "custom:node_dc0002",
+      "title": "Cell2location: Spatial Mapping",
+      "params": {
+        "code": "def cell2location_spatial_mapping(spatial_h5ad=\"\", signatures_csv=\"\", batch_key=\"\", layer=\"counts\", n_cells_per_location=30.0, detection_alpha=200.0, detection_mean_correction=1.0, min_shared_genes=10, max_epochs=1000, batch_size=0, learning_rate=0.002, num_samples=100, posterior_batch_size=2048, accelerator=\"cpu\", out_file=\"cell2location_spatial.h5ad\", out_abundance_csv=\"cell2location_abundance.csv\", out_proportions_csv=\"cell2location_proportions.csv\", out_uncertainty_csv=\"cell2location_q05.csv\"):\n    \"\"\"Map reference cell types into spatial locations with the cell2location Bayesian model.\n    Both inputs must be raw counts; the node intersects genes in spatial-var order, reports the shared-gene count, exports mean abundance, q05 posterior abundance, row-normalized proportions, dominant type, and dominant share. Multiple sections should be fit jointly with batch_key set.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    from scipy import sparse\n    from cell2location.models import Cell2location\n\n    if not spatial_h5ad or not os.path.isfile(spatial_h5ad):\n        raise ValueError(f\"spatial_h5ad is not a file: {spatial_h5ad}\")\n    if not signatures_csv or not os.path.isfile(signatures_csv):\n        raise ValueError(f\"signatures_csv is not a file: {signatures_csv}\")\n    if float(n_cells_per_location) <= 0:\n        raise ValueError(\"n_cells_per_location must be > 0; estimate it from histology/spot size\")\n    if float(detection_alpha) <= 0:\n        raise ValueError(\"detection_alpha must be > 0; 20 for uneven sensitivity, 200 for even sensitivity\")\n    if float(detection_mean_correction) <= 0:\n        raise ValueError(\"detection_mean_correction must be > 0\")\n    if int(min_shared_genes) < 1:\n        raise ValueError(\"min_shared_genes must be >= 1\")\n    if int(max_epochs) < 1:\n        raise ValueError(\"max_epochs must be >= 1\")\n    if int(batch_size) < 0:\n        raise ValueError(\"batch_size must be >= 0; 0 means full data\")\n    if int(num_samples) < 1:\n        raise ValueError(\"num_samples must be >= 1\")\n    if int(posterior_batch_size) < 1:\n        raise ValueError(\"posterior_batch_size must be >= 1\")\n    progress(5, \"loading spatial data and signatures\")\n    adata = sc.read_h5ad(spatial_h5ad)\n    adata.obs_names = adata.obs_names.astype(str)  # normalize nullable StringDtype index from anndata 0.11\n    adata.var_names = adata.var_names.astype(str)\n    if batch_key and batch_key not in adata.obs.columns:\n        raise ValueError(f\"batch_key '{batch_key}' is not an obs column (have {list(adata.obs.columns)})\")\n    if batch_key:\n        adata.obs[batch_key] = adata.obs[batch_key].astype(\"category\")\n    sig = pd.read_csv(signatures_csv, index_col=0)\n    if sig.shape[0] == 0 or sig.shape[1] < 2:\n        raise ValueError(\"signatures_csv must have genes in rows and at least two cell-type columns\")\n    sig.index = sig.index.astype(str)\n    if bool(sig.index.duplicated().any()):\n        raise ValueError(\"signatures_csv contains duplicate gene rows\")\n    sig = sig.apply(pd.to_numeric, errors=\"coerce\")\n    if bool(sig.isna().any().any()):\n        raise ValueError(\"signatures_csv contains non-numeric or missing values\")\n    if float(sig.min().min()) < 0:\n        raise ValueError(\"signatures_csv contains negative expression values\")\n    adata.var_names_make_unique()\n    shared = [g for g in adata.var_names.astype(str) if g in set(sig.index)]\n    if len(shared) < int(min_shared_genes):\n        raise ValueError(\n            f\"only {len(shared)} shared genes between spatial data and reference signatures \"\n            f\"(min_shared_genes={int(min_shared_genes)}); check symbols vs Ensembl IDs\"\n        )\n    progress(15, f\"preparing {len(shared)} shared genes\")\n    sp_fit = adata[:, shared].copy()\n    sig_fit = sig.loc[shared].copy()\n    if layer:\n        if layer in sp_fit.layers:\n            matrix = sp_fit.layers[layer]\n            layer_arg = layer\n            matrix_source = f\"layers['{layer}']\"\n        elif layer == \"counts\":\n            matrix = sp_fit.X\n            layer_arg = None\n            matrix_source = \"X (counts layer absent)\"\n        else:\n            raise ValueError(f\"layer '{layer}' is not present in the spatial h5ad\")\n    else:\n        matrix = sp_fit.X\n        layer_arg = None\n        matrix_source = \"X\"\n    vals = matrix.data if sparse.issparse(matrix) else np.asarray(matrix[: min(100, matrix.shape[0]), :]).ravel()\n    vals = np.asarray(vals, dtype=float).copy()\n    vals = vals[np.isfinite(vals)]\n    if vals.size == 0 or float(np.min(vals)) < 0:\n        raise ValueError(f\"{matrix_source} is empty or negative; cell2location requires raw non-negative counts\")\n    nonint = float(np.mean(np.abs(vals - np.round(vals)) > 1e-6))\n    if nonint > 0.05:\n        raise ValueError(\n            f\"{matrix_source} appears non-integer ({nonint:.1%} fractional values); \"\n            \"use raw counts, not log-normalized/scaled expression\"\n        )\n    progress(20, \"registering spatial model\")\n    Cell2location.setup_anndata(sp_fit, layer=layer_arg, batch_key=batch_key or None)\n    model = Cell2location(\n        sp_fit,\n        cell_state_df=sig_fit,\n        N_cells_per_location=float(n_cells_per_location),\n        detection_alpha=float(detection_alpha),\n        detection_mean_correction=float(detection_mean_correction),\n    )\n    progress(30, f\"training spatial mapping for {int(max_epochs)} epochs on {accelerator}\")\n    train_batch = int(batch_size) if int(batch_size) > 0 else None\n    model.train(\n        max_epochs=int(max_epochs),\n        batch_size=train_batch,\n        lr=float(learning_rate),\n        accelerator=accelerator,\n    )\n    progress(75, \"exporting posterior abundance\")\n    sample_kwargs = {\"num_samples\": int(num_samples), \"batch_size\": int(posterior_batch_size)}\n    sp_fit = model.export_posterior(sp_fit, sample_kwargs=sample_kwargs)\n    factor_names = [str(x) for x in model.factor_names_]\n    mean_key = \"means_cell_abundance_w_sf\"\n    q05_key = \"q05_cell_abundance_w_sf\"\n    if mean_key in sp_fit.obsm:\n        mean_df = sp_fit.obsm[mean_key].copy()\n    else:\n        cols = [c for c in sp_fit.obs.columns if str(c).startswith(\"meanscell_abundance_w_sf_\")]\n        mean_df = sp_fit.obs[cols].copy()\n    if q05_key in sp_fit.obsm:\n        q05_df = sp_fit.obsm[q05_key].copy()\n    else:\n        cols = [c for c in sp_fit.obs.columns if str(c).startswith(\"q05cell_abundance_w_sf_\")]\n        q05_df = sp_fit.obs[cols].copy()\n    if mean_df.shape[1] != len(factor_names) or q05_df.shape[1] != len(factor_names):\n        raise ValueError(\n            f\"posterior export shape mismatch: means {mean_df.shape}, q05 {q05_df.shape}, \"\n            f\"expected {len(factor_names)} cell types\"\n        )\n    mean_df.columns = factor_names\n    q05_df.columns = factor_names\n    mean_df.index = adata.obs_names.astype(str)\n    q05_df.index = adata.obs_names.astype(str)\n    row_sum = mean_df.sum(axis=1).replace(0.0, np.nan)\n    prop_df = mean_df.div(row_sum, axis=0).fillna(0.0)\n    dominant_type = prop_df.idxmax(axis=1).astype(str)\n    dominant_share = prop_df.max(axis=1).astype(float)\n    adata.obsm[\"cell2location_abundance\"] = mean_df.copy()\n    adata.obsm[\"cell2location_q05\"] = q05_df.copy()\n    adata.obsm[\"cell2location_proportions\"] = prop_df.copy()\n    adata.obs[\"cell2location_dominant_type\"] = dominant_type\n    adata.obs[\"cell2location_dominant_share\"] = dominant_share\n    progress(85, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(work_dir, out_file)\n    a_path = out_abundance_csv if os.path.isabs(out_abundance_csv) else os.path.join(work_dir, out_abundance_csv)\n    p_path = out_proportions_csv if os.path.isabs(out_proportions_csv) else os.path.join(work_dir, out_proportions_csv)\n    u_path = out_uncertainty_csv if os.path.isabs(out_uncertainty_csv) else os.path.join(work_dir, out_uncertainty_csv)\n    for p in (out_path, a_path, p_path, u_path):\n        os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)\n    mean_df.to_csv(a_path, index_label=\"spot\")\n    prop_df.to_csv(p_path, index_label=\"spot\")\n    q05_df.to_csv(u_path, index_label=\"spot\")\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(out_path)\n    detection_mean = getattr(model, \"detection_mean_\", None)\n    try:\n        detection_mean_out = float(np.asarray(detection_mean).mean())\n    except Exception:\n        detection_mean_out = None\n    summary = {\n        \"n_spots\": int(adata.n_obs),\n        \"n_shared_genes\": int(len(shared)),\n        \"shared_gene_fraction_of_spatial\": float(len(shared) / max(int(adata.n_vars), 1)),\n        \"n_cell_types\": int(len(factor_names)),\n        \"cell_types\": factor_names,\n        \"batch_key\": batch_key or None,\n        \"matrix_source\": matrix_source,\n        \"N_cells_per_location\": float(n_cells_per_location),\n        \"detection_alpha\": float(detection_alpha),\n        \"detection_mean\": detection_mean_out,\n        \"max_epochs\": int(max_epochs),\n        \"accelerator\": accelerator,\n        \"warning\": \"proportions are posterior model estimates; compare compositions, do not treat dominant type as a single-cell label\",\n    }\n    progress(100, \"done\")\n    result = {\n        \"h5ad\": out_path,\n        \"abundance_csv\": a_path,\n        \"proportions_csv\": p_path,\n        \"uncertainty_csv\": u_path,\n        \"n_shared_genes\": int(len(shared)),\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "cell2location_spatial_mapping",
+        "layer": "",
+        "n_cells_per_location": 30,
+        "max_epochs": 10,
+        "batch_size": 64,
+        "accelerator": "cpu",
+        "out_abundance_csv": "~/workspace/results/T0999/cell2location_spatial_mapping.csv",
+        "out_uncertainty_csv": "~/workspace/results/T0999/cell2location_spatial_mapping.csv",
+        "out_file": "~/workspace/results/T0999/cell2location_spatial_mapping.txt",
+        "out_proportions_csv": "~/workspace/results/T0999/cell2location_spatial_mapping.csv"
+      },
+      "desc": "Cell2location: Spatial Mapping \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Cell2location: Spatial Mapping",
+      "origin": "custom:node_dc0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "spatial_h5ad",
+          "name": "spatial_h5ad",
+          "dtype": "file",
+          "description": "raw-count spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "signatures_csv",
+          "name": "signatures_csv",
+          "dtype": "file",
+          "description": "genes x cell-types reference signatures CSV",
+          "role": "data"
+        },
+        {
+          "id": "batch_key",
+          "name": "batch_key",
+          "dtype": "string",
+          "description": "optional section/batch column; multiple sections should be fit jointly",
+          "role": "param"
+        },
+        {
+          "id": "layer",
+          "name": "layer",
+          "dtype": "string",
+          "description": "count layer; 'counts' falls back to X only when absent",
+          "role": "param"
+        },
+        {
+          "id": "n_cells_per_location",
+          "name": "n_cells_per_location",
+          "dtype": "float",
+          "description": "expected cells per spot prior from histology/platform",
+          "role": "param"
+        },
+        {
+          "id": "detection_alpha",
+          "name": "detection_alpha",
+          "dtype": "float",
+          "description": "detection sensitivity prior; 20 uneven, 200 even",
+          "role": "param"
+        },
+        {
+          "id": "detection_mean_correction",
+          "name": "detection_mean_correction",
+          "dtype": "float",
+          "description": "multiplicative correction to inferred detection mean",
+          "role": "param"
+        },
+        {
+          "id": "min_shared_genes",
+          "name": "min_shared_genes",
+          "dtype": "int",
+          "description": "minimum overlapping genes required",
+          "role": "param"
+        },
+        {
+          "id": "max_epochs",
+          "name": "max_epochs",
+          "dtype": "int",
+          "description": "spatial model training epochs",
+          "role": "param"
+        },
+        {
+          "id": "batch_size",
+          "name": "batch_size",
+          "dtype": "int",
+          "description": "training minibatch size; 0 means full data",
+          "role": "param"
+        },
+        {
+          "id": "learning_rate",
+          "name": "learning_rate",
+          "dtype": "float",
+          "description": "ClippedAdam learning rate",
+          "role": "param"
+        },
+        {
+          "id": "num_samples",
+          "name": "num_samples",
+          "dtype": "int",
+          "description": "posterior samples",
+          "role": "param"
+        },
+        {
+          "id": "posterior_batch_size",
+          "name": "posterior_batch_size",
+          "dtype": "int",
+          "description": "posterior sampling batch size",
+          "role": "param"
+        },
+        {
+          "id": "accelerator",
+          "name": "accelerator",
+          "dtype": "string",
+          "description": "cpu, gpu, or scvi accelerator string",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination spatial .h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_abundance_csv",
+          "name": "out_abundance_csv",
+          "dtype": "file",
+          "description": "destination mean abundance CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_proportions_csv",
+          "name": "out_proportions_csv",
+          "dtype": "file",
+          "description": "destination proportion CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_uncertainty_csv",
+          "name": "out_uncertainty_csv",
+          "dtype": "file",
+          "description": "destination q05 posterior abundance CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "spatial h5ad with abundances/proportions in obsm and dominant type in obs"
+        },
+        {
+          "id": "abundance_csv",
+          "name": "abundance_csv",
+          "dtype": "file",
+          "description": "mean posterior abundance per spot x cell type"
+        },
+        {
+          "id": "proportions_csv",
+          "name": "proportions_csv",
+          "dtype": "file",
+          "description": "row-normalized composition per spot"
+        },
+        {
+          "id": "uncertainty_csv",
+          "name": "uncertainty_csv",
+          "dtype": "file",
+          "description": "5% posterior quantile abundance per spot"
+        },
+        {
+          "id": "n_shared_genes",
+          "name": "n_shared_genes",
+          "dtype": "int",
+          "description": "genes shared between spatial data and signatures"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "model priors, gene overlap, and interpretive warning"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 0
+      }
+    },
+    {
+      "id": "squidpy_build_spatial_graph",
+      "ref": "custom:node_sq0001",
+      "title": "Squidpy: Build Spatial Graph",
+      "params": {
+        "code": "def squidpy_build_spatial_graph(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", library_key=\"\", coord_type=\"generic\", n_neighs=6, radius=0.0, delaunay=False, n_rings=1, set_diag=False, key_added=\"spatial\", out_file=\"spatial_graph.h5ad\", out_graph_csv=\"spatial_graph_summary.csv\"):\n    \"\"\"Build a squidpy spatial neighbor graph from obsm coordinates or an external coordinate CSV.\n    Visium-style sections should use coord_type='grid' with n_rings=1; imaging/data without a grid should use generic kNN, radius, or Delaunay mode. The output h5ad carries obsp connectivities/distances required by every downstream spatial-statistics node.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n    from scipy.sparse import issparse\n    from scipy.sparse.csgraph import connected_components\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if coord_type not in (\"generic\", \"grid\"):\n        raise ValueError(\"coord_type must be 'generic' or 'grid'\")\n    if int(n_neighs) < 1:\n        raise ValueError(\"n_neighs must be >= 1\")\n    if float(radius) < 0:\n        raise ValueError(\"radius must be >= 0; use 0 to disable radius mode\")\n    if int(n_rings) < 1:\n        raise ValueError(\"n_rings must be >= 1\")\n    if not key_added:\n        raise ValueError(\"key_added must not be empty\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    if library_key:\n        if library_key not in adata.obs.columns:\n            raise ValueError(f\"library_key '{library_key}' is not an obs column (have {list(adata.obs.columns)})\")\n        if not isinstance(adata.obs[library_key].dtype, pd.CategoricalDtype):\n            adata.obs[library_key] = adata.obs[library_key].astype(\"category\")\n    progress(25, \"building spatial graph\")\n    radius_arg = float(radius) if float(radius) > 0 else None\n    sq.gr.spatial_neighbors(\n        adata,\n        spatial_key=spatial_key,\n        library_key=library_key or None,\n        coord_type=coord_type,\n        n_neighs=int(n_neighs),\n        radius=radius_arg,\n        delaunay=bool(delaunay),\n        n_rings=int(n_rings),\n        set_diag=bool(set_diag),\n        key_added=key_added,\n    )\n    conn_key = key_added if key_added.endswith(\"_connectivities\") else f\"{key_added}_connectivities\"\n    dist_key = key_added if key_added.endswith(\"_distances\") else f\"{key_added}_distances\"\n    if conn_key not in adata.obsp:\n        raise ValueError(f\"squidpy did not create expected graph obsp['{conn_key}']\")\n    conn = adata.obsp[conn_key]\n    n_edges = int(conn.nnz) if issparse(conn) else int(np.count_nonzero(conn))\n    mean_degree = float(n_edges / max(int(adata.n_obs), 1))\n    try:\n        n_components, labels = connected_components(conn, directed=False, return_labels=True)\n        largest_component = int(np.bincount(labels).max()) if len(labels) else 0\n        n_components = int(n_components)\n    except Exception:\n        n_components = -1\n        largest_component = -1\n    progress(75, \"writing outputs\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    out_path = out_file if os.path.isabs(out_file) else os.path.join(work_dir, out_file)\n    csv_path = out_graph_csv if os.path.isabs(out_graph_csv) else os.path.join(work_dir, out_graph_csv)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    summary = {\n        \"n_obs\": int(adata.n_obs),\n        \"coord_source\": coord_source,\n        \"coord_type\": coord_type,\n        \"library_key\": library_key or None,\n        \"connectivities_key\": conn_key,\n        \"distances_key\": dist_key,\n        \"n_edges_directed\": n_edges,\n        \"mean_degree\": mean_degree,\n        \"n_components\": n_components,\n        \"largest_component_obs\": largest_component,\n    }\n    pd.DataFrame([summary]).to_csv(csv_path, index=False)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(out_path)\n    progress(100, \"done\")\n    result = {\n        \"h5ad\": out_path,\n        \"graph_csv\": csv_path,\n        \"n_edges\": n_edges,\n        \"mean_degree\": mean_degree,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_build_spatial_graph",
+        "coord_type": "generic",
+        "n_neighs": 6,
+        "spatial_key": "spatial",
+        "key_added": "spatial",
+        "out_graph_csv": "~/workspace/results/T0999/squidpy_build_spatial_graph.csv",
+        "out_file": "~/workspace/results/T0999/squidpy_build_spatial_graph.txt"
+      },
+      "desc": "Squidpy: Build Spatial Graph \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Squidpy: Build Spatial Graph",
+      "origin": "custom:node_sq0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "input .h5ad with observations to connect",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional CSV with cell/barcode/spot id plus x,y columns; row-order accepted only when no id column exists",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm key holding spatial coordinates",
+          "role": "param"
+        },
+        {
+          "id": "library_key",
+          "name": "library_key",
+          "dtype": "string",
+          "description": "optional categorical obs column of sections/libraries; graphs never connect across libraries",
+          "role": "param"
+        },
+        {
+          "id": "coord_type",
+          "name": "coord_type",
+          "dtype": "string",
+          "description": "'grid' for Visium-like grids or 'generic' for imaging/irregular coordinates",
+          "role": "param"
+        },
+        {
+          "id": "n_neighs",
+          "name": "n_neighs",
+          "dtype": "int",
+          "description": "neighbors per observation in grid/kNN mode",
+          "role": "param"
+        },
+        {
+          "id": "radius",
+          "name": "radius",
+          "dtype": "float",
+          "description": "generic-mode radius in coordinate units; 0 disables radius mode",
+          "role": "param"
+        },
+        {
+          "id": "delaunay",
+          "name": "delaunay",
+          "dtype": "bool",
+          "description": "use Delaunay triangulation in generic mode",
+          "role": "param"
+        },
+        {
+          "id": "n_rings",
+          "name": "n_rings",
+          "dtype": "int",
+          "description": "number of neighbor rings for grid mode",
+          "role": "param"
+        },
+        {
+          "id": "set_diag",
+          "name": "set_diag",
+          "dtype": "bool",
+          "description": "set connectivities diagonal to 1",
+          "role": "param"
+        },
+        {
+          "id": "key_added",
+          "name": "key_added",
+          "dtype": "string",
+          "description": "base key for spatial_connectivities/distances",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        },
+        {
+          "id": "out_graph_csv",
+          "name": "out_graph_csv",
+          "dtype": "file",
+          "description": "destination graph summary CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad carrying the spatial graph"
+        },
+        {
+          "id": "graph_csv",
+          "name": "graph_csv",
+          "dtype": "file",
+          "description": "one-row graph summary CSV"
+        },
+        {
+          "id": "n_edges",
+          "name": "n_edges",
+          "dtype": "int",
+          "description": "directed non-zero graph edges"
+        },
+        {
+          "id": "mean_degree",
+          "name": "mean_degree",
+          "dtype": "float",
+          "description": "mean directed degree"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "graph construction provenance and connectivity metrics"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2400,
+        "y": 0
+      }
+    },
+    {
+      "id": "graphst_identify_domains",
+      "ref": "custom:node_sd0002",
+      "title": "GraphST: Identify Domains",
+      "params": {
+        "code": "def graphst_identify_domains(matrix=\"\", n_clusters=3, epochs=50, dim_output=32, cluster_method=\"leiden\", use_gpu=False, refinement=False, random_state=41, out_h5ad=\"graphst_domains.h5ad\", out_csv=\"graphst_domains.csv\"):\n    \"\"\"Train GraphST contrastive graph embeddings and cluster them into spatial domains.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    if not matrix or not os.path.isfile(matrix):\n        raise ValueError(f\"matrix is not a file: {matrix}\")\n    if int(n_clusters)<2 or int(epochs)<5 or int(dim_output)<20:\n        raise ValueError('n_clusters>=2, epochs>=5 and dim_output>=20 are required (GraphST clustering PCA is fixed at 20 components)')\n    try:\n        import torch\n    except Exception as e:\n        raise ValueError('GraphST requires torch; install spatial-domains environment first') from e\n    if use_gpu and not torch.cuda.is_available():\n        raise ValueError('use_gpu=True but CUDA is unavailable; rerun on CPU or provision a GPU')\n    import scanpy as sc\n    import anndata as admod\n    def _load_matrix(path, x_col, y_col, spatial_key):\n        import os\n        import numpy as np\n        import pandas as pd\n        import scanpy as sc\n        lower=path.lower()\n        if lower.endswith('.h5ad'):\n            ad=sc.read_h5ad(path)\n            if spatial_key not in ad.obsm:\n                raise ValueError(f\"h5ad lacks obsm['{spatial_key}'] spatial coordinates\")\n            ad.obsm['spatial']=np.asarray(ad.obsm[spatial_key],dtype=float).copy()\n            return ad\n        df=pd.read_csv(path)\n        if x_col not in df.columns or y_col not in df.columns:\n            raise ValueError(f\"CSV must contain coordinate columns {x_col!r} and {y_col!r}\")\n        idcol='cell_id' if 'cell_id' in df.columns else df.columns[0]\n        feat=[c for c in df.columns if c not in (idcol,x_col,y_col) and pd.api.types.is_numeric_dtype(df[c])]\n        if len(feat) < 2:\n            raise ValueError('CSV needs at least two numeric feature columns besides coordinates')\n        import anndata as admod\n        X=df[feat].to_numpy(dtype=float).copy()\n        import numpy as _np0\n        X=_np0.nan_to_num(X,nan=0.0,posinf=0.0,neginf=0.0)\n        ad=admod.AnnData(X=X)\n        ad.obs_names=df[idcol].astype(str).tolist()\n        ad.var_names=feat\n        ad.obs['x']=df[x_col].astype(float).to_numpy().copy()\n        ad.obs['y']=df[y_col].astype(float).to_numpy().copy()\n        ad.obsm['spatial']=df[[x_col,y_col]].to_numpy(dtype=float).copy()\n        return ad\n    ad=_load_matrix(matrix,'x','y','spatial')\n    if ad.n_obs < 21:\n        raise ValueError('GraphST clustering uses PCA(n_components=20); provide at least 21 spots/cells')\n    progress(15,'preparing raw count features')\n    if 'counts' in ad.layers:\n        ad.X=ad.layers['counts'].copy()\n    if ad.n_vars < 3000:\n        pass  # raw counts flow to GraphST; its internal seurat_v3 HVG+normalize is upstream-correct\n        import numpy as _npv\n        _xv = ad.X.toarray() if hasattr(ad.X,'toarray') else ad.X\n        _gv = _npv.var(_xv,axis=0)\n        _keep = _gv > 0\n        if _keep.sum() >= 2:\n            ad = ad[:,_keep].copy()  # zerovar-drop: degenerate genes NaN-out GraphST internal scaling\n    progress(25,'training GraphST embedding')\n    from GraphST.GraphST import GraphST as _GraphSTModel\n    from GraphST.utils import clustering as _graphst_clustering\n    device=torch.device('cuda' if use_gpu else 'cpu')\n    model=_GraphSTModel(ad,device=device,epochs=int(epochs),dim_input=min(3000,int(ad.n_vars)),dim_output=int(dim_output),random_seed=int(random_state),datatype='10X')\n    trained=model.train()\n    if 'emb' not in trained.obsm:\n        raise RuntimeError('GraphST training did not produce obsm[\\'emb\\']')\n    progress(70,'clustering embedding')\n    method=str(cluster_method).lower()\n    if method not in ('leiden','louvain','mclust'):\n        raise ValueError('cluster_method must be leiden, louvain, or mclust')\n    if method == 'mclust':\n        try:\n            import rpy2.robjects as _ro\n        except Exception as e:\n            raise ValueError('mclust clustering requires R + mclust + rpy2; use leiden in CPU-only environments') from e\n    _graphst_clustering(trained,n_clusters=int(n_clusters),key='emb',method=method,start=0.05,end=3.0,increment=0.01,refinement=bool(refinement),radius=5)\n    if 'domain' not in trained.obs:\n        raise RuntimeError('GraphST clustering did not write obs[\\'domain\\']')\n    trained.obs['graphst_domain']=trained.obs['domain'].astype(str).astype('category')\n    out=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_h5ad) if not os.path.isabs(out_h5ad) else out_h5ad\n    outcsv=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_csv) if not os.path.isabs(out_csv) else out_csv\n    for p in (out,outcsv): os.makedirs(os.path.dirname(os.path.abspath(p)),exist_ok=True)\n    coords=np.asarray(trained.obsm['spatial'],dtype=float)\n    tab=pd.DataFrame({'cell':trained.obs_names.astype(str),'x':coords[:,0],'y':coords[:,1],'graphst_domain':trained.obs['graphst_domain'].astype(str)})\n    tab.to_csv(outcsv,index=False)\n    import anndata as _ad_w\n    getattr(_ad_w, \"settings\", None) and setattr(_ad_w.settings, \"allow_write_nullable_strings\", True)\n    trained.write(out)\n    counts=tab['graphst_domain'].value_counts().to_dict()\n    result={'out_h5ad':os.path.abspath(out),'out_csv':os.path.abspath(outcsv),'n_domains':int(len(counts)),'summary':{'engine':'GraphST','domain_counts':counts,'cluster_method':method,'device':str(device),'epochs':int(epochs)}}\n    print(result)\n    return result\n",
+        "function_name": "graphst_identify_domains",
+        "n_clusters": 6,
+        "epochs": 50,
+        "use_gpu": false,
+        "out_csv": "~/workspace/results/T0999/graphst_identify_domains.csv",
+        "out_h5ad": "~/workspace/results/T0999/graphst_identify_domains.txt"
+      },
+      "desc": "GraphST: Identify Domains \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "GraphST: Identify Domains",
+      "origin": "custom:node_sd0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "matrix",
+          "name": "matrix",
+          "dtype": "file",
+          "description": "h5ad with obsm spatial or CSV with cell_id,x,y,features",
+          "role": "data"
+        },
+        {
+          "id": "n_clusters",
+          "name": "n_clusters",
+          "dtype": "int",
+          "description": "target number of spatial domains",
+          "role": "param"
+        },
+        {
+          "id": "epochs",
+          "name": "epochs",
+          "dtype": "int",
+          "description": "training epochs",
+          "role": "param"
+        },
+        {
+          "id": "dim_output",
+          "name": "dim_output",
+          "dtype": "int",
+          "description": "embedding dimension",
+          "role": "param"
+        },
+        {
+          "id": "cluster_method",
+          "name": "cluster_method",
+          "dtype": "string",
+          "description": "leiden, louvain, or mclust",
+          "role": "param"
+        },
+        {
+          "id": "use_gpu",
+          "name": "use_gpu",
+          "dtype": "bool",
+          "description": "use CUDA GPU when available",
+          "role": "param"
+        },
+        {
+          "id": "refinement",
+          "name": "refinement",
+          "dtype": "bool",
+          "description": "spatially refine labels",
+          "role": "param"
+        },
+        {
+          "id": "random_state",
+          "name": "random_state",
+          "dtype": "int",
+          "description": "random seed",
+          "role": "param"
+        },
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination domain CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_h5ad",
+          "name": "out_h5ad",
+          "dtype": "file",
+          "description": "h5ad with graphst_domain and emb"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "per-spot domains CSV"
+        },
+        {
+          "id": "n_domains",
+          "name": "n_domains",
+          "dtype": "int",
+          "description": "observed domain count"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "method provenance and counts"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "ad",
+          "name": "ad",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 268
+      }
+    },
+    {
+      "id": "squidpy_ligand_receptor_anal",
+      "ref": "custom:node_sq0005",
+      "title": "Squidpy: Ligand-Receptor Analysis (ligrec)",
+      "params": {
+        "code": "def squidpy_ligrec(h5ad=\"\", interactions_csv=\"\", cluster_key=\"leiden\", threshold=0.01, n_perms=100, corr_method=\"\", use_raw=True, random_state=0, n_jobs=1, out_csv=\"ligrec_results.csv\"):\n    \"\"\"Run squidpy's CellPhoneDB-style ligand-receptor permutation test.\n    Supplying interactions_csv with source,target columns keeps the run offline; when omitted squidpy queries OmniPath. Results are flattened to one row per interaction and ordered cluster pair.\"\"\"\n    import os\n    import inspect\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if not (0.0 <= float(threshold) <= 1.0):\n        raise ValueError(\"threshold must be a fraction in [0, 1]\")\n    if int(n_perms) < 1:\n        raise ValueError(\"n_perms must be >= 1\")\n    if int(n_jobs) < 1:\n        raise ValueError(\"n_jobs must be >= 1\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    adata.obs_names = adata.obs_names.astype(str)  # normalize nullable StringDtype index\n    adata.var_names = adata.var_names.astype(str)\n    if cluster_key not in adata.obs.columns:\n        raise ValueError(f\"cluster_key '{cluster_key}' is not an obs column (have {list(adata.obs.columns)})\")\n    if not isinstance(adata.obs[cluster_key].dtype, pd.CategoricalDtype):\n        adata.obs[cluster_key] = adata.obs[cluster_key].astype(\"category\")\n    if len(adata.obs[cluster_key].cat.categories) < 2:\n        raise ValueError(f\"cluster_key '{cluster_key}' needs at least two categories\")\n    if bool(use_raw) and adata.raw is None:\n        raise ValueError(\"use_raw=True but h5ad has no .raw; set use_raw=False or provide raw expression\")\n    interactions = None\n    interaction_source = \"omnipath download\"\n    if interactions_csv:\n        if not os.path.isfile(interactions_csv):\n            raise ValueError(f\"interactions_csv is not a file: {interactions_csv}\")\n        interactions = pd.read_csv(interactions_csv)\n        ren = {}\n        if \"source\" not in interactions.columns and \"ligand\" in interactions.columns:\n            ren[\"ligand\"] = \"source\"\n        if \"target\" not in interactions.columns and \"receptor\" in interactions.columns:\n            ren[\"receptor\"] = \"target\"\n        if ren:\n            interactions = interactions.rename(columns=ren)\n        if \"source\" not in interactions.columns or \"target\" not in interactions.columns:\n            raise ValueError(\"interactions_csv must contain source,target columns (or ligand,receptor)\")\n        interactions = interactions.dropna(subset=[\"source\", \"target\"])\n        if len(interactions) == 0:\n            raise ValueError(\"interactions_csv contains no non-empty source,target rows\")\n        interaction_source = interactions_csv\n    progress(25, \"running ligrec permutation test\")\n    kwargs = dict(\n        cluster_key=cluster_key,\n        interactions=interactions,\n        complex_policy=\"min\",\n        threshold=float(threshold),\n        corr_method=corr_method or None,\n        corr_axis=\"clusters\",\n        use_raw=bool(use_raw),\n        copy=True,\n        n_perms=int(n_perms),\n        n_jobs=int(n_jobs),\n        show_progress_bar=False,\n    )\n    params = inspect.signature(sq.gr.ligrec).parameters\n    if \"rng\" in params:\n        kwargs[\"rng\"] = int(random_state)\n    elif \"seed\" in params:\n        kwargs[\"seed\"] = int(random_state)\n    res = sq.gr.ligrec(adata, **kwargs)\n    means_df = res[\"means\"].copy()\n    pvals_df = res[\"pvalues\"].copy()\n    try:\n        means_df = means_df.sparse.to_dense()\n    except Exception:\n        pass\n    try:\n        pvals_df = pvals_df.sparse.to_dense()\n    except Exception:\n        pass\n    rows = []\n    for ikey in means_df.index:\n        if isinstance(ikey, tuple) and len(ikey) >= 2:\n            source_gene, target_gene = str(ikey[0]), str(ikey[1])\n        else:\n            parts = str(ikey).split(\"_\", 1)\n            source_gene = parts[0]\n            target_gene = parts[1] if len(parts) > 1 else \"\"\n        for ckey in means_df.columns:\n            if isinstance(ckey, tuple) and len(ckey) >= 2:\n                c1, c2 = str(ckey[0]), str(ckey[1])\n            else:\n                c1, c2 = str(ckey), str(ckey)\n            rows.append({\n                \"source\": source_gene,\n                \"target\": target_gene,\n                \"cluster_1\": c1,\n                \"cluster_2\": c2,\n                \"mean\": float(means_df.loc[ikey, ckey]),\n                \"pvalue\": float(pvals_df.loc[ikey, ckey]),\n            })\n    df = pd.DataFrame(rows)\n    if len(df) == 0:\n        raise ValueError(\"ligrec produced no rows; after gene filtering no interactions may remain\")\n    progress(80, \"writing table\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    csv_path = out_csv if os.path.isabs(out_csv) else os.path.join(work_dir, out_csv)\n    os.makedirs(os.path.dirname(os.path.abspath(csv_path)), exist_ok=True)\n    df.to_csv(csv_path, index=False)\n    n_sig = int((df[\"pvalue\"] < 0.05).sum())\n    n_interactions = int(len(set(zip(df[\"source\"], df[\"target\"]))))\n    summary = {\n        \"cluster_key\": cluster_key,\n        \"n_interactions\": n_interactions,\n        \"n_rows\": int(len(df)),\n        \"n_significant_p_lt_0.05\": n_sig,\n        \"n_perms\": int(n_perms),\n        \"threshold\": float(threshold),\n        \"interaction_source\": interaction_source,\n        \"use_raw\": bool(use_raw),\n    }\n    progress(100, \"done\")\n    result = {\n        \"results_csv\": csv_path,\n        \"n_interactions\": n_interactions,\n        \"n_significant\": n_sig,\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_ligrec",
+        "cluster_key": "cell_type",
+        "threshold": 0.1,
+        "n_perms": 50,
+        "use_raw": false,
+        "out_csv": "~/workspace/results/T0999/squidpy_ligand_receptor_analys.csv"
+      },
+      "desc": "Squidpy: Ligand-Receptor Analysis (ligrec) \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Squidpy: Ligand-Receptor Analysis (ligrec)",
+      "origin": "custom:node_sq0005",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "expression .h5ad with cluster labels",
+          "role": "data"
+        },
+        {
+          "id": "interactions_csv",
+          "name": "interactions_csv",
+          "dtype": "file",
+          "description": "optional offline interactions CSV with source,target or ligand,receptor columns",
+          "role": "data"
+        },
+        {
+          "id": "cluster_key",
+          "name": "cluster_key",
+          "dtype": "string",
+          "description": "categorical obs column of sender/receiver clusters",
+          "role": "param"
+        },
+        {
+          "id": "threshold",
+          "name": "threshold",
+          "dtype": "float",
+          "description": "minimum fraction of cells expressing each partner within a cluster",
+          "role": "param"
+        },
+        {
+          "id": "n_perms",
+          "name": "n_perms",
+          "dtype": "int",
+          "description": "cluster-label permutations",
+          "role": "param"
+        },
+        {
+          "id": "corr_method",
+          "name": "corr_method",
+          "dtype": "string",
+          "description": "statsmodels FDR method; empty disables correction",
+          "role": "param"
+        },
+        {
+          "id": "use_raw",
+          "name": "use_raw",
+          "dtype": "bool",
+          "description": "use adata.raw expression",
+          "role": "param"
+        },
+        {
+          "id": "random_state",
+          "name": "random_state",
+          "dtype": "int",
+          "description": "permutation seed",
+          "role": "param"
+        },
+        {
+          "id": "n_jobs",
+          "name": "n_jobs",
+          "dtype": "int",
+          "description": "numba threads",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination flattened ligrec CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "results_csv",
+          "name": "results_csv",
+          "dtype": "file",
+          "description": "one row per interaction x ordered cluster pair"
+        },
+        {
+          "id": "n_interactions",
+          "name": "n_interactions",
+          "dtype": "int",
+          "description": "distinct source-target interactions tested"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "rows with pvalue < 0.05"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "interaction source, permutation count, and significance counts"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2700,
+        "y": 0
+      }
+    },
+    {
+      "id": "squidpy_spatial_plots",
+      "ref": "custom:node_sq0008",
+      "title": "Squidpy: Spatial Plots",
+      "params": {
+        "code": "def squidpy_spatial_plot(h5ad=\"\", coords_csv=\"\", spatial_key=\"spatial\", color=\"leiden\", library_key=\"\", connectivity_key=\"spatial_connectivities\", size=12.0, alpha=0.9, edges_width=0.5, fig_width=7.0, fig_height=6.0, dpi=160, out_png=\"spatial_plot.png\"):\n    \"\"\"Draw observations on tissue coordinates with squidpy, optionally overlaying spatial graph edges.\n    Uses img=False so coordinate-only h5ads plot correctly; when a Visium image is present users can still inspect morphology in dedicated viewers. The y-axis/image orientation follows squidpy's spatial plotting conventions.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import squidpy as sq\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if float(size) <= 0:\n        raise ValueError(\"size must be > 0\")\n    if not (0.0 < float(alpha) <= 1.0):\n        raise ValueError(\"alpha must be in (0, 1]\")\n    if float(edges_width) < 0:\n        raise ValueError(\"edges_width must be >= 0\")\n    if float(fig_width) <= 0 or float(fig_height) <= 0:\n        raise ValueError(\"fig_width and fig_height must be > 0\")\n    if int(dpi) < 30:\n        raise ValueError(\"dpi must be >= 30\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    coords = None\n    coord_source = \"obsm\"\n    if coords_csv:\n        if not os.path.isfile(coords_csv):\n            raise ValueError(f\"coords_csv is not a file: {coords_csv}\")\n        cdf = pd.read_csv(coords_csv)\n        if cdf.shape[1] < 2:\n            raise ValueError(\"coords_csv needs at least x/y coordinate columns\")\n        lower = {str(c).lower(): c for c in cdf.columns}\n        xcol = None\n        for cand in (\"x\", \"x_coord\", \"x coordinate\", \"array_col\", \"pxl_col_in_fullres\", \"col\"):\n            if cand in lower:\n                xcol = lower[cand]\n                break\n        ycol = None\n        for cand in (\"y\", \"y_coord\", \"y coordinate\", \"array_row\", \"pxl_row_in_fullres\", \"row\"):\n            if cand in lower:\n                ycol = lower[cand]\n                break\n        if xcol is None or ycol is None:\n            raise ValueError(f\"coords_csv needs x/y columns (or Visium array_col/array_row); saw {list(cdf.columns)}\")\n        idcol = None\n        for cand in (\"cell\", \"barcode\", \"spot\", \"spot_id\", \"obs\", \"obs_name\", \"obs_names\", \"id\"):\n            if cand in lower:\n                idcol = lower[cand]\n                break\n        if idcol is None:\n            first = cdf.columns[0]\n            if first not in (xcol, ycol) and not pd.api.types.is_numeric_dtype(cdf[first]):\n                idcol = first\n        row_order = False\n        obs_ids = adata.obs_names.astype(str)\n        if idcol is not None:\n            ids = cdf[idcol].astype(str)\n            if bool(ids.duplicated().any()):\n                raise ValueError(f\"coords_csv id column '{idcol}' contains duplicate ids\")\n            match_rate = float(ids.isin(set(obs_ids)).mean()) if len(ids) else 0.0\n            if match_rate > 0.0:\n                missing = [x for x in obs_ids if x not in set(ids)]\n                if missing:\n                    raise ValueError(\n                        f\"coords_csv is missing coordinates for {len(missing)} observations \"\n                        f\"(first: {missing[:5]}); row-order fallback is unsafe when ids partially match\"\n                    )\n                xs = pd.Series(cdf[xcol].to_numpy(dtype=float), index=ids)\n                ys = pd.Series(cdf[ycol].to_numpy(dtype=float), index=ids)\n                coords = np.column_stack([xs.loc[obs_ids].to_numpy(dtype=float), ys.loc[obs_ids].to_numpy(dtype=float)])\n                coord_source = f\"coords_csv aligned by {idcol}\"\n            elif len(cdf) == int(adata.n_obs):\n                row_order = True\n            else:\n                raise ValueError(\n                    f\"coords_csv ids in '{idcol}' do not match h5ad obs_names and row count \"\n                    f\"{len(cdf)} != n_obs {int(adata.n_obs)}\"\n                )\n        else:\n            if len(cdf) != int(adata.n_obs):\n                raise ValueError(\n                    f\"coords_csv without an id column must have exactly n_obs rows; got {len(cdf)} vs {int(adata.n_obs)}\"\n                )\n            row_order = True\n        if row_order:\n            coords = cdf[[xcol, ycol]].to_numpy(dtype=float).copy()\n            coord_source = \"coords_csv row order\"\n    if coords is None:\n        if spatial_key not in adata.obsm:\n            raise ValueError(\n                f\"h5ad lacks obsm['{spatial_key}'] and no coords_csv was supplied; \"\n                \"provide a CSV with cell/barcode/spot id plus x,y columns\"\n            )\n        coords = np.asarray(adata.obsm[spatial_key], dtype=float).copy()\n        coord_source = f\"obsm['{spatial_key}']\"\n    if coords.ndim != 2 or coords.shape[0] != int(adata.n_obs) or coords.shape[1] < 2:\n        raise ValueError(\n            f\"spatial coordinates must be an n_obs x 2 array; got shape {getattr(coords, 'shape', None)} \"\n            f\"for n_obs {int(adata.n_obs)}\"\n        )\n    coords = coords[:, :2].copy()\n    if not bool(np.all(np.isfinite(coords))):\n        raise ValueError(\"spatial coordinates contain NaN or infinite values\")\n    adata.obsm[spatial_key] = coords.copy()\n    color_arg = color or None\n    if color_arg is not None and color_arg not in adata.obs.columns and color_arg not in set(adata.var_names.astype(str)):\n        raise ValueError(f\"color '{color_arg}' is neither an obs column nor a var_name\")\n    if library_key and library_key not in adata.obs.columns:\n        raise ValueError(f\"library_key '{library_key}' is not an obs column\")\n    progress(35, \"plotting spatial scatter\")\n    work_dir = os.environ.get(\"SORCERY_WORK_DIR\", \".\")\n    png_path = out_png if os.path.isabs(out_png) else os.path.join(work_dir, out_png)\n    if not os.path.splitext(png_path)[1]:\n        png_path += \".png\"\n    os.makedirs(os.path.dirname(os.path.abspath(png_path)), exist_ok=True)\n    conn_key = connectivity_key or \"\"\n    edges_overlay = bool(conn_key and conn_key in adata.obsp and float(edges_width) > 0)\n    kwargs = dict(\n        shape=None,\n        color=color_arg,\n        library_key=library_key or None,\n        spatial_key=spatial_key,\n        img=False,\n        size=float(size),\n        alpha=float(alpha),\n        figsize=(float(fig_width), float(fig_height)),\n        dpi=int(dpi),\n        save=png_path,\n        return_ax=True,\n    )\n    if edges_overlay:\n        kwargs[\"connectivity_key\"] = conn_key\n        kwargs[\"edges_width\"] = float(edges_width)\n    try:\n        sq.pl.spatial_scatter(adata, **kwargs)\n    except TypeError:\n        # older squidpy releases did not expose return_ax in the public wrapper\n        kwargs.pop(\"return_ax\", None)\n        sq.pl.spatial_scatter(adata, **kwargs)\n    if not os.path.isfile(png_path):\n        plt.savefig(png_path, dpi=int(dpi), bbox_inches=\"tight\")\n    plt.close(\"all\")\n    if not os.path.isfile(png_path) or os.path.getsize(png_path) == 0:\n        raise ValueError(f\"spatial plot was not written to {png_path}\")\n    summary = {\n        \"color\": color_arg,\n        \"n_obs\": int(adata.n_obs),\n        \"edges_overlay\": edges_overlay,\n        \"connectivities_key\": conn_key if edges_overlay else None,\n        \"coord_source\": coord_source,\n        \"img\": False,\n    }\n    progress(100, \"done\")\n    result = {\n        \"png_path\": png_path,\n        \"n_obs\": int(adata.n_obs),\n        \"summary\": summary,\n    }\n    return result\n",
+        "function_name": "squidpy_spatial_plot",
+        "out_png": "~/workspace/results/T0999/squidpy_spatial_plots.png",
+        "fig_height": "~/workspace/results/T0999/squidpy_spatial_plots.txt",
+        "fig_width": "~/workspace/results/T0999/squidpy_spatial_plots.txt"
+      },
+      "desc": "Squidpy: Spatial Plots \u2014 T0999 stage node",
+      "kind": "script",
+      "label": "Squidpy: Spatial Plots",
+      "origin": "custom:node_sq0008",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "spatial .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "coords_csv",
+          "name": "coords_csv",
+          "dtype": "file",
+          "description": "optional coordinate CSV when obsm['spatial'] is absent",
+          "role": "data"
+        },
+        {
+          "id": "spatial_key",
+          "name": "spatial_key",
+          "dtype": "string",
+          "description": "obsm coordinate key",
+          "role": "param"
+        },
+        {
+          "id": "color",
+          "name": "color",
+          "dtype": "string",
+          "description": "obs column or gene to color by; empty for uncolored points",
+          "role": "param"
+        },
+        {
+          "id": "library_key",
+          "name": "library_key",
+          "dtype": "string",
+          "description": "optional section/library obs column",
+          "role": "param"
+        },
+        {
+          "id": "connectivity_key",
+          "name": "connectivity_key",
+          "dtype": "string",
+          "description": "obsp graph key to overlay; ignored when absent",
+          "role": "param"
+        },
+        {
+          "id": "size",
+          "name": "size",
+          "dtype": "float",
+          "description": "point size",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "point opacity",
+          "role": "param"
+        },
+        {
+          "id": "edges_width",
+          "name": "edges_width",
+          "dtype": "float",
+          "description": "graph edge width; 0 disables edges",
+          "role": "param"
+        },
+        {
+          "id": "fig_width",
+          "name": "fig_width",
+          "dtype": "float",
+          "description": "figure width inches",
+          "role": "sink"
+        },
+        {
+          "id": "fig_height",
+          "name": "fig_height",
+          "dtype": "float",
+          "description": "figure height inches",
+          "role": "sink"
+        },
+        {
+          "id": "dpi",
+          "name": "dpi",
+          "dtype": "int",
+          "description": "PNG resolution",
+          "role": "param"
+        },
+        {
+          "id": "out_png",
+          "name": "out_png",
+          "dtype": "file",
+          "description": "destination PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "png_path",
+          "name": "png_path",
+          "dtype": "file",
+          "description": "written spatial plot PNG"
+        },
+        {
+          "id": "n_obs",
+          "name": "n_obs",
+          "dtype": "int",
+          "description": "observations plotted"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "plot provenance including edge overlay status"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3000,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_path",
+      "ref": "sys:data:string",
+      "title": "input_path",
+      "params": {
+        "value": "~/workspace/data/singlecell-dataset/inputs/demo_pbmc_tiny.h5ad"
+      },
+      "desc": "input_path \u2014 T0999 stage node",
+      "kind": "tool",
+      "label": "input_path",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_matrix",
+      "ref": "sys:data:string",
+      "title": "input_matrix",
+      "params": {
+        "value": "~/workspace/data/spatial-demo/demo_visium_tiny.h5ad"
+      },
+      "desc": "input_matrix \u2014 T0999 stage node",
+      "kind": "tool",
+      "label": "input_matrix",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_path.value",
+      "to": "scanpy_read_data.path"
+    },
+    {
+      "from": "scanpy_read_data.h5ad",
+      "to": "scanpy_qc_metrics.h5ad"
+    },
+    {
+      "from": "scanpy_read_data.h5ad",
+      "to": "scanpy_filter_cells_genes.h5ad"
+    },
+    {
+      "from": "scanpy_filter_cells_genes.h5ad",
+      "to": "scanpy_normalize_counts.h5ad"
+    },
+    {
+      "from": "scanpy_normalize_counts.h5ad",
+      "to": "scanpy_cluster_cells_leiden.h5ad"
+    },
+    {
+      "from": "scanpy_cluster_cells_leiden.h5ad",
+      "to": "scanpy_rank_marker_genes.h5ad"
+    },
+    {
+      "from": "scanpy_rank_marker_genes.h5ad",
+      "to": "cell2location_train_referenc.sc_h5ad"
+    },
+    {
+      "from": "cell2location_train_referenc.h5ad",
+      "to": "cell2location_spatial_mappin.spatial_h5ad"
+    },
+    {
+      "from": "cell2location_train_referenc.signatures_csv",
+      "to": "cell2location_spatial_mappin.signatures_csv"
+    },
+    {
+      "from": "cell2location_spatial_mappin.h5ad",
+      "to": "squidpy_build_spatial_graph.h5ad"
+    },
+    {
+      "from": "cell2location_spatial_mappin.abundance_csv",
+      "to": "squidpy_build_spatial_graph.coords_csv"
+    },
+    {
+      "from": "input_matrix.value",
+      "to": "graphst_identify_domains.matrix"
+    },
+    {
+      "from": "squidpy_build_spatial_graph.h5ad",
+      "to": "squidpy_ligand_receptor_anal.h5ad"
+    },
+    {
+      "from": "graphst_identify_domains.out_csv",
+      "to": "squidpy_ligand_receptor_anal.interactions_csv"
+    },
+    {
+      "from": "graphst_identify_domains.out_h5ad",
+      "to": "squidpy_spatial_plots.h5ad"
+    },
+    {
+      "from": "squidpy_ligand_receptor_anal.results_csv",
+      "to": "squidpy_spatial_plots.coords_csv"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

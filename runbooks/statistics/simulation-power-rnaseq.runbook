@@ -1,0 +1,234 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bfaf33f121ee8",
+  "name": "simulation-power-rnaseq",
+  "meta": {
+    "created": "2026-12-06T15:31:07.199Z",
+    "modified": "2026-12-06T15:31:07.199Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_design_mode",
+      "params": {
+        "value": "cluster_continuous"
+      },
+      "ref": "sys:data:string",
+      "title": "input_design_mode",
+      "desc": "Two-arm design mode for the Monte Carlo power simulation (each sample one observation)",
+      "kind": "tool",
+      "label": "input_design_mode",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "sim",
+      "ref": "custom:node_pw0002",
+      "title": "Power: Simulation",
+      "desc": "Monte Carlo power at candidate n=6 samples/group for d=2.0 (2-fold change at log2 SD 0.5), target 80% power",
+      "kind": "script",
+      "label": "Power: Simulation",
+      "origin": "custom:node_pw0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "cluster_continuous, mixed_continuous, or survival_logrank",
+          "role": "param"
+        },
+        {
+          "id": "n_per_group",
+          "name": "n_per_group",
+          "dtype": "int",
+          "description": "independent units per arm: clusters or subjects, not repeated measurements",
+          "role": "param"
+        },
+        {
+          "id": "effect_size",
+          "name": "effect_size",
+          "dtype": "float",
+          "description": "standardized mean difference for continuous modes",
+          "role": "param"
+        },
+        {
+          "id": "n_reps",
+          "name": "n_reps",
+          "dtype": "int",
+          "description": "Monte Carlo replicates; use >=1000 for deliverables",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "rejection threshold",
+          "role": "param"
+        },
+        {
+          "id": "seed",
+          "name": "seed",
+          "dtype": "int",
+          "description": "random seed",
+          "role": "param"
+        },
+        {
+          "id": "cluster_size",
+          "name": "cluster_size",
+          "dtype": "int",
+          "description": "observations per cluster",
+          "role": "param"
+        },
+        {
+          "id": "icc",
+          "name": "icc",
+          "dtype": "float",
+          "description": "intraclass correlation / random-intercept variance fraction",
+          "role": "param"
+        },
+        {
+          "id": "hazard_ratio",
+          "name": "hazard_ratio",
+          "dtype": "float",
+          "description": "treatment/control hazard ratio for survival mode",
+          "role": "param"
+        },
+        {
+          "id": "censor_rate",
+          "name": "censor_rate",
+          "dtype": "float",
+          "description": "exponential censoring rate relative to control event hazard",
+          "role": "param"
+        },
+        {
+          "id": "n_measurements",
+          "name": "n_measurements",
+          "dtype": "int",
+          "description": "repeated measurements per subject for mixed_continuous",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "per-replicate csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "simulation report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "per-replicate simulation table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "simulation report JSON"
+        },
+        {
+          "id": "power",
+          "name": "power",
+          "dtype": "float",
+          "description": "Monte Carlo power estimate"
+        },
+        {
+          "id": "ci_low",
+          "name": "ci_low",
+          "dtype": "float",
+          "description": "lower Wilson MC confidence limit"
+        },
+        {
+          "id": "ci_high",
+          "name": "ci_high",
+          "dtype": "float",
+          "description": "upper Wilson MC confidence limit"
+        },
+        {
+          "id": "n_reps",
+          "name": "n_reps",
+          "dtype": "int",
+          "description": "replicates run"
+        },
+        {
+          "id": "n_rejections",
+          "name": "n_rejections",
+          "dtype": "int",
+          "description": "replicates rejecting at alpha"
+        },
+        {
+          "id": "fit_errors",
+          "name": "fit_errors",
+          "dtype": "int",
+          "description": "replicates with model/test failure"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok or partial"
+        }
+      ],
+      "params": {
+        "code": "def power_simulation(mode=\"cluster_continuous\", n_per_group=10, effect_size=0.5, n_reps=200, alpha=0.05, seed=42, cluster_size=5, icc=0.1, hazard_ratio=0.6, censor_rate=0.2, n_measurements=2, out_file=\"power_simulation_replicates.csv\", out_report=\"power_simulation_report.json\"):\n    \"\"\"Monte Carlo power for cluster-continuous, mixed repeated-measures continuous, or survival log-rank designs with Wilson Monte Carlo confidence intervals.\"\"\"\n    import os\n    import json\n    import math\n    import numpy as np\n    import pandas as pd\n    from scipy import stats\n\n    mode = str(mode or \"\").strip().lower()\n    if mode not in (\"cluster_continuous\", \"mixed_continuous\", \"survival_logrank\"):\n        raise ValueError(\"mode must be cluster_continuous, mixed_continuous, or survival_logrank\")\n    n_per_group = int(n_per_group)\n    n_reps = int(n_reps)\n    cluster_size = int(cluster_size)\n    n_measurements = int(n_measurements)\n    alpha = float(alpha)\n    effect_size = float(effect_size)\n    icc = float(icc)\n    hazard_ratio = float(hazard_ratio)\n    censor_rate = float(censor_rate)\n    if n_per_group < 2:\n        raise ValueError(\"n_per_group must be at least 2 independent units per arm (clusters or subjects, not measurements)\")\n    if n_reps < 20:\n        raise ValueError(\"n_reps must be at least 20; use >=1000 for design deliverables\")\n    if not (0 < alpha < 1):\n        raise ValueError(\"alpha must be in (0,1)\")\n    if effect_size <= 0:\n        raise ValueError(\"effect_size must be a positive standardized mean difference for continuous modes\")\n    if cluster_size < 1:\n        raise ValueError(\"cluster_size must be positive\")\n    if n_measurements < 2:\n        raise ValueError(\"n_measurements must be at least 2 for mixed_continuous\")\n    if not (0 <= icc < 1):\n        raise ValueError(\"icc must be in [0,1)\")\n    if hazard_ratio <= 0 or hazard_ratio == 1:\n        raise ValueError(\"hazard_ratio must be positive and not equal to 1 for survival_logrank\")\n    if censor_rate < 0:\n        raise ValueError(\"censor_rate must be nonnegative\")\n\n    progress(10, \"simulating design\")\n    rng = np.random.default_rng(int(seed))\n    rows = []\n    fit_errors = 0\n    for rep in range(n_reps):\n        pvalue = float(\"nan\")\n        fit_error = \"\"\n        if mode == \"cluster_continuous\":\n            means_a = []\n            means_b = []\n            for arm, means in ((0, means_a), (1, means_b)):\n                shift = effect_size if arm == 1 else 0.0\n                for _ in range(n_per_group):\n                    intercept = rng.normal(0.0, math.sqrt(icc))\n                    values = shift + intercept + rng.normal(0.0, math.sqrt(1.0 - icc), size=cluster_size)\n                    means.append(float(np.mean(values)))\n            test = stats.ttest_ind(means_b, means_a, equal_var=False)\n            pvalue = float(test.pvalue)\n        elif mode == \"mixed_continuous\":\n            long_rows = []\n            subject_index = 0\n            for arm in (0, 1):\n                shift = effect_size if arm == 1 else 0.0\n                for _ in range(n_per_group):\n                    subject_index += 1\n                    intercept = rng.normal(0.0, math.sqrt(icc))\n                    for measurement in range(n_measurements):\n                        value = shift + intercept + rng.normal(0.0, math.sqrt(1.0 - icc))\n                        long_rows.append({\"subject\": subject_index, \"group\": arm, \"measurement\": measurement, \"value\": value})\n            long_df = pd.DataFrame(long_rows)\n            try:\n                import statsmodels.formula.api as smf\n                fit = smf.mixedlm(\"value ~ group\", long_df, groups=long_df[\"subject\"]).fit(reml=False, method=\"lbfgs\")\n                pvalue = float(fit.pvalues.get(\"group\", float(\"nan\")))\n                if not bool(getattr(fit, \"converged\", True)):\n                    fit_error = \"mixed model did not converge\"\n            except Exception as exc:\n                fit_error = str(exc)\n        else:\n            scale_a = 1.0\n            scale_b = 1.0 / hazard_ratio\n            true_a = rng.exponential(scale_a, size=n_per_group)\n            true_b = rng.exponential(scale_b, size=n_per_group)\n            if censor_rate > 0:\n                cen_a = rng.exponential(1.0 / censor_rate, size=n_per_group)\n                cen_b = rng.exponential(1.0 / censor_rate, size=n_per_group)\n            else:\n                cen_a = np.full(n_per_group, np.inf)\n                cen_b = np.full(n_per_group, np.inf)\n            time_a = np.minimum(true_a, cen_a)\n            time_b = np.minimum(true_b, cen_b)\n            event_a = (true_a <= cen_a).astype(int)\n            event_b = (true_b <= cen_b).astype(int)\n            all_times = np.concatenate([time_a, time_b])\n            all_events = np.concatenate([event_a, event_b])\n            event_times = np.unique(all_times[all_events == 1])\n            observed_minus_expected = 0.0\n            variance = 0.0\n            for t in event_times:\n                risk_a = float(np.sum(time_a >= t))\n                risk_b = float(np.sum(time_b >= t))\n                risk = risk_a + risk_b\n                d_a = float(np.sum((time_a == t) & (event_a == 1)))\n                d_b = float(np.sum((time_b == t) & (event_b == 1)))\n                d = d_a + d_b\n                if risk > 1 and d > 0:\n                    expected_a = d * risk_a / risk\n                    observed_minus_expected += d_a - expected_a\n                    variance += (risk_a * risk_b * d * (risk - d)) / (risk * risk * (risk - 1.0))\n            if variance > 0:\n                statistic = observed_minus_expected * observed_minus_expected / variance\n                pvalue = float(stats.chi2.sf(statistic, 1))\n            else:\n                pvalue = 1.0\n                fit_error = \"zero log-rank variance in replicate\"\n        if fit_error:\n            fit_errors += 1\n        rejected = bool(np.isfinite(pvalue) and pvalue < alpha and not fit_error)\n        rows.append({\"replicate\": int(rep), \"p_value\": pvalue, \"rejected\": rejected, \"fit_error\": fit_error})\n        if n_reps >= 100 and rep % max(1, n_reps // 10) == 0:\n            progress(10 + int(80 * rep / n_reps), \"simulating replicates\")\n\n    out = pd.DataFrame(rows)\n    n_rejections = int(out[\"rejected\"].sum())\n    phat = float(n_rejections / n_reps)\n    z = float(stats.norm.ppf(0.975))\n    denom = 1.0 + z * z / n_reps\n    center = (phat + z * z / (2 * n_reps)) / denom\n    half = z * math.sqrt((phat * (1 - phat) + z * z / (4 * n_reps)) / n_reps) / denom\n    ci_low = float(max(0.0, center - half))\n    ci_high = float(min(1.0, center + half))\n    mc_se = float(math.sqrt(phat * (1 - phat) / n_reps))\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_file)\n    report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_path, report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n    out.to_csv(out_path, index=False)\n    status = \"ok\" if fit_errors == 0 else \"partial\"\n    report = {\n        \"status\": status,\n        \"mode\": mode,\n        \"power\": phat,\n        \"mc_se\": mc_se,\n        \"ci_low\": ci_low,\n        \"ci_high\": ci_high,\n        \"ci_method\": \"Wilson binomial Monte Carlo interval\",\n        \"n_reps\": n_reps,\n        \"n_rejections\": n_rejections,\n        \"fit_errors\": int(fit_errors),\n        \"alpha\": alpha,\n        \"seed\": int(seed),\n        \"n_per_group\": n_per_group,\n        \"effect_size\": effect_size,\n        \"cluster_size\": cluster_size,\n        \"icc\": icc,\n        \"hazard_ratio\": hazard_ratio,\n        \"censor_rate\": censor_rate,\n        \"unit_of_independence\": \"clusters for cluster_continuous; subjects for mixed_continuous/survival_logrank\",\n        \"analysis_match\": \"cluster_continuous analyzes cluster means by Welch t-test; mixed_continuous uses mixedlm; survival_logrank uses a log-rank statistic\",\n        \"recommendation\": \"use at least 1000 replicates for design deliverables\",\n    }\n    with open(report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"table\": out_path, \"report\": report_path, \"power\": phat, \"ci_low\": ci_low, \"ci_high\": ci_high, \"n_reps\": n_reps, \"n_rejections\": n_rejections, \"fit_errors\": int(fit_errors), \"status\": status}\n",
+        "function_name": "power_simulation",
+        "n_per_group": 6,
+        "effect_size": 2,
+        "n_reps": 1000,
+        "alpha": 0.05,
+        "seed": 42,
+        "cluster_size": 1,
+        "icc": 0,
+        "out_file": "data/statistics-results/pow-s819-sim-replicates.csv",
+        "out_report": "data/statistics-results/pow-s819-sim-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_design_mode.value",
+      "to": "sim.mode"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

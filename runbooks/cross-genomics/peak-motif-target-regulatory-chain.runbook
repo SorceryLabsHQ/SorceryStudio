@@ -1,0 +1,480 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24a177985b2992c",
+  "name": "peak-motif-target-regulatory-chain",
+  "meta": {
+    "created": "2026-12-06T06:43:02.149Z",
+    "modified": "2026-12-06T06:43:02.149Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "ChIP treatment replicate BAM for peak calling",
+      "id": "treat_bam",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bams/chip_treat_rep1.bam"
+      },
+      "ref": "sys:data:string",
+      "title": "chip_treat_rep1.bam",
+      "kind": "tool",
+      "label": "chip_treat_rep1.bam",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "ChIP input control BAM for background",
+      "id": "ctrl_bam",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bams/chip_input.bam"
+      },
+      "ref": "sys:data:string",
+      "title": "chip_input.bam",
+      "kind": "tool",
+      "label": "chip_input.bam",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "MACS3 peak calling on treatment vs input control",
+      "id": "macs3",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-chip-biostudio}\"\nTREATMENT_BAM=\"out/chipseq/filtered/sample_filtered.bam\"\nCONTROL_BAM=\"\"\nSAMPLE_ID=\"sample\"\nGENOME_SIZE=\"hs\"\nQVALUE=0.05\nBROAD=\"false\"\nOUTPUT_DIR=\"out/chipseq/peaks\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\npeaks_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.narrowPeak\"\nsummits_file=\"$OUTPUT_DIR/${SAMPLE_ID}_summits.bed\"\nreport_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.xls\"\n\n# Build MACS3 arguments\nmacs_args=(callpeak -t \"$TREATMENT_BAM\" -f BAM -g \"$GENOME_SIZE\" -n \"$SAMPLE_ID\" -q \"$QVALUE\" --outdir \"$OUTPUT_DIR\")\nif [ -n \"${CONTROL_BAM:-}\" ]; then\n    macs_args+=(-c \"$CONTROL_BAM\")\nfi\nif [ \"$BROAD\" = \"true\" ]; then\n    macs_args+=(--broad)\n    peaks_file=\"$OUTPUT_DIR/${SAMPLE_ID}_peaks.broadPeak\"\nfi\n\necho \"Running MACS3 peak calling...\"\nmacs3 \"${macs_args[@]}\"\n\nif [ ! -s \"$peaks_file\" ]; then\n    echo \"ERROR: Peaks file is empty! MACS3 may have failed or found no peaks.\" >&2\n    exit 1\nfi\n\npeak_count=$(wc -l < \"$peaks_file\")\necho \"MACS3 called $peak_count peaks\"\n\n# Output variables\necho \"__BASH_OUTPUT__ peaks_file=$peaks_file\"\necho \"__BASH_OUTPUT__ summits_file=$summits_file\"\necho \"__BASH_OUTPUT__ report_file=$report_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "chip_seq_macs3_peak_calling",
+        "CONDA_ENV": "conda:chip-biostudio",
+        "GENOME_SIZE": 100000,
+        "OUTPUT_DIR": "~/workspace/data/cross-genomics-results/t0883/macs3",
+        "QVALUE": 0.01,
+        "SAMPLE_ID": "chip_treat_rep1"
+      },
+      "ref": "custom:chip_seq_macs3_peak_calling",
+      "title": "ChIP-seq: MACS3 Peak Calling",
+      "kind": "script",
+      "label": "ChIP-seq: MACS3 Peak Calling",
+      "origin": "custom:chip_seq_macs3_peak_calling",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "chip-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TREATMENT_BAM",
+          "name": "TREATMENT_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/sample_filtered.bam",
+          "role": "data"
+        },
+        {
+          "id": "CONTROL_BAM",
+          "name": "CONTROL_BAM",
+          "dtype": "file",
+          "description": "out/chipseq/filtered/control_filtered.bam (optional, empty = no control)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "GENOME_SIZE",
+          "name": "GENOME_SIZE",
+          "dtype": "int",
+          "description": "hs (hs, mm, ce, dm, or genome bp)",
+          "role": "param"
+        },
+        {
+          "id": "QVALUE",
+          "name": "QVALUE",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param"
+        },
+        {
+          "id": "BROAD",
+          "name": "BROAD",
+          "dtype": "any",
+          "description": "false",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/chipseq/peaks",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "peaks_file",
+          "name": "peaks_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_peaks.narrowPeak"
+        },
+        {
+          "id": "summits_file",
+          "name": "summits_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_summits.bed"
+        },
+        {
+          "id": "report_file",
+          "name": "report_file",
+          "dtype": "file",
+          "description": "out/chipseq/peaks/sample_peaks.xls"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/chipseq/peaks"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "HOMER motif discovery on called peaks (custom demo FASTA)",
+      "id": "homer",
+      "params": {
+        "code": "def homer_find_motifs(peaks='', genome='', region_size=200, use_given_size=False, motif_lengths='8,10,12', threads=1, mask=False, nomotif=False, noknown=False, background='', preparsed_dir='', out_dir='homer_motifs'):\n    import os, re, shutil, subprocess, glob\n    if not peaks or not os.path.isfile(peaks):\n        raise ValueError('peaks is not a file: ' + str(peaks))\n    if not genome:\n        raise ValueError('genome is required: use an installed HOMER genome name or a reference FASTA path')\n    if os.sep in genome and not os.path.exists(genome):\n        raise ValueError('genome looks like a path but does not exist: ' + genome)\n    if background and not os.path.isfile(background):\n        raise ValueError('background is not a file: ' + str(background))\n    lengths=[]\n    for x in str(motif_lengths).split(','):\n        x=x.strip()\n        if not x:\n            continue\n        try: v=int(x)\n        except Exception: raise ValueError('motif_lengths must be comma-separated integers, got ' + str(motif_lengths))\n        if v<4 or v>30: raise ValueError('each motif length must be between 4 and 30')\n        lengths.append(str(v))\n    if not lengths:\n        raise ValueError('at least one motif length is required')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    if int(region_size)<1: raise ValueError('region_size must be positive')\n    exe=shutil.which('findMotifsGenome.pl') or shutil.which('findMotifsGenome')\n    if not exe:\n        raise ValueError('findMotifsGenome.pl executable not found on PATH; install HOMER with the homer pack install.sh')\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    out_path=os.path.join(work,out_dir)\n    if os.path.exists(out_path) and os.listdir(out_path):\n        raise ValueError('out_dir already exists and is not empty: ' + out_path)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    pre=preparsed_dir if preparsed_dir else os.path.join(work,'homer_preparsed')\n    os.makedirs(pre,exist_ok=True)\n    cmd=[exe,peaks,genome,out_path,'-size','given' if use_given_size else str(int(region_size)),'-len',','.join(lengths),'-p',str(int(threads)),'-preparsedDir',pre]\n    if mask: cmd.append('-mask')\n    if nomotif: cmd.append('-nomotif')\n    if noknown: cmd.append('-noknown')\n    if background: cmd += ['-bg',background]\n    progress(20,'running HOMER findMotifsGenome')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('HOMER findMotifsGenome failed: ' + blob)\n    if not os.path.isdir(out_path):\n        raise RuntimeError('HOMER completed but did not create output directory ' + out_path)\n    known=os.path.join(out_path,'knownResults.txt')\n    denovo=os.path.join(out_path,'homerResults.html')\n    nknown=0\n    if os.path.isfile(known):\n        with open(known,errors='replace') as fh:\n            nknown=max(0,sum(1 for line in fh if line.strip())-1)\n    nde=0\n    for f in glob.glob(os.path.join(out_path,'homerResults','motif*.motif')):\n        if re.match(r'motif\\d+\\.motif$',os.path.basename(f)):\n            nde+=1\n    return {'status':'ok','result_dir':os.path.abspath(out_path),'known_results':os.path.abspath(known) if os.path.isfile(known) else '','denovo_html':os.path.abspath(denovo) if os.path.isfile(denovo) else '','n_known_motifs':nknown,'n_denovo_motifs':nde}\n",
+        "function_name": "homer_find_motifs",
+        "genome": "~/workspace/data/wgs-dataset/inputs/demo_ref.fa",
+        "motif_lengths": "8,10,12",
+        "nomotif": false,
+        "noknown": false,
+        "out_dir": "~/workspace/data/cross-genomics-results/t0883/homer",
+        "region_size": 200,
+        "threads": 2,
+        "use_given_size": true
+      },
+      "ref": "custom:node_ho0002",
+      "title": "HOMER: findMotifsGenome",
+      "kind": "script",
+      "label": "HOMER: findMotifsGenome",
+      "origin": "custom:node_ho0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "peaks",
+          "name": "peaks",
+          "dtype": "file",
+          "description": "HOMER peak or BED input",
+          "role": "data"
+        },
+        {
+          "id": "genome",
+          "name": "genome",
+          "dtype": "string",
+          "description": "installed HOMER genome name or FASTA path",
+          "role": "param"
+        },
+        {
+          "id": "region_size",
+          "name": "region_size",
+          "dtype": "int",
+          "description": "peak region size used unless use_given_size is true",
+          "role": "param"
+        },
+        {
+          "id": "use_given_size",
+          "name": "use_given_size",
+          "dtype": "bool",
+          "description": "use input peak sizes exactly (-size given)",
+          "role": "param"
+        },
+        {
+          "id": "motif_lengths",
+          "name": "motif_lengths",
+          "dtype": "string",
+          "description": "comma-separated de novo motif lengths",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "HOMER CPU count",
+          "role": "param"
+        },
+        {
+          "id": "mask",
+          "name": "mask",
+          "dtype": "bool",
+          "description": "mask repeats",
+          "role": "param"
+        },
+        {
+          "id": "nomotif",
+          "name": "nomotif",
+          "dtype": "bool",
+          "description": "skip de novo motif search",
+          "role": "param"
+        },
+        {
+          "id": "noknown",
+          "name": "noknown",
+          "dtype": "bool",
+          "description": "skip known motif enrichment",
+          "role": "param"
+        },
+        {
+          "id": "background",
+          "name": "background",
+          "dtype": "file",
+          "description": "optional background positions file",
+          "role": "data"
+        },
+        {
+          "id": "preparsed_dir",
+          "name": "preparsed_dir",
+          "dtype": "string",
+          "description": "optional writable HOMER preparsed cache directory",
+          "role": "param"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "HOMER output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "result_dir",
+          "name": "result_dir",
+          "dtype": "file",
+          "description": "HOMER motif result directory"
+        },
+        {
+          "id": "known_results",
+          "name": "known_results",
+          "dtype": "file",
+          "description": "knownResults.txt path when produced"
+        },
+        {
+          "id": "denovo_html",
+          "name": "denovo_html",
+          "dtype": "file",
+          "description": "homerResults.html path when produced"
+        },
+        {
+          "id": "n_known_motifs",
+          "name": "n_known_motifs",
+          "dtype": "int",
+          "description": "rows in knownResults.txt"
+        },
+        {
+          "id": "n_denovo_motifs",
+          "name": "n_denovo_motifs",
+          "dtype": "int",
+          "description": "nonredundant de novo motif matrices counted"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "JASPAR search for TF matrices matching enriched motifs",
+      "id": "jaspar_search",
+      "params": {
+        "code": "def jaspar_search_matrices(tax_group='', collection='CORE', name='', max_results=25):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n\n    kwargs = {}\n    kwargs[\"tax_group\"] = tax_group\n    kwargs[\"collection\"] = collection\n    kwargs[\"name\"] = name\n    kwargs[\"max_results\"] = int(max_results)\n\n    res = execute_database_operation(\"jaspar\", \"search_matrices\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('tax_group', 'collection', 'name', 'max_results') if k in globals()}\n_res = jaspar_search_matrices(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "jaspar_search_matrices",
+        "collection": "CORE",
+        "max_results": 5,
+        "name": "CTCF",
+        "tax_group": "vertebrates"
+      },
+      "ref": "custom:node_07f2bb7e",
+      "title": "JASPAR \u2014 Search Matrices",
+      "kind": "script",
+      "label": "JASPAR \u2014 Search Matrices",
+      "origin": "custom:node_07f2bb7e",
+      "language": "python",
+      "in": [
+        {
+          "id": "tax_group",
+          "name": "tax_group",
+          "dtype": "string",
+          "description": "tax_group parameter",
+          "role": "param"
+        },
+        {
+          "id": "collection",
+          "name": "collection",
+          "dtype": "string",
+          "description": "collection parameter",
+          "role": "param"
+        },
+        {
+          "id": "name",
+          "name": "name",
+          "dtype": "string",
+          "description": "name parameter",
+          "role": "param"
+        },
+        {
+          "id": "max_results",
+          "name": "max_results",
+          "dtype": "int",
+          "description": "max_results parameter",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from JASPAR.search_matrices"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Fetch the full JASPAR matrix model for follow-up",
+      "id": "jaspar_get",
+      "params": {
+        "code": "def jaspar_get_matrix(matrix_id=''):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n\n    kwargs = {}\n    kwargs[\"matrix_id\"] = matrix_id\n\n    res = execute_database_operation(\"jaspar\", \"get_matrix\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('matrix_id',) if k in globals()}\n_res = jaspar_get_matrix(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "jaspar_get_matrix",
+        "matrix_id": "MA0139.1"
+      },
+      "ref": "custom:node_e45eb88b",
+      "title": "JASPAR \u2014 Get Matrix",
+      "kind": "script",
+      "label": "JASPAR \u2014 Get Matrix",
+      "origin": "custom:node_e45eb88b",
+      "language": "python",
+      "in": [
+        {
+          "id": "matrix_id",
+          "name": "matrix_id",
+          "dtype": "string",
+          "description": "matrix_id parameter",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from JASPAR.get_matrix"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 492
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "treat_bam.value",
+      "to": "macs3.TREATMENT_BAM"
+    },
+    {
+      "from": "ctrl_bam.value",
+      "to": "macs3.CONTROL_BAM"
+    },
+    {
+      "from": "macs3.peaks_file",
+      "to": "homer.peaks"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

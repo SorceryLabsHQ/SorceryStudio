@@ -1,0 +1,324 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a248858c9f2b6b28",
+  "name": "qc-plot",
+  "meta": {
+    "created": "2026-12-05T23:24:01.567Z",
+    "modified": "2026-12-05T23:24:01.567Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_h5ad",
+      "ref": "sys:data:string",
+      "title": "demo_pbmc_tiny.h5ad",
+      "desc": "Input: 600-cell x 800-gene dummy PBMC counts h5ad with 3 planted cell types + MT- genes",
+      "kind": "tool",
+      "label": "demo_pbmc_tiny.h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/singlecell-dataset/inputs/demo_pbmc_tiny.h5ad"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "read",
+      "ref": "custom:node_0e615d3a",
+      "title": "Scanpy: Read Data",
+      "desc": "Ingest the dummy h5ad into AnnData and write a canonical copy",
+      "kind": "script",
+      "label": "Scanpy: Read Data",
+      "origin": "custom:node_0e615d3a",
+      "language": "python",
+      "in": [
+        {
+          "id": "path",
+          "name": "path",
+          "dtype": "file",
+          "description": "input file or 10x mtx directory",
+          "role": "data"
+        },
+        {
+          "id": "fmt",
+          "name": "fmt",
+          "dtype": "string",
+          "description": "auto|h5ad|10x_mtx|10x_h5|csv",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        },
+        {
+          "id": "make_unique",
+          "name": "make_unique",
+          "dtype": "bool",
+          "description": "deduplicate var names",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells loaded"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes loaded"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "format + column report"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "p",
+          "name": "p",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_read(path=\"\", fmt=\"auto\", out_file=\"input.h5ad\", make_unique=True):\n    \"\"\"Read counts into AnnData and write a canonical .h5ad \u2014 h5ad,\n    10x mtx dir, 10x h5, csv/tsv (cells x genes, first column = cell id).\n    10x dirs may be gzipped OR plain, with 2- OR 3-column features.tsv.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not path:\n        raise ValueError(\"path is required \u2014 .h5ad file, 10x mtx dir, \"\n                         \"10x .h5, or a csv/tsv counts table\")\n    progress(5, \"reading input\")\n\n    def _read_10x_manual():\n        \"\"\"scanpy-independent 10x reader: plain or .gz files, features\n        with 2 or 3 columns (scanpy \u22651.12 hard-requires the third).\"\"\"\n        import gzip\n        import pandas as pd\n        import anndata as ad\n        from scipy.io import mmread\n\n        def find(*names):\n            for n in names:\n                for cand in (n, n + \".gz\"):\n                    p = os.path.join(path, cand)\n                    if os.path.isfile(p):\n                        return p\n            return None\n\n        mtx, feats, bcs = (find(\"matrix.mtx\"),\n                           find(\"features.tsv\", \"genes.tsv\"),\n                           find(\"barcodes.tsv\"))\n        missing = [x for x, v in ((\"matrix.mtx\", mtx),\n                                  (\"features/genes.tsv\", feats),\n                                  (\"barcodes.tsv\", bcs)) if v is None]\n        if missing:\n            raise FileNotFoundError(\n                f\"10x dir '{path}' is missing {', '.join(missing)}\")\n\n        def lines(fp):\n            op = gzip.open if str(fp).endswith(\".gz\") else open\n            with op(fp, \"rt\") as fh:\n                return fh.read().splitlines()\n\n        M = mmread(mtx)\n        feat_rows = [ln.split(\"\\t\") for ln in lines(feats) if ln.strip()]\n        barcodes = [ln.split(\"\\t\")[0].strip()\n                    for ln in lines(bcs) if ln.strip()]\n        var = pd.DataFrame({\n            \"gene_ids\": [r[0] for r in feat_rows],\n            \"feature_types\": [r[2] if len(r) > 2 else \"\"\n                              for r in feat_rows],\n        }, index=pd.Index(\n            [r[1] if len(r) > 1 else r[0] for r in feat_rows],\n            dtype=str))\n        return ad.AnnData(\n            X=M.T.tocsr().astype(\"float32\"),    # 10x mtx is genes \u00d7 cells\n            obs=pd.DataFrame(index=pd.Index(barcodes, dtype=str)),\n            var=var)\n\n    f = str(fmt).lower()\n    reader = \"scanpy\"\n    if f == \"auto\":\n        if os.path.isdir(path):\n            f = \"10x_mtx\"\n        elif str(path).lower().endswith((\".h5ad\", \".h5\")):\n            f = \"h5ad\" if str(path).lower().endswith(\".h5ad\") else \"10x_h5\"\n        elif str(path).lower().endswith((\".csv\", \".txt\", \".tsv\")):\n            f = \"csv\"\n        else:\n            raise ValueError(f\"cannot infer format from '{path}' \u2014 set fmt\")\n    if f == \"h5ad\":\n        adata = sc.read_h5ad(path)\n    elif f == \"10x_mtx\":\n        adata = None\n        errs = []\n        for kw in ({}, {\"compressed\": False}):\n            try:\n                adata = sc.read_10x_mtx(path, **kw)\n                break\n            except Exception as e:\n                errs.append(str(e))\n        if adata is None:\n            try:\n                adata = _read_10x_manual()\n                reader = \"manual\"\n            except Exception as e:\n                raise ValueError(\n                    f\"could not read 10x dir '{path}' \u2014 scanpy failed \"\n                    f\"({errs[-1] if errs else '?'}); manual read failed \"\n                    f\"({type(e).__name__}: {e})\")\n    elif f == \"10x_h5\":\n        adata = sc.read_10x_h5(path)\n    elif f == \"csv\":\n        import pandas as pd\n        import anndata as ad\n        sep = \"\\t\" if str(path).lower().endswith((\".tsv\", \".txt\")) else \",\"\n        df = pd.read_csv(path, sep=sep, index_col=0)\n        adata = ad.AnnData(\n            X=df.values.astype(\"float32\"),\n            obs=pd.DataFrame(index=df.index.astype(str)),\n            var=pd.DataFrame(index=df.columns.astype(str)))\n    else:\n        raise ValueError(f\"unknown fmt '{fmt}' \u2014 h5ad|10x_mtx|10x_h5|csv\")\n    if make_unique:\n        adata.var_names_make_unique()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\"h5ad\": os.path.abspath(out_file), \"n_cells\": int(adata.n_obs),\n              \"n_genes\": int(adata.n_vars),\n              \"summary\": {\"fmt\": f, \"reader\": reader,\n                          \"obs_columns\": list(map(str, adata.obs.columns)),\n                          \"var_columns\": list(map(str, adata.var.columns))}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_read",
+        "fmt": "h5ad",
+        "out_file": "~/workspace/data/singlecell-dataset/results/short/sc-s01/raw.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "filt",
+      "ref": "custom:node_ffb1cd51",
+      "title": "Scanpy: Filter Cells & Genes",
+      "desc": "Drop low-complexity cells, rare genes and high-mito cells (MT- prefix)",
+      "kind": "script",
+      "label": "Scanpy: Filter Cells & Genes",
+      "origin": "custom:node_ffb1cd51",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "raw/QC'd .h5ad",
+          "role": "data"
+        },
+        {
+          "id": "min_genes",
+          "name": "min_genes",
+          "dtype": "int",
+          "description": "min genes detected per cell",
+          "role": "param"
+        },
+        {
+          "id": "min_cells",
+          "name": "min_cells",
+          "dtype": "int",
+          "description": "min cells expressing a gene",
+          "role": "param"
+        },
+        {
+          "id": "max_pct_mito",
+          "name": "max_pct_mito",
+          "dtype": "float",
+          "description": "max mito fraction (%)",
+          "role": "param"
+        },
+        {
+          "id": "mito_prefix",
+          "name": "mito_prefix",
+          "dtype": "string",
+          "description": "mitochondrial gene prefix",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination .h5ad path",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "written .h5ad path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells kept"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "genes kept"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "before/after counts"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_filter(h5ad=\"\", min_genes=200, min_cells=3, max_pct_mito=20.0,\n                  mito_prefix=\"MT-\", out_file=\"filtered.h5ad\"):\n    \"\"\"Filter low-quality cells and rarely-detected genes. Uses the\n    pct_counts_mt QC column when present; computes it from mito_prefix\n    when not.\"\"\"\n    import os\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading\")\n    adata = sc.read_h5ad(h5ad)\n    n_c0, n_g0 = int(adata.n_obs), int(adata.n_vars)\n    progress(30, \"filtering\")\n    sc.pp.filter_cells(adata, min_genes=int(min_genes))\n    sc.pp.filter_genes(adata, min_cells=int(min_cells))\n    if float(max_pct_mito) < 100:\n        if \"pct_counts_mt\" not in adata.obs.columns:\n            adata.var[\"mt\"] = adata.var_names.str.startswith(mito_prefix)\n            sc.pp.calculate_qc_metrics(adata, qc_vars=[\"mt\"], inplace=True)\n        adata = adata[adata.obs[\"pct_counts_mt\"] <= float(max_pct_mito)].copy()\n    progress(80, \"writing h5ad\")\n    os.makedirs(os.path.dirname(os.path.abspath(out_file)) or \".\", exist_ok=True)\n    adata.write_h5ad(out_file)\n    result = {\n        \"h5ad\": os.path.abspath(out_file),\n        \"n_cells\": int(adata.n_obs),\n        \"n_genes\": int(adata.n_vars),\n        \"summary\": {\"cells_before\": n_c0, \"cells_after\": int(adata.n_obs),\n                    \"genes_before\": n_g0, \"genes_after\": int(adata.n_vars),\n                    \"min_genes\": int(min_genes), \"min_cells\": int(min_cells),\n                    \"max_pct_mito\": float(max_pct_mito)},\n    }\n    if adata.n_obs == 0 or adata.n_vars == 0:\n        raise ValueError(\"filters removed every cell or gene \u2014 loosen \"\n                         \"min_genes/min_cells/max_pct_mito\")\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_filter",
+        "min_genes": 50,
+        "min_cells": 10,
+        "max_pct_mito": 20,
+        "mito_prefix": "MT-",
+        "out_file": "~/workspace/data/singlecell-dataset/results/short/sc-s01/filtered.h5ad"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "plotqc",
+      "ref": "custom:node_a5800ad0",
+      "title": "Scanpy: Plot QC",
+      "desc": "QC violins + counts-vs-genes scatter PNGs from the filtered h5ad",
+      "kind": "script",
+      "label": "Scanpy: Plot QC",
+      "origin": "custom:node_a5800ad0",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "QC'd .h5ad (has obs qc columns)",
+          "role": "data"
+        },
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "string",
+          "description": "destination directory for PNGs",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "out_dir",
+          "name": "out_dir",
+          "dtype": "file",
+          "description": "written figure directory"
+        },
+        {
+          "id": "paths",
+          "name": "paths",
+          "dtype": "dict",
+          "description": "figure name -> png path"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cells plotted"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "metrics plotted"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "def scanpy_plot_qc(h5ad=\"\", out_dir=\"qc_figs\"):\n    \"\"\"QC figure set \u2014 violins of n_genes/total_counts/pct_mito plus a\n    counts-vs-genes scatter \u2014 from the h5ad produced by QC Metrics.\"\"\"\n    import os\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    import scanpy as sc\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    adata = sc.read_h5ad(h5ad)\n    metrics = [c for c in (\"n_genes_by_counts\", \"total_counts\",\n                           \"pct_counts_mt\") if c in adata.obs.columns]\n    if not metrics:\n        raise ValueError(\n            \"no QC metric columns in obs \u2014 run 'Scanpy: QC Metrics' \"\n            \"upstream so this node has something to plot\")\n    out_dir_abs = os.path.abspath(out_dir)\n    os.makedirs(out_dir_abs, exist_ok=True)\n    paths = {}\n\n    progress(30, \"violin\")\n    sc.pl.violin(adata, metrics, jitter=0.4, multi_panel=True,\n                 show=False)\n    paths[\"violin\"] = os.path.join(out_dir_abs, \"qc_violin.png\")\n    plt.savefig(paths[\"violin\"], dpi=160, bbox_inches=\"tight\")\n    plt.close(\"all\")\n\n    if \"total_counts\" in adata.obs and \"n_genes_by_counts\" in adata.obs:\n        progress(60, \"scatter\")\n        sc.pl.scatter(adata, x=\"total_counts\",\n                      y=\"n_genes_by_counts\", show=False)\n        paths[\"scatter\"] = os.path.join(out_dir_abs,\n                                        \"qc_counts_vs_genes.png\")\n        plt.savefig(paths[\"scatter\"], dpi=160, bbox_inches=\"tight\")\n        plt.close(\"all\")\n\n    result = {\"out_dir\": out_dir_abs, \"paths\": paths,\n              \"n_cells\": int(adata.n_obs),\n              \"summary\": {\"metrics_plotted\": metrics}}\n    import json\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "scanpy_plot_qc",
+        "out_dir": "~/workspace/data/singlecell-dataset/results/short/sc-s01/qc_plots"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_h5ad.value",
+      "to": "read.path"
+    },
+    {
+      "from": "read.h5ad",
+      "to": "filt.h5ad"
+    },
+    {
+      "from": "filt.h5ad",
+      "to": "plotqc.h5ad"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

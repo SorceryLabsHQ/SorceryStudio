@@ -1,0 +1,882 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_dde1ecf129934b18",
+  "name": "qc-only-triage-of-incoming-sequencing-data",
+  "meta": {
+    "created": "2026-12-06T01:50:01.000Z",
+    "modified": "2026-12-06T01:50:01.000Z",
+    "author": "",
+    "tags": [
+      "rna-seq",
+      "qc",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "ctrl_1_r1",
+      "ref": "sys:data:string",
+      "title": "ctrl_1_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for ctrl_1",
+      "kind": "tool",
+      "label": "ctrl_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_1_r2",
+      "ref": "sys:data:string",
+      "title": "ctrl_1_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for ctrl_1",
+      "kind": "tool",
+      "label": "ctrl_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_2_r1",
+      "ref": "sys:data:string",
+      "title": "ctrl_2_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for ctrl_2",
+      "kind": "tool",
+      "label": "ctrl_2_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_2_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_2_r2",
+      "ref": "sys:data:string",
+      "title": "ctrl_2_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for ctrl_2",
+      "kind": "tool",
+      "label": "ctrl_2_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_2_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_1_r1",
+      "ref": "sys:data:string",
+      "title": "treat_1_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for treat_1",
+      "kind": "tool",
+      "label": "treat_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_1_r2",
+      "ref": "sys:data:string",
+      "title": "treat_1_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for treat_1",
+      "kind": "tool",
+      "label": "treat_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_1_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "env",
+      "ref": "sys:data:string",
+      "title": "rna-biostudio",
+      "desc": "Conda env id for all RNA-seq bash nodes",
+      "kind": "tool",
+      "label": "rna-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "rna-biostudio"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "fastqc_ctrl_1",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0280/qc",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastp_ctrl_1",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "ctrl_1",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0280/qc",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastqc_ctrl_2",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0280/qc",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastp_ctrl_2",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "ctrl_2",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0280/qc",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastqc_treat_1",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0280/qc",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastp_treat_1",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "treat_1",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0280/qc",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "multiqc",
+      "ref": "custom:rna_seq_multiqc_report",
+      "kind": "script",
+      "title": "RNA-seq: MultiQC Report",
+      "label": "RNA-seq: MultiQC Report",
+      "origin": "custom:rna_seq_multiqc_report",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_DIR",
+          "name": "INPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq (directory to scan for QC files)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq/multiqc",
+          "role": "sink"
+        },
+        {
+          "id": "REPORT_NAME",
+          "name": "REPORT_NAME",
+          "dtype": "string",
+          "description": "multiqc_report",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/rnaseq/multiqc/multiqc_report.html"
+        },
+        {
+          "id": "report_dir",
+          "name": "report_dir",
+          "dtype": "file",
+          "description": "MultiQC output dir (report + parsed data)"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_DIR=\"out/rnaseq\"\nOUTPUT_DIR=\"out/rnaseq/multiqc\"\nREPORT_NAME=\"multiqc_report\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\necho \"Running MultiQC over $INPUT_DIR...\"\nmultiqc -f -n \"${REPORT_NAME}.html\" -o \"$OUTPUT_DIR\" \"$INPUT_DIR\"\n\necho \"MultiQC report: $OUTPUT_DIR/${REPORT_NAME}.html\"\n\n# Output variables\necho \"__BASH_OUTPUT__ report_html=$OUTPUT_DIR/${REPORT_NAME}.html\"\necho \"__BASH_OUTPUT__ report_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_multiqc_report",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0280/multiqc",
+        "REPORT_NAME": "qc_triage_0280"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 0
+      },
+      "desc": "RNA-seq: MultiQC Report"
+    }
+  ],
+  "edges": [
+    {
+      "from": "ctrl_1_r1.value",
+      "to": "fastqc_ctrl_1.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_1_r2.value",
+      "to": "fastqc_ctrl_1.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_1_r1.value",
+      "to": "fastp_ctrl_1.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_1_r2.value",
+      "to": "fastp_ctrl_1.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_2_r1.value",
+      "to": "fastqc_ctrl_2.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_2_r2.value",
+      "to": "fastqc_ctrl_2.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_2_r1.value",
+      "to": "fastp_ctrl_2.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_2_r2.value",
+      "to": "fastp_ctrl_2.FASTQ_R2"
+    },
+    {
+      "from": "treat_1_r1.value",
+      "to": "fastqc_treat_1.FASTQ_R1"
+    },
+    {
+      "from": "treat_1_r2.value",
+      "to": "fastqc_treat_1.FASTQ_R2"
+    },
+    {
+      "from": "treat_1_r1.value",
+      "to": "fastp_treat_1.FASTQ_R1"
+    },
+    {
+      "from": "treat_1_r2.value",
+      "to": "fastp_treat_1.FASTQ_R2"
+    },
+    {
+      "from": "fastqc_ctrl_1.output_dir",
+      "to": "multiqc.INPUT_DIR"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_ctrl_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_ctrl_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_ctrl_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_ctrl_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_treat_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_treat_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "multiqc.CONDA_ENV"
+    }
+  ]
+}

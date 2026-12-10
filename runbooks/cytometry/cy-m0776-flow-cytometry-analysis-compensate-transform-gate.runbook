@@ -1,0 +1,536 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24995d30812f90a",
+  "name": "cy-m0776-flow-cytometry-analysis-compensate-transform-gate",
+  "meta": {
+    "created": "2026-12-06T04:21:25.384Z",
+    "modified": "2026-12-06T04:21:25.384Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input FCS sample paths for the immunophenotyping panel",
+      "id": "fcs_list",
+      "params": {
+        "value": "~/workspace/data/cytometry-demo/sample_1.fcs,~/workspace/data/cytometry-demo/sample_2.fcs,~/workspace/data/cytometry-demo/sample_3.fcs,~/workspace/data/cytometry-demo/sample_4.fcs"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_fcs_files",
+      "kind": "tool",
+      "label": "sample_fcs_files",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input FCS sample 1 for the immunophenotyping panel",
+      "id": "fcs1",
+      "params": {
+        "value": "~/workspace/data/cytometry-demo/sample_1.fcs"
+      },
+      "ref": "sys:data:string",
+      "title": "sample_1.fcs",
+      "kind": "tool",
+      "label": "sample_1.fcs",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Spillover matrix for compensation",
+      "id": "spill",
+      "params": {
+        "value": "~/workspace/data/cytometry-demo/spillover.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "spillover.csv",
+      "kind": "tool",
+      "label": "spillover.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Inventory event counts and channels of the immunophenotyping FCS files",
+      "id": "inv",
+      "params": {
+        "code": "def fcs_inventory(fcs_files='', out_file='fcs_inventory.csv'):\n    '''Inventory FCS metadata without loading event arrays. fcs_files may be a list or comma/semicolon-separated string.'''\n    import os\n    import pandas as pd\n    from flowio import FlowData\n\n    if isinstance(fcs_files, (list, tuple)):\n        files = [str(x) for x in fcs_files if str(x).strip()]\n    else:\n        files = [x.strip() for x in str(fcs_files).replace(';', ',').split(',') if x.strip()]\n    if not files:\n        raise ValueError('fcs_files must contain at least one FCS path')\n    rows = []\n    for path in files:\n        if not os.path.isfile(path):\n            raise ValueError(f'FCS file does not exist: {path}')\n        try:\n            fd = FlowData(path, only_text=True)\n        except Exception as exc:\n            raise ValueError('failed to parse FCS file ' + path + ': ' + str(exc))\n        text = dict(getattr(fd, 'text', {}) or {})\n        pnn = list(getattr(fd, 'pnn_labels', []) or [])\n        pns = list(getattr(fd, 'pns_labels', []) or [])\n        rows.append({'file': path, 'file_size_bytes': int(os.path.getsize(path)), 'fcs_version': str(getattr(fd, 'version', '')), 'n_events': int(getattr(fd, 'event_count', 0) or 0), 'n_channels': int(getattr(fd, 'channel_count', len(pnn)) or 0), 'channels': '|'.join(str(x) for x in pnn), 'stain_channels': '|'.join(str(x) for x in pns), 'instrument': str(text.get('cyt', '')), 'date': str(text.get('date', '')), 'operator': str(text.get('op', '')), 'sample': str(text.get('src', ''))})\n    out = pd.DataFrame(rows)\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    out.to_csv(out_path, index=False)\n    if 'display' in globals():\n        display(out)\n    return {'inventory': out_path, 'n_files': int(len(out)), 'n_events': int(out['n_events'].sum())}\n",
+        "function_name": "fcs_inventory",
+        "out_file": "inventory.csv"
+      },
+      "ref": "custom:node_cy0001",
+      "title": "FCS: Parse + Inventory",
+      "kind": "script",
+      "label": "FCS: Parse + Inventory",
+      "origin": "custom:node_cy0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "fcs_files",
+          "name": "fcs_files",
+          "dtype": "list",
+          "description": "one FCS path, a list of paths, or comma/semicolon-separated paths",
+          "role": "data"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "inventory csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "inventory",
+          "name": "inventory",
+          "dtype": "file",
+          "description": "FCS metadata inventory csv path"
+        },
+        {
+          "id": "n_files",
+          "name": "n_files",
+          "dtype": "int",
+          "description": "files inventoried"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "sum of events across files"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Compensate FL1/FL2 spillover using the spillover matrix",
+      "id": "comp",
+      "params": {
+        "code": "def fcs_compensate(fcs='', spillover_csv='', channels='', out_file='compensated.fcs'):\n    '''Compensate FCS events. The input matrix is a spillover matrix; its inverse is applied to rows of observed events.'''\n    import os\n    import numpy as np\n    import pandas as pd\n    from flowio import FlowData, create_fcs\n\n    if not fcs or not os.path.isfile(fcs):\n        raise ValueError(f'fcs is required and must be an existing file: {fcs}')\n    try:\n        fd = FlowData(fcs)\n        arr = np.asarray(fd.as_array(preprocess=True), dtype=float).copy()\n    except Exception as exc:\n        raise ValueError('failed to parse FCS events: ' + str(exc))\n    if arr.ndim != 2 or arr.shape[0] == 0 or arr.shape[1] == 0:\n        raise ValueError('FCS file contains no two-dimensional event data')\n    labels = list(getattr(fd, 'pnn_labels', []) or [])\n    if len(labels) != arr.shape[1]:\n        labels = ['P' + str(i + 1) for i in range(arr.shape[1])]\n    labels = [str(x) for x in labels]\n    opt_labels = list(getattr(fd, 'pns_labels', []) or labels)\n    if len(opt_labels) != len(labels):\n        opt_labels = labels\n    opt_labels = [str(x) for x in opt_labels]\n    if spillover_csv:\n        if not os.path.isfile(spillover_csv):\n            raise ValueError(f'spillover_csv was supplied but is not an existing file: {spillover_csv}')\n        matdf = pd.read_csv(spillover_csv, index_col=0)\n        if matdf.shape[0] != matdf.shape[1]:\n            raise ValueError('spillover_csv must be a square matrix with row labels in the first column and matching channel column labels')\n        row_labels = [str(x) for x in matdf.index]\n        col_labels = [str(x) for x in matdf.columns]\n        if sorted(row_labels) != sorted(col_labels):\n            raise ValueError('spillover_csv row and column channel labels do not match')\n        matdf.index = row_labels\n        matdf.columns = col_labels\n        matdf = matdf.loc[row_labels, row_labels]\n        matrix = matdf.apply(pd.to_numeric, errors='coerce').to_numpy(dtype=float)\n        if np.isnan(matrix).any():\n            raise ValueError('spillover_csv contains non-numeric matrix entries')\n        matrix_channels = row_labels\n        matrix_source = 'csv:' + os.path.basename(spillover_csv)\n    else:\n        text = dict(getattr(fd, 'text', {}) or {})\n        spill = ''\n        for key in ('spill', 'spillover', 'spillovermatrix'):\n            if key in text:\n                spill = str(text[key])\n                break\n        if not spill:\n            raise ValueError('FCS has no spill/spillover metadata; provide spillover_csv')\n        parts = [p.strip() for p in spill.replace(chr(10), ',').replace(chr(13), ',').split(',') if p.strip()]\n        if len(parts) < 2:\n            raise ValueError('FCS spillover metadata is malformed or empty')\n        try:\n            n_matrix = int(float(parts[0]))\n        except Exception:\n            raise ValueError('FCS spillover metadata does not start with a matrix dimension')\n        need = 1 + n_matrix + n_matrix * n_matrix\n        if len(parts) < need:\n            raise ValueError('FCS spillover metadata is truncated: expected ' + str(need) + ' comma-separated fields')\n        matrix_channels = parts[1:1 + n_matrix]\n        try:\n            matrix = np.asarray([float(x) for x in parts[1 + n_matrix:need]], dtype=float).reshape(n_matrix, n_matrix)\n        except Exception:\n            raise ValueError('FCS spillover metadata contains non-numeric matrix entries')\n        matrix_source = 'fcs_metadata'\n    if str(channels).strip():\n        chosen = [x.strip() for x in str(channels).split(',') if x.strip()]\n    else:\n        chosen = [str(x) for x in matrix_channels if str(x) in labels]\n    if not chosen:\n        raise ValueError('no spillover matrix channels match FCS channel labels')\n    missing_fcs = [c for c in chosen if c not in labels]\n    missing_matrix = [c for c in chosen if c not in matrix_channels]\n    if missing_fcs:\n        raise ValueError('channels absent from FCS: ' + ', '.join(missing_fcs))\n    if missing_matrix:\n        raise ValueError('channels absent from spillover matrix: ' + ', '.join(missing_matrix))\n    channel_idx = [labels.index(c) for c in chosen]\n    matrix_idx = [matrix_channels.index(c) for c in chosen]\n    sub = matrix[np.ix_(matrix_idx, matrix_idx)]\n    try:\n        inverse = np.linalg.inv(sub)\n    except Exception:\n        raise ValueError('spillover matrix is singular and cannot be inverted for compensation')\n    arr[:, channel_idx] = arr[:, channel_idx] @ inverse\n    if not np.isfinite(arr).all():\n        raise ValueError('compensation produced non-finite event values; inspect matrix orientation and input data')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    metadata = {'src': os.path.basename(fcs), 'compensation': 'applied_inverse_spillover', 'compensation_source': matrix_source, 'compensated_channels': '|'.join(chosen)}\n    with open(out_path, 'wb') as handle:\n        create_fcs(handle, arr.astype('float32').flatten().tolist(), labels, opt_channel_names=opt_labels, metadata_dict=metadata)\n    if 'progress' in globals():\n        progress(100, 'compensated FCS written')\n    return {'compensated_fcs': out_path, 'n_events': int(arr.shape[0]), 'n_channels_compensated': int(len(chosen)), 'matrix_source': matrix_source}\n",
+        "function_name": "fcs_compensate",
+        "channels": "FL1-A,FL2-A",
+        "out_file": "compensated.fcs"
+      },
+      "ref": "custom:node_cy0002",
+      "title": "FCS: Compensation",
+      "kind": "script",
+      "label": "FCS: Compensation",
+      "origin": "custom:node_cy0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "fcs",
+          "name": "fcs",
+          "dtype": "file",
+          "description": "input FCS file",
+          "role": "data"
+        },
+        {
+          "id": "spillover_csv",
+          "name": "spillover_csv",
+          "dtype": "file",
+          "description": "optional square spillover matrix csv with row labels; empty uses embedded FCS spill metadata",
+          "role": "data"
+        },
+        {
+          "id": "channels",
+          "name": "channels",
+          "dtype": "string",
+          "description": "comma-separated channels to compensate; empty uses matrix channels present in the FCS",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "compensated FCS output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "compensated_fcs",
+          "name": "compensated_fcs",
+          "dtype": "file",
+          "description": "compensated FCS path"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "events written"
+        },
+        {
+          "id": "n_channels_compensated",
+          "name": "n_channels_compensated",
+          "dtype": "int",
+          "description": "channels compensated"
+        },
+        {
+          "id": "matrix_source",
+          "name": "matrix_source",
+          "dtype": "string",
+          "description": "spillover provenance: csv file or fcs_metadata"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 190
+      }
+    },
+    {
+      "desc": "Logicle-transform the compensated fluorescence channels",
+      "id": "tr",
+      "params": {
+        "code": "def fcs_transform(fcs='', channels='', method='logicle', top=262144.0, logicle_width=0.5, decades=4.41854, negative_decades=0.0, biex_width=-10.0, out_file='transformed.fcs', out_params='transform_params.json'):\n    '''Transform selected FCS channels with FlowKit transforms and write transformed event data plus json parameters.'''\n    import os\n    import json\n    import numpy as np\n    from flowio import FlowData, create_fcs\n    from flowkit import transforms\n\n    if not fcs or not os.path.isfile(fcs):\n        raise ValueError(f'fcs is required and must be an existing file: {fcs}')\n    method = str(method).strip().lower()\n    if method in ('biex', 'wspbiex', 'flowjo_biexponential'):\n        method = 'biexponential'\n    if method not in ('logicle', 'biexponential'):\n        raise ValueError('method must be logicle or biexponential')\n    try:\n        top = float(top)\n        logicle_width = float(logicle_width)\n        decades = float(decades)\n        negative_decades = float(negative_decades)\n        biex_width = float(biex_width)\n    except Exception:\n        raise ValueError('transform parameters top/logicle_width/decades/negative_decades/biex_width must be numeric')\n    if top <= 0 or decades <= 0 or logicle_width < 0 or negative_decades < 0:\n        raise ValueError('top and decades must be positive; widths and negative_decades must be non-negative')\n    if method == 'biexponential' and biex_width >= 0:\n        raise ValueError('biex_width must be negative for FlowJo-style biexponential transforms')\n    try:\n        fd = FlowData(fcs)\n        arr = np.asarray(fd.as_array(preprocess=True), dtype=float).copy()\n    except Exception as exc:\n        raise ValueError('failed to parse FCS events: ' + str(exc))\n    if arr.ndim != 2 or arr.shape[0] == 0 or arr.shape[1] == 0:\n        raise ValueError('FCS file contains no two-dimensional event data')\n    labels = list(getattr(fd, 'pnn_labels', []) or [])\n    if len(labels) != arr.shape[1]:\n        labels = ['P' + str(i + 1) for i in range(arr.shape[1])]\n    labels = [str(x) for x in labels]\n    opt_labels = list(getattr(fd, 'pns_labels', []) or labels)\n    if len(opt_labels) != len(labels):\n        opt_labels = labels\n    opt_labels = [str(x) for x in opt_labels]\n    if str(channels).strip():\n        chosen = [x.strip() for x in str(channels).split(',') if x.strip()]\n    else:\n        chosen = [c for c in labels if not c.lower().startswith(('fsc', 'ssc')) and c.lower() != 'time']\n        if not chosen:\n            chosen = [c for c in labels if c.lower() != 'time']\n    if not chosen:\n        raise ValueError('no channels available to transform')\n    missing = [c for c in chosen if c not in labels]\n    if missing:\n        raise ValueError('channels absent from FCS: ' + ', '.join(missing) + '; available: ' + ', '.join(labels))\n    try:\n        if method == 'logicle':\n            xform = transforms.LogicleTransform(param_t=top, param_w=logicle_width, param_m=decades, param_a=negative_decades)\n        else:\n            xform = transforms.WSPBiexTransform(negative=negative_decades, width=biex_width, positive=decades, max_value=top)\n    except Exception as exc:\n        raise ValueError('invalid transform parameters: ' + str(exc))\n    for channel in chosen:\n        idx = labels.index(channel)\n        try:\n            arr[:, idx] = np.asarray(xform.apply(arr[:, idx].astype(float)), dtype=float).reshape(-1)\n        except Exception as exc:\n            raise RuntimeError('transform failed for channel ' + channel + ': ' + str(exc))\n    if not np.isfinite(arr).all():\n        raise ValueError('transform produced non-finite event values')\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    params_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_params)\n    record = {'method': method, 'channels': chosen, 'top': top, 'logicle_width': logicle_width, 'decades': decades, 'negative_decades': negative_decades, 'biex_width': biex_width, 'source_fcs': os.path.basename(fcs)}\n    with open(params_path, 'w') as handle:\n        json.dump(record, handle, indent=2)\n    metadata = {'src': os.path.basename(fcs), 'transform_method': method, 'transform_channels': '|'.join(chosen), 'transform_record': os.path.basename(params_path)}\n    with open(out_path, 'wb') as handle:\n        create_fcs(handle, arr.astype('float32').flatten().tolist(), labels, opt_channel_names=opt_labels, metadata_dict=metadata)\n    if 'progress' in globals():\n        progress(100, 'transformed FCS written')\n    return {'transformed_fcs': out_path, 'transform_params': params_path, 'n_events': int(arr.shape[0]), 'n_channels': int(len(chosen))}\n",
+        "function_name": "fcs_transform",
+        "channels": "FL1-A,FL2-A",
+        "decades": 4.41854,
+        "logicle_width": 0.5,
+        "method": "logicle",
+        "out_file": "transformed.fcs",
+        "out_params": "transform_params.json",
+        "top": 262144
+      },
+      "ref": "custom:node_cy0003",
+      "title": "FCS: Transform",
+      "kind": "script",
+      "label": "FCS: Transform",
+      "origin": "custom:node_cy0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "fcs",
+          "name": "fcs",
+          "dtype": "file",
+          "description": "input FCS file",
+          "role": "data"
+        },
+        {
+          "id": "channels",
+          "name": "channels",
+          "dtype": "string",
+          "description": "comma-separated channels; empty transforms non-scatter non-time channels",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "logicle or biexponential",
+          "role": "param"
+        },
+        {
+          "id": "top",
+          "name": "top",
+          "dtype": "float",
+          "description": "top of scale parameter T/max_value",
+          "role": "param"
+        },
+        {
+          "id": "logicle_width",
+          "name": "logicle_width",
+          "dtype": "float",
+          "description": "logicle W width in approximate linear decades",
+          "role": "param"
+        },
+        {
+          "id": "decades",
+          "name": "decades",
+          "dtype": "float",
+          "description": "positive decades M/positive parameter",
+          "role": "param"
+        },
+        {
+          "id": "negative_decades",
+          "name": "negative_decades",
+          "dtype": "float",
+          "description": "additional negative decades",
+          "role": "param"
+        },
+        {
+          "id": "biex_width",
+          "name": "biex_width",
+          "dtype": "float",
+          "description": "FlowJo biexponential width basis, normally negative",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "string",
+          "description": "transformed FCS output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_params",
+          "name": "out_params",
+          "dtype": "file",
+          "description": "transform parameter json output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "transformed_fcs",
+          "name": "transformed_fcs",
+          "dtype": "file",
+          "description": "transformed FCS path"
+        },
+        {
+          "id": "transform_params",
+          "name": "transform_params",
+          "dtype": "dict",
+          "description": "json parameter record path"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "events written"
+        },
+        {
+          "id": "n_channels",
+          "name": "n_channels",
+          "dtype": "int",
+          "description": "channels transformed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Manual lymphocyte gate then FL1-positive range gate on transformed events",
+      "id": "gate",
+      "params": {
+        "code": "def gate_manual(fcs='', gates_json='[]', out_membership='gate_membership.csv', out_fcs='gated.fcs'):\n    '''Apply JSON manual gates. Gates may reference a parent gate that appeared earlier; pass_all is the conjunction of all gates.'''\n    import os\n    import json\n    import numpy as np\n    import pandas as pd\n    from matplotlib.path import Path\n    from flowio import FlowData, create_fcs\n\n    if not fcs or not os.path.isfile(fcs):\n        raise ValueError(f'fcs is required and must be an existing file: {fcs}')\n    spec_text = str(gates_json).strip()\n    if spec_text and os.path.isfile(spec_text):\n        with open(spec_text) as handle:\n            spec_text = handle.read()\n    if not spec_text:\n        raise ValueError('gates_json must be a JSON string or path to a JSON gate specification')\n    try:\n        spec = json.loads(spec_text)\n    except Exception as exc:\n        raise ValueError('gates_json is not valid JSON: ' + str(exc))\n    if isinstance(spec, dict) and isinstance(spec.get('gates'), list):\n        gates = spec['gates']\n    elif isinstance(spec, dict):\n        gates = []\n        for name, gate in spec.items():\n            if isinstance(gate, dict):\n                item = dict(gate)\n                item.setdefault('name', name)\n                gates.append(item)\n    elif isinstance(spec, list):\n        gates = spec\n    else:\n        raise ValueError('gates_json must decode to a list of gates, a mapping of name to gate, or an object with a gates list')\n    if not gates:\n        raise ValueError('at least one gate is required')\n    try:\n        fd = FlowData(fcs)\n        arr = np.asarray(fd.as_array(preprocess=True), dtype=float)\n    except Exception as exc:\n        raise ValueError('failed to parse FCS events: ' + str(exc))\n    if arr.ndim != 2 or arr.shape[0] == 0 or arr.shape[1] == 0:\n        raise ValueError('FCS file contains no two-dimensional event data')\n    labels = list(getattr(fd, 'pnn_labels', []) or [])\n    if len(labels) != arr.shape[1]:\n        labels = ['P' + str(i + 1) for i in range(arr.shape[1])]\n    labels = [str(x) for x in labels]\n    opt_labels = list(getattr(fd, 'pns_labels', []) or labels)\n    if len(opt_labels) != len(labels):\n        opt_labels = labels\n    opt_labels = [str(x) for x in opt_labels]\n    n_events = int(arr.shape[0])\n    membership = pd.DataFrame({'event_index': np.arange(n_events)})\n    masks = {}\n    combined = np.ones(n_events, dtype=bool)\n    for i, gate in enumerate(gates):\n        if not isinstance(gate, dict):\n            raise ValueError('gate entry ' + str(i + 1) + ' is not an object')\n        name = str(gate.get('name') or 'gate_' + str(i + 1))\n        if name in masks:\n            raise ValueError('duplicate gate name: ' + name)\n        gtype = str(gate.get('type') or '').strip().lower()\n        parent = str(gate.get('parent') or '')\n        if parent:\n            if parent not in masks:\n                raise ValueError('parent gate ' + parent + ' for ' + name + ' must appear earlier in gates_json')\n            parent_mask = masks[parent]\n        else:\n            parent_mask = np.ones(n_events, dtype=bool)\n        if gtype in ('rect', 'rectangle'):\n            xchan = str(gate.get('x') or '')\n            ychan = str(gate.get('y') or '')\n            if xchan not in labels or ychan not in labels:\n                raise ValueError('rectangle gate ' + name + ' references unknown x/y channel; available: ' + ', '.join(labels))\n            xmin = float(gate.get('xmin', -float('inf')))\n            xmax = float(gate.get('xmax', float('inf')))\n            ymin = float(gate.get('ymin', -float('inf')))\n            ymax = float(gate.get('ymax', float('inf')))\n            if xmin > xmax or ymin > ymax:\n                raise ValueError('rectangle gate ' + name + ' has min greater than max')\n            xi = labels.index(xchan)\n            yi = labels.index(ychan)\n            mask = (arr[:, xi] >= xmin) & (arr[:, xi] <= xmax) & (arr[:, yi] >= ymin) & (arr[:, yi] <= ymax)\n        elif gtype in ('polygon', 'poly'):\n            xchan = str(gate.get('x') or '')\n            ychan = str(gate.get('y') or '')\n            if xchan not in labels or ychan not in labels:\n                raise ValueError('polygon gate ' + name + ' references unknown x/y channel; available: ' + ', '.join(labels))\n            points = gate.get('points')\n            if points is None:\n                points = gate.get('vertices')\n            if not isinstance(points, list) or len(points) < 3:\n                raise ValueError('polygon gate ' + name + ' needs at least three points')\n            try:\n                xy = np.asarray(points, dtype=float)\n            except Exception:\n                raise ValueError('polygon gate ' + name + ' points must be numeric [x, y] pairs')\n            if xy.ndim != 2 or xy.shape[1] != 2:\n                raise ValueError('polygon gate ' + name + ' points must be [x, y] pairs')\n            xi = labels.index(xchan)\n            yi = labels.index(ychan)\n            mask = Path(xy).contains_points(np.column_stack((arr[:, xi], arr[:, yi])))\n        elif gtype in ('range', 'interval', 'threshold'):\n            channel = str(gate.get('channel') or gate.get('x') or '')\n            if channel not in labels:\n                raise ValueError('range gate ' + name + ' references unknown channel; available: ' + ', '.join(labels))\n            low = float(gate.get('min', gate.get('low', -float('inf'))))\n            high = float(gate.get('max', gate.get('high', float('inf'))))\n            if low > high:\n                raise ValueError('range gate ' + name + ' has min greater than max')\n            idx = labels.index(channel)\n            mask = (arr[:, idx] >= low) & (arr[:, idx] <= high)\n        else:\n            raise ValueError('unsupported manual gate type for ' + name + ': ' + gtype + '; use rect, polygon, or range')\n        mask = mask & parent_mask\n        masks[name] = mask\n        membership[name] = mask\n        combined = combined & mask\n    membership['pass_all'] = combined\n    membership_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_membership)\n    fcs_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_fcs)\n    membership.to_csv(membership_path, index=False)\n    gated = arr[combined]\n    metadata = {'src': os.path.basename(fcs), 'gate_count': str(len(gates)), 'gate_membership': os.path.basename(membership_path)}\n    with open(fcs_path, 'wb') as handle:\n        create_fcs(handle, gated.astype('float32').flatten().tolist(), labels, opt_channel_names=opt_labels, metadata_dict=metadata)\n    if 'display' in globals():\n        display({'n_pass': int(combined.sum()), 'n_events': n_events})\n    return {'membership': membership_path, 'gated_fcs': fcs_path, 'n_events': n_events, 'n_pass': int(combined.sum())}\n",
+        "function_name": "gate_manual",
+        "gates_json": "[{\"name\":\"lymphocytes\",\"type\":\"rect\",\"x\":\"FSC-A\",\"y\":\"SSC-A\",\"xmin\":30000,\"xmax\":90000,\"ymin\":10000,\"ymax\":60000},{\"name\":\"FL1_positive\",\"type\":\"range\",\"channel\":\"FL1-A\",\"min\":0}]",
+        "out_fcs": "gated.fcs",
+        "out_membership": "membership.csv"
+      },
+      "ref": "custom:node_cy0004",
+      "title": "Gating: Manual Gates",
+      "kind": "script",
+      "label": "Gating: Manual Gates",
+      "origin": "custom:node_cy0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "fcs",
+          "name": "fcs",
+          "dtype": "file",
+          "description": "input FCS file",
+          "role": "data"
+        },
+        {
+          "id": "gates_json",
+          "name": "gates_json",
+          "dtype": "string",
+          "description": "JSON list/object of rect, polygon, or range gates, or path to such JSON",
+          "role": "param"
+        },
+        {
+          "id": "out_membership",
+          "name": "out_membership",
+          "dtype": "file",
+          "description": "event membership csv output name",
+          "role": "sink"
+        },
+        {
+          "id": "out_fcs",
+          "name": "out_fcs",
+          "dtype": "string",
+          "description": "FCS containing events passing all gates",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "membership",
+          "name": "membership",
+          "dtype": "file",
+          "description": "per-event boolean membership csv path"
+        },
+        {
+          "id": "gated_fcs",
+          "name": "gated_fcs",
+          "dtype": "file",
+          "description": "events passing all gates as FCS"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "input events"
+        },
+        {
+          "id": "n_pass",
+          "name": "n_pass",
+          "dtype": "int",
+          "description": "events passing all gates"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Immunophenotyping population counts and percentages from gate membership",
+      "id": "stats",
+      "params": {
+        "code": "def pop_stats(membership='', hierarchy_json='{}', total_events=0, out_file='population_stats.csv'):\n    '''Compute population statistics. hierarchy_json maps population name to parent population; root/total means all events.'''\n    import os\n    import json\n    import pandas as pd\n\n    if not membership or not os.path.isfile(membership):\n        raise ValueError(f'membership is required and must be an existing file: {membership}')\n    try:\n        hierarchy = json.loads(str(hierarchy_json)) if str(hierarchy_json).strip() else {}\n    except Exception as exc:\n        raise ValueError('hierarchy_json is not valid JSON: ' + str(exc))\n    if not isinstance(hierarchy, dict):\n        raise ValueError('hierarchy_json must decode to an object mapping population name to parent population')\n    try:\n        total_events = int(total_events)\n    except Exception:\n        raise ValueError('total_events must be an integer or zero to infer from the table')\n    if total_events < 0:\n        raise ValueError('total_events must be non-negative')\n    df = pd.read_csv(membership, sep=None, engine='python')\n    if len(df) == 0:\n        raise ValueError('membership table has no rows')\n    total = total_events if total_events else int(len(df))\n    skip = set(('event_index', 'pass_all'))\n    bool_cols = []\n    for col in df.columns:\n        if str(col) in skip:\n            continue\n        vals = set(str(x).lower() for x in df[col].dropna().unique().tolist())\n        if vals and vals.issubset(set(('true', 'false', '0', '1'))):\n            bool_cols.append(col)\n    populations = []\n    masks = {}\n    if bool_cols:\n        for col in bool_cols:\n            series = df[col]\n            mask = series.astype(str).str.lower().isin(('true', '1')).to_numpy()\n            name = str(col)\n            populations.append(name)\n            masks[name] = mask\n    else:\n        cat_col = ''\n        for cand in ('population', 'gate', 'category', 'group'):\n            if cand in df.columns:\n                cat_col = cand\n                break\n        if not cat_col:\n            object_cols = [c for c in df.columns if df[c].dtype == object and df[c].nunique(dropna=True) <= max(2, len(df) // 2)]\n            if object_cols:\n                cat_col = object_cols[0]\n        if not cat_col:\n            raise ValueError('no boolean gate columns or categorical population column found in membership table')\n        for value in df[cat_col].dropna().unique().tolist():\n            name = str(value)\n            populations.append(name)\n            masks[name] = (df[cat_col] == value).to_numpy()\n    rows = []\n    for name in populations:\n        mask = masks[name]\n        count = int(mask.sum())\n        parent = str(hierarchy.get(name, '') or '')\n        if parent and parent not in ('root', 'total'):\n            if parent in masks:\n                parent_count = int(masks[parent].sum())\n                parent_note = ''\n            else:\n                parent_count = 0\n                parent_note = 'parent_not_found'\n        else:\n            parent_count = total\n            parent_note = ''\n        rows.append({'population': name, 'parent': parent or 'root', 'count': count, 'percent_total': float(100.0 * count / max(total, 1)), 'percent_parent': float(100.0 * count / parent_count) if parent_count else 0.0, 'parent_count': int(parent_count), 'note': parent_note})\n    out = pd.DataFrame(rows)\n    out_path = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), out_file)\n    out.to_csv(out_path, index=False)\n    if 'display' in globals():\n        display(out)\n    return {'stats': out_path, 'n_populations': int(len(out)), 'total_events': int(total)}\n",
+        "function_name": "pop_stats",
+        "out_file": "population_stats.csv"
+      },
+      "ref": "custom:node_cy0006",
+      "title": "Gating: Population Statistics",
+      "kind": "script",
+      "label": "Gating: Population Statistics",
+      "origin": "custom:node_cy0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "membership",
+          "name": "membership",
+          "dtype": "file",
+          "description": "boolean membership table or categorical population table",
+          "role": "data"
+        },
+        {
+          "id": "hierarchy_json",
+          "name": "hierarchy_json",
+          "dtype": "string",
+          "description": "JSON object mapping population name to parent population",
+          "role": "param"
+        },
+        {
+          "id": "total_events",
+          "name": "total_events",
+          "dtype": "int",
+          "description": "optional denominator override; zero infers table row count",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "population statistics csv output name",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "file",
+          "description": "population statistics csv path"
+        },
+        {
+          "id": "n_populations",
+          "name": "n_populations",
+          "dtype": "int",
+          "description": "populations reported"
+        },
+        {
+          "id": "total_events",
+          "name": "total_events",
+          "dtype": "int",
+          "description": "total denominator used"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "fcs_list.value",
+      "to": "inv.fcs_files"
+    },
+    {
+      "from": "fcs1.value",
+      "to": "comp.fcs"
+    },
+    {
+      "from": "spill.value",
+      "to": "comp.spillover_csv"
+    },
+    {
+      "from": "comp.compensated_fcs",
+      "to": "tr.fcs"
+    },
+    {
+      "from": "tr.transformed_fcs",
+      "to": "gate.fcs"
+    },
+    {
+      "from": "gate.membership",
+      "to": "stats.membership"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

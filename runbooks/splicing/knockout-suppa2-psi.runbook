@@ -1,0 +1,466 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249eafab2d83bd3",
+  "name": "knockout-suppa2-psi",
+  "meta": {
+    "created": "2026-12-06T05:54:26.098Z",
+    "modified": "2026-12-06T05:54:26.098Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: multi-exon annotation GTF for event generation",
+      "id": "in_gtf",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/splicing.gtf"
+      },
+      "ref": "sys:data:string",
+      "title": "splicing.gtf",
+      "kind": "tool",
+      "label": "splicing.gtf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: transcript TPM table, control condition (quantification stand-in)",
+      "id": "in_tpm_wt",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/wt_tpm.tsv"
+      },
+      "ref": "sys:data:string",
+      "title": "wt_tpm.tsv",
+      "kind": "tool",
+      "label": "wt_tpm.tsv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: transcript TPM table, knockout condition",
+      "id": "in_tpm_ko",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/ko_tpm.tsv"
+      },
+      "ref": "sys:data:string",
+      "title": "ko_tpm.tsv",
+      "kind": "tool",
+      "label": "ko_tpm.tsv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "SUPPA2 PSI generation and differential splicing, wt vs ko",
+      "id": "suppa",
+      "params": {
+        "code": "def suppa_generate_diff_splice(gtf='', tpm_condition1='', tpm_condition2='', event_types='SE', boundary='S', total_filter=0.0, method='empirical', lower_bound=0.0, tpm_threshold=0.0, nan_threshold=0.0, gene_correction=True, output_dir='suppa_out'):\n    import os, subprocess, shutil, sys, json, glob\n    import pandas as pd\n    import os as _os\n    _envbin='~/envs/splicing-biostudio/bin'\n    if _os.path.isdir(_envbin) and _envbin not in _os.environ.get('PATH',''):\n        _os.environ['PATH']=_envbin+_os.pathsep+_os.environ.get('PATH','')\n\n    for label,path in (('gtf',gtf),('tpm_condition1',tpm_condition1),('tpm_condition2',tpm_condition2)):\n        if not path or not os.path.isfile(path):\n            raise ValueError(label+' is not a file: '+str(path))\n    evs=[x.strip().upper() for x in str(event_types).replace(';',',').split(',') if x.strip()]\n    allowed=('SE','SS','MX','RI','FL')\n    bad=[x for x in evs if x not in allowed]\n    if not evs or bad:\n        raise ValueError('event_types must be a comma-separated subset of '+','.join(allowed))\n    if boundary not in ('S','V'):\n        raise ValueError('boundary must be S (strict) or V (variable)')\n    if method not in ('empirical','classical'):\n        raise ValueError('method must be empirical or classical')\n    if float(total_filter) < 0 or float(tpm_threshold) < 0 or float(lower_bound) < 0:\n        raise ValueError('total_filter, tpm_threshold, and lower_bound must be non-negative')\n    if not (0 <= float(nan_threshold) <= 1):\n        raise ValueError('nan_threshold must be in [0,1]')\n\n    exe=shutil.which('suppa.py') or shutil.which('suppa')\n    script=os.path.join(sys.prefix,'share','SUPPA','suppa.py')\n    if exe:\n        basecmd=[exe]\n    elif os.path.isfile(script):\n        basecmd=[sys.executable, script]\n    else:\n        raise ValueError('SUPPA suppa.py executable not found; run the splicing pack install.sh first (SUPPA is copied from the source repository because the PyPI sdist is incomplete)')\n\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    outdir=os.path.join(work, output_dir)\n    os.makedirs(outdir, exist_ok=True)\n    prefix=os.path.join(outdir,'events')\n\n    def run(cmd, label):\n        try:\n            return subprocess.run(cmd, check=True, capture_output=True, text=True, cwd=outdir)\n        except subprocess.CalledProcessError as e:\n            blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1600:]\n            raise RuntimeError(label+' failed: '+blob)\n\n    progress(10, 'SUPPA generateEvents')\n    run(basecmd+['generateEvents','-i',gtf,'-o',prefix,'-f','ioe','-e']+evs+['-b',boundary], 'SUPPA generateEvents')\n    suffix='variable_10' if boundary=='V' else 'strict'\n    ioes=[]\n    for ev in evs:\n        expanded={'SS':['A3','A5'],'FL':['AF','AL']}.get(ev,[ev])\n        for code in expanded:\n            hits=sorted(glob.glob(prefix+'_'+code+'_'+suffix+'.ioe')) or sorted(glob.glob(prefix+'_'+code+'*.ioe'))\n            if hits: ioes.append(hits[0])\n    if not ioes:\n        raise RuntimeError('SUPPA generateEvents completed but produced no .ioe event files in '+outdir)\n\n    progress(30, 'merging event definitions')\n    merged_ioe=os.path.join(outdir,'all_events.ioe')\n    frames=[]\n    for p in ioes:\n        df=pd.read_csv(p, sep='\\t')\n        df['source_ioe']=p\n        frames.append(df)\n    allioe=pd.concat(frames, ignore_index=True).drop_duplicates(subset=['event_id'])\n    allioe[['seqname','gene_id','event_id','alternative_transcripts','total_transcripts']].to_csv(merged_ioe, sep='\\t', index=False)\n\n    def psi(expr, label):\n        outprefix=os.path.join(outdir,label)\n        run(basecmd+['psiPerEvent','--ioe-file',merged_ioe,'--expression-file',expr,'-o',outprefix,'--total-filter',str(float(total_filter))], 'SUPPA psiPerEvent '+label)\n        psifile=outprefix+'.psi'\n        if not os.path.isfile(psifile):\n            raise RuntimeError('SUPPA psiPerEvent did not write expected file '+psifile)\n        return psifile\n\n    progress(45, 'SUPPA psiPerEvent')\n    psi1=psi(tpm_condition1,'cond1')\n    psi2=psi(tpm_condition2,'cond2')\n    outprefix=os.path.join(outdir,'suppa_diff')\n    cmd=basecmd+['diffSplice','--method',method,'--input',merged_ioe,'--psi',psi1,psi2,'--tpm',tpm_condition1,tpm_condition2,'--lower-bound',str(float(lower_bound)),'--tpm-threshold',str(float(tpm_threshold)),'--nan-threshold',str(float(nan_threshold)),'-o',outprefix]\n    if gene_correction:\n        cmd.append('-gc')\n    progress(65, 'SUPPA diffSplice')\n    run(cmd, 'SUPPA diffSplice')\n    dpsi=outprefix+'.dpsi'; psivec=outprefix+'.psivec'\n    if not os.path.isfile(dpsi) or not os.path.isfile(psivec):\n        raise RuntimeError('SUPPA diffSplice completed but .dpsi/.psivec outputs were not found in '+outdir)\n    try:\n        ndpsi=max(0, sum(1 for _ in open(dpsi))-1)\n    except Exception:\n        ndpsi=0\n    stats={'engine':'SUPPA2','status':'completed','n_event_types':len(evs),'n_ioe_files':len(ioes),'n_events':int(allioe.shape[0]),'n_dpsi_rows':int(ndpsi),'method':method,'gene_correction':bool(gene_correction)}\n    progress(100, 'SUPPA complete')\n    result={'dpsi_file':dpsi,'psivec_file':psivec,'events_ioe':merged_ioe,'n_events':int(allioe.shape[0]),'stats':stats}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "suppa_generate_diff_splice",
+        "event_types": "SE",
+        "gene_correction": true,
+        "method": "classical",
+        "output_dir": "~/workspace/data/splicing-results/sp-s0304/suppa_out"
+      },
+      "ref": "custom:node_sp0003",
+      "title": "SUPPA2: Generate PSI + Diff Splice",
+      "kind": "script",
+      "label": "SUPPA2: Generate PSI + Diff Splice",
+      "origin": "custom:node_sp0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "gtf",
+          "name": "gtf",
+          "dtype": "file",
+          "description": "annotation GTF with exon lines",
+          "role": "data"
+        },
+        {
+          "id": "tpm_condition1",
+          "name": "tpm_condition1",
+          "dtype": "file",
+          "description": "condition-1 transcript TPM table",
+          "role": "data"
+        },
+        {
+          "id": "tpm_condition2",
+          "name": "tpm_condition2",
+          "dtype": "file",
+          "description": "condition-2 transcript TPM table",
+          "role": "data"
+        },
+        {
+          "id": "event_types",
+          "name": "event_types",
+          "dtype": "string",
+          "description": "comma-separated SE,SS,MX,RI,FL",
+          "role": "param"
+        },
+        {
+          "id": "boundary",
+          "name": "boundary",
+          "dtype": "string",
+          "description": "S strict or V variable",
+          "role": "param"
+        },
+        {
+          "id": "total_filter",
+          "name": "total_filter",
+          "dtype": "float",
+          "description": "minimum total transcript expression per event",
+          "role": "param"
+        },
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "empirical or classical",
+          "role": "param"
+        },
+        {
+          "id": "lower_bound",
+          "name": "lower_bound",
+          "dtype": "float",
+          "description": "minimum absolute delta PSI tested",
+          "role": "param"
+        },
+        {
+          "id": "tpm_threshold",
+          "name": "tpm_threshold",
+          "dtype": "float",
+          "description": "minimum average TPM",
+          "role": "param"
+        },
+        {
+          "id": "nan_threshold",
+          "name": "nan_threshold",
+          "dtype": "float",
+          "description": "allowed fraction of missing PSI values",
+          "role": "param"
+        },
+        {
+          "id": "gene_correction",
+          "name": "gene_correction",
+          "dtype": "bool",
+          "description": "correct p-values by gene",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "SUPPA output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "dpsi_file",
+          "name": "dpsi_file",
+          "dtype": "file",
+          "description": "SUPPA .dpsi table"
+        },
+        {
+          "id": "psivec_file",
+          "name": "psivec_file",
+          "dtype": "file",
+          "description": "SUPPA .psivec table"
+        },
+        {
+          "id": "events_ioe",
+          "name": "events_ioe",
+          "dtype": "file",
+          "description": "merged .ioe event definitions"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "events tested"
+        },
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "dict",
+          "description": "run status and event counts",
+          "fields": [
+            "engine",
+            "status",
+            "n_events",
+            "method"
+          ]
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "psifile",
+          "name": "psifile",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "MAJIQ-style PSI summary plot of the differential events",
+      "id": "plots",
+      "params": {
+        "code": "def splicing_psi_summary_plots(events_table='', event_id='', fdr_threshold=0.05, min_delta_psi=0.05, top_n=10, out_plot='splicing_psi_summary.png', out_table='splicing_plot_summary.csv'):\n    import os, json\n    import pandas as pd\n    import numpy as np\n    import matplotlib\n    matplotlib.use('Agg')\n    import matplotlib.pyplot as plt\n    from matplotlib.path import Path\n    from matplotlib.patches import PathPatch, Rectangle\n\n    if not events_table or not os.path.isfile(events_table):\n        raise ValueError('events_table is not a file: '+str(events_table))\n    df=pd.read_csv(events_table, sep=None, engine='python')\n    if df.empty:\n        raise ValueError('events_table contains zero rows')\n    required=['event_type','event_id','delta_psi']\n    missing=[c for c in required if c not in df.columns]\n    if missing:\n        raise ValueError('events_table missing required columns '+','.join(missing)+'; use rMATS Parse Output or a compatible PSI table')\n    if not (0 <= float(fdr_threshold) <= 1):\n        raise ValueError('fdr_threshold must be in [0,1]')\n    if float(min_delta_psi) < 0 or int(top_n) < 1:\n        raise ValueError('min_delta_psi must be non-negative and top_n positive')\n    df['abs_delta_psi']=pd.to_numeric(df['delta_psi'],errors='coerce').abs()\n    if 'fdr' not in df.columns: df['fdr']=np.nan\n    if 'significant' not in df.columns:\n        df['significant']=(pd.to_numeric(df['fdr'],errors='coerce') <= float(fdr_threshold)) & (df['abs_delta_psi'] >= float(min_delta_psi))\n    if event_id:\n        hits=df[df['event_id'].astype(str)==str(event_id)]\n        if hits.empty:\n            raise ValueError('event_id not found in events_table: '+str(event_id))\n        top=hits.iloc[0]\n    else:\n        top=df.sort_values(['significant','fdr','abs_delta_psi'],ascending=[False,True,False],na_position='last').iloc[0]\n\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    png=os.path.join(work,out_plot)\n    csvout=os.path.join(work,out_table)\n    os.makedirs(os.path.dirname(os.path.abspath(png)), exist_ok=True)\n    progress(30, 'drawing PSI summary panels')\n    fig,axes=plt.subplots(2,2,figsize=(13,9))\n    ax=axes[0,0]\n    vals=pd.to_numeric(df['delta_psi'],errors='coerce').dropna()\n    ax.hist(vals,bins=min(40,max(8,int(np.sqrt(len(vals)))+1)),color='#4C78A8',alpha=.85)\n    ax.axvline(float(min_delta_psi),color='red',ls='--',lw=1); ax.axvline(-float(min_delta_psi),color='red',ls='--',lw=1)\n    ax.set_xlabel('delta PSI'); ax.set_ylabel('events'); ax.set_title('PSI shift distribution')\n    ax=axes[0,1]\n    fdr=pd.to_numeric(df['fdr'],errors='coerce')\n    x=pd.to_numeric(df['delta_psi'],errors='coerce')\n    y=-np.log10(fdr.clip(lower=1e-300))\n    sig=df['significant'].astype(bool)\n    ax.scatter(x[~sig],y[~sig],s=18,color='#999999',alpha=.65,label='not significant')\n    ax.scatter(x[sig],y[sig],s=22,color='#D62728',alpha=.85,label='significant')\n    ax.axvline(float(min_delta_psi),color='black',ls=':',lw=1); ax.axvline(-float(min_delta_psi),color='black',ls=':',lw=1)\n    ax.set_xlabel('delta PSI'); ax.set_ylabel('-log10(FDR)'); ax.set_title('Differential splicing volcano'); ax.legend(frameon=False)\n    ax=axes[1,0]\n    if 'mean_inc_group1' in df.columns and 'mean_inc_group2' in df.columns:\n        g1=pd.to_numeric(df['mean_inc_group1'],errors='coerce'); g2=pd.to_numeric(df['mean_inc_group2'],errors='coerce')\n        ax.scatter(g1[~sig],g2[~sig],s=18,color='#999999',alpha=.65)\n        ax.scatter(g1[sig],g2[sig],s=22,color='#D62728',alpha=.85)\n        ax.plot([0,1],[0,1],color='black',ls=':',lw=1)\n        ax.set_xlim(-.02,1.02); ax.set_ylim(-.02,1.02)\n        ax.set_xlabel('mean PSI group 1'); ax.set_ylabel('mean PSI group 2'); ax.set_title('Inclusion-level concordance')\n    else:\n        counts=df['event_type'].value_counts()\n        ax.bar(range(len(counts)),counts.values,color='#4C78A8'); ax.set_xticks(range(len(counts))); ax.set_xticklabels(counts.index,rotation=45,ha='right'); ax.set_ylabel('events'); ax.set_title('Event types')\n    ax=axes[1,1]\n    try:\n        chrom=str(top.get('chr','locus')); start=float(top.get('locus_start',np.nan)); end=float(top.get('locus_end',np.nan))\n        inc=float(top.get('inclusion_count',np.nan)); skp=float(top.get('skipping_count',np.nan))\n        if not np.isfinite(start) or not np.isfinite(end) or end <= start:\n            raise ValueError('no coordinates')\n        mid=(start+end)/2.0; span=end-start\n        ax.plot([start,end],[0,0],color='black',lw=1.4)\n        for frac in (.2,.5,.8):\n            pos=start+span*frac\n            ax.add_patch(Rectangle((pos-span*.035,-.09),span*.07,.18,color='#4C78A8',alpha=.9))\n        def arc(x1,x2,h,lw,color):\n            verts=[(x1,0),(x1,h),(x2,h),(x2,0)]\n            codes=[Path.MOVETO,Path.CURVE4,Path.CURVE4,Path.CURVE4]\n            ax.add_patch(PathPatch(Path(verts,codes),fill=False,lw=lw,color=color,alpha=.85))\n        arc(start+span*.2,start+span*.8,.45,max(.6,min(7,skp/5 if np.isfinite(skp) else 1)),'#D62728')\n        arc(start+span*.2,start+span*.5,.28,max(.6,min(7,inc/5 if np.isfinite(inc) else 1)),'#2CA02C')\n        arc(start+span*.5,start+span*.8,.28,max(.6,min(7,inc/5 if np.isfinite(inc) else 1)),'#2CA02C')\n        ax.text(start,.58,'schematic sashimi-style junction arcs (line width ~ counts)',ha='left',fontsize=9)\n        ax.text(start,-.28,f\"{chrom}:{int(start)}-{int(end)}  inclusion={inc:g} skipping={skp:g}\",ha='left',fontsize=9)\n        ax.set_ylim(-.38,.72); ax.set_xlim(start-span*.06,end+span*.06)\n        ax.axis('off')\n    except Exception:\n        labels=df.sort_values('abs_delta_psi',ascending=False).head(int(top_n))['event_id'].astype(str)\n        values=df.sort_values('abs_delta_psi',ascending=False).head(int(top_n))['delta_psi']\n        ax.barh(range(len(labels)),values,color=['#D62728' if v>=0 else '#1F77B4' for v in values])\n        ax.set_yticks(range(len(labels))); ax.set_yticklabels(labels,fontsize=8); ax.axvline(0,color='black',lw=.8); ax.set_xlabel('delta PSI'); ax.set_title('Top absolute PSI shifts')\n    fig.suptitle('MAJIQ-style PSI evidence summary \u2014 schematic, not a MAJIQ run',fontsize=13)\n    fig.tight_layout(rect=(0,0,1,.96))\n    fig.savefig(png,dpi=180)\n    plt.close(fig)\n\n    summary=df.copy()\n    summary['plot_rank_abs_delta']=summary['abs_delta_psi'].rank(ascending=False,method='first')\n    summary=summary.sort_values('plot_rank_abs_delta').head(max(int(top_n),20))\n    summary.to_csv(csvout,index=False)\n    stats={'status':'completed','n_events':int(df.shape[0]),'n_significant':int(df['significant'].astype(bool).sum()),'plotted_event':str(top['event_id']),'visualization_note':'schematic sashimi-style count arcs; not a MAJIQ execution or coverage-track reconstruction'}\n    progress(100, 'plot complete')\n    result={'plot_file':png,'summary_csv':csvout,'n_events':int(df.shape[0]),'plotted_event':str(top['event_id']),'stats':stats}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "splicing_psi_summary_plots",
+        "fdr_threshold": 0.05,
+        "min_delta_psi": 0.1,
+        "out_plot": "~/workspace/data/splicing-results/sp-s0304/psi_plot.png",
+        "out_table": "~/workspace/data/splicing-results/sp-s0304/psi_summary.csv",
+        "top_n": 5
+      },
+      "ref": "custom:node_sp0006",
+      "title": "Splicing: MAJIQ-Style PSI Summary Plots",
+      "kind": "script",
+      "label": "Splicing: MAJIQ-Style PSI Summary Plots",
+      "origin": "custom:node_sp0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "events_table",
+          "name": "events_table",
+          "dtype": "file",
+          "description": "standardized PSI/event table",
+          "role": "data"
+        },
+        {
+          "id": "event_id",
+          "name": "event_id",
+          "dtype": "string",
+          "description": "optional event to feature",
+          "role": "param"
+        },
+        {
+          "id": "fdr_threshold",
+          "name": "fdr_threshold",
+          "dtype": "float",
+          "description": "FDR significance threshold",
+          "role": "param"
+        },
+        {
+          "id": "min_delta_psi",
+          "name": "min_delta_psi",
+          "dtype": "float",
+          "description": "absolute delta-PSI threshold",
+          "role": "param"
+        },
+        {
+          "id": "top_n",
+          "name": "top_n",
+          "dtype": "int",
+          "description": "top events in fallback/summary views",
+          "role": "param"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "summary PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "top-event summary CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "plot_file",
+          "name": "plot_file",
+          "dtype": "file",
+          "description": "multi-panel PNG"
+        },
+        {
+          "id": "summary_csv",
+          "name": "summary_csv",
+          "dtype": "file",
+          "description": "top events table"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "events plotted"
+        },
+        {
+          "id": "plotted_event",
+          "name": "plotted_event",
+          "dtype": "string",
+          "description": "featured event id"
+        },
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "dict",
+          "description": "plot status and counts",
+          "fields": [
+            "status",
+            "n_events",
+            "n_significant",
+            "visualization_note"
+          ]
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "adapt",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "SUPPA dPSI \u2192 Standard Events",
+      "params": {
+        "code": "def suppa_dpsi_adapter(dpsi_file='', out_table='suppa_events_std.csv'):\n    import os, json\n    import pandas as pd\n    if not dpsi_file or not os.path.isfile(dpsi_file):\n        raise ValueError('dpsi_file is not a file: '+str(dpsi_file))\n    df=pd.read_csv(dpsi_file, sep='\\t', header=None, skiprows=1, names=['event_id','delta_psi','pval'])\n    if df.empty:\n        raise ValueError('dpsi_file contains zero events: '+str(dpsi_file))\n    def _etype(eid):\n        try:\n            return str(eid).split(';')[1].split(':')[0]\n        except Exception:\n            return 'NA'\n    df['event_type']=df['event_id'].map(_etype)\n    df['fdr']=pd.to_numeric(df['pval'],errors='coerce')\n    out=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_table) if not os.path.isabs(out_table) else out_table\n    os.makedirs(os.path.dirname(os.path.abspath(out)),exist_ok=True)\n    df.to_csv(out,index=False)\n    stats={'status':'completed','n_events':int(len(df)),'event_types':{str(k):int(v) for k,v in df['event_type'].value_counts().items()},'note':'p-val carried as fdr column (SUPPA2 empirical p-values)'}\n    print(json.dumps(stats, indent=2))\n    return {'events_table':out,'n_events':int(len(df)),'stats':stats}\n",
+        "function_name": "suppa_dpsi_adapter"
+      },
+      "tags": [],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "dpsi_file",
+          "name": "dpsi_file",
+          "dtype": "file",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "events_table",
+          "name": "events_table",
+          "dtype": "table",
+          "description": ""
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "description": "Convert SUPPA2 dPSI table to standardized event schema for the PSI plots node",
+      "title": "SUPPA dPSI \u2192 Standard Events",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 488
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_gtf.value",
+      "to": "suppa.gtf"
+    },
+    {
+      "from": "in_tpm_wt.value",
+      "to": "suppa.tpm_condition1"
+    },
+    {
+      "from": "in_tpm_ko.value",
+      "to": "suppa.tpm_condition2"
+    },
+    {
+      "from": "suppa.dpsi_file",
+      "to": "adapt.dpsi_file"
+    },
+    {
+      "from": "adapt.events_table",
+      "to": "plots.events_table"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

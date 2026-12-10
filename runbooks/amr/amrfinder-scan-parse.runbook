@@ -1,0 +1,303 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499c755600cdf3",
+  "name": "amrfinder-scan-parse",
+  "meta": {
+    "created": "2026-12-06T04:28:40.150Z",
+    "modified": "2026-12-06T04:28:40.150Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Protein FASTA of the clinical Klebsiella isolate for AMRFinderPlus screening",
+      "id": "protein_in",
+      "params": {
+        "value": "~/workspace/data/amr-demo/demo_proteins.fasta"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_proteins.fasta",
+      "kind": "tool",
+      "label": "demo_proteins.fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Scan isolate proteins against the AMRFinderPlus database",
+      "id": "scan",
+      "params": {
+        "code": "def amr_amrfinderplus_scan(protein='', nucleotide='', gff='', organism='', database='', plus=False, ident_min=0.0, coverage_min=0.0, translation_table=11, threads=1, out_file='amrfinder.tsv'):\n    import os, csv, shutil, subprocess\n    if not protein and not nucleotide:\n        raise ValueError('either protein or nucleotide input is required')\n    if protein and not os.path.isfile(protein): raise ValueError('protein is not a file: ' + str(protein))\n    if nucleotide and not os.path.isfile(nucleotide): raise ValueError('nucleotide is not a file: ' + str(nucleotide))\n    if protein and nucleotide and not gff:\n        raise ValueError('gff is required when both protein and nucleotide inputs are supplied')\n    if gff and not os.path.isfile(gff): raise ValueError('gff is not a file: ' + str(gff))\n    if database and not os.path.isdir(database):\n        raise ValueError('database is not a directory: ' + str(database) + '; download the AMRFinderPlus database first')\n    if float(ident_min)<0 or float(ident_min)>1: raise ValueError('ident_min must be between 0 and 1')\n    if float(coverage_min)<0 or float(coverage_min)>1: raise ValueError('coverage_min must be between 0 and 1')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    exe=shutil.which('amrfinder')\n    if not exe:\n        raise ValueError('amrfinder executable not found on PATH; run the amr pack install.sh first')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cmd=[exe,'-o',out_path,'-t',str(int(translation_table)),'--threads',str(int(threads))]\n    if protein: cmd += ['-p',protein]\n    if nucleotide: cmd += ['-n',nucleotide]\n    if gff: cmd += ['-g',gff]\n    if organism: cmd += ['-O',organism]\n    if database: cmd += ['-d',database]\n    if plus: cmd.append('--plus')\n    if float(ident_min)>0: cmd += ['-i',str(float(ident_min))]\n    if float(coverage_min)>0: cmd += ['-c',str(float(coverage_min))]\n    progress(25,'running AMRFinderPlus')\n    try:\n        subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('AMRFinderPlus failed: ' + blob)\n    if not os.path.isfile(out_path):\n        raise RuntimeError('AMRFinderPlus completed but did not write ' + out_path)\n    n=0; namr=0; nplus=0\n    with open(out_path,newline='',errors='replace') as fh:\n        rd=csv.DictReader(fh,delimiter='\\t')\n        for rec in rd:\n            n+=1\n            if rec.get('Type')=='AMR': namr+=1\n            else: nplus+=1\n    return {'status':'ok','table':os.path.abspath(out_path),'n_hits':n,'n_amr':namr,'n_plus':nplus}\n",
+        "function_name": "amr_amrfinderplus_scan",
+        "organism": "Klebsiella_pneumoniae",
+        "out_file": "amrfinder_report.tsv",
+        "threads": 2
+      },
+      "ref": "custom:node_af0003",
+      "title": "AMRFinderPlus: Scan",
+      "kind": "script",
+      "label": "AMRFinderPlus: Scan",
+      "origin": "custom:node_af0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "protein",
+          "name": "protein",
+          "dtype": "file",
+          "description": "optional protein FASTA",
+          "role": "data"
+        },
+        {
+          "id": "nucleotide",
+          "name": "nucleotide",
+          "dtype": "file",
+          "description": "optional nucleotide FASTA",
+          "role": "data"
+        },
+        {
+          "id": "gff",
+          "name": "gff",
+          "dtype": "file",
+          "description": "protein-location GFF required when both inputs are used",
+          "role": "data"
+        },
+        {
+          "id": "organism",
+          "name": "organism",
+          "dtype": "string",
+          "description": "optional organism group for mutation screening",
+          "role": "param"
+        },
+        {
+          "id": "database",
+          "name": "database",
+          "dtype": "string",
+          "description": "AMRFinderPlus database directory",
+          "role": "param"
+        },
+        {
+          "id": "plus",
+          "name": "plus",
+          "dtype": "bool",
+          "description": "include plus genes",
+          "role": "param"
+        },
+        {
+          "id": "ident_min",
+          "name": "ident_min",
+          "dtype": "float",
+          "description": "minimum identity fraction",
+          "role": "param"
+        },
+        {
+          "id": "coverage_min",
+          "name": "coverage_min",
+          "dtype": "float",
+          "description": "minimum coverage fraction",
+          "role": "param"
+        },
+        {
+          "id": "translation_table",
+          "name": "translation_table",
+          "dtype": "int",
+          "description": "translation table",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "worker threads",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "AMRFinder report output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "run status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "AMRFinder report"
+        },
+        {
+          "id": "n_hits",
+          "name": "n_hits",
+          "dtype": "int",
+          "description": "report rows"
+        },
+        {
+          "id": "n_amr",
+          "name": "n_amr",
+          "dtype": "int",
+          "description": "rows of Type AMR"
+        },
+        {
+          "id": "n_plus",
+          "name": "n_plus",
+          "dtype": "int",
+          "description": "non-AMR/plus rows"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "env": {
+        "python_env": "conda:amr-biostudio",
+        "python": "~/envs/amr-biostudio/bin/python"
+      }
+    },
+    {
+      "desc": "Filter the AMRFinderPlus report to high-confidence AMR hits",
+      "id": "parse",
+      "params": {
+        "code": "def amr_amrfinderplus_parse(report='', only_amr=True, min_identity=0.0, min_coverage=0.0, out_file='amrfinder_hits.csv'):\n    import os, csv\n    if not report or not os.path.isfile(report):\n        raise ValueError('report is not a file: ' + str(report))\n    if float(min_identity)<0 or float(min_identity)>100: raise ValueError('min_identity must be a percentage between 0 and 100')\n    if float(min_coverage)<0 or float(min_coverage)>100: raise ValueError('min_coverage must be a percentage between 0 and 100')\n    rows=[]; total=0; namr=0; nplus=0; ncore=0\n    with open(report,newline='',errors='replace') as fh:\n        rd=csv.DictReader(fh,delimiter='\\t')\n        need=['Protein id','Element symbol','Type','Subtype','Class','Subclass','% Coverage of reference','% Identity to reference','Scope']\n        missing=[x for x in need if x not in (rd.fieldnames or [])]\n        if missing: raise ValueError('AMRFinder report missing required columns: ' + ', '.join(missing))\n        for rec in rd:\n            total+=1\n            if rec.get('Type')=='AMR': namr+=1\n            else: nplus+=1\n            if rec.get('Scope')=='core': ncore+=1\n            try: ident=float(rec.get('% Identity to reference') or 0); cov=float(rec.get('% Coverage of reference') or 0)\n            except Exception: ident=0.0; cov=0.0\n            if only_amr and rec.get('Type')!='AMR': continue\n            if ident<float(min_identity) or cov<float(min_coverage): continue\n            rows.append({'protein_id':rec.get('Protein id',''),'contig_id':rec.get('Contig id',''),'start':rec.get('Start',''),'stop':rec.get('Stop',''),'strand':rec.get('Strand',''),'element_symbol':rec.get('Element symbol',''),'element_name':rec.get('Element name',''),'scope':rec.get('Scope',''),'type':rec.get('Type',''),'subtype':rec.get('Subtype',''),'class':rec.get('Class',''),'subclass':rec.get('Subclass',''),'method':rec.get('Method',''),'coverage_percent':rec.get('% Coverage of reference',''),'identity_percent':rec.get('% Identity to reference',''),'closest_reference':rec.get('Closest reference accession',''),'hierarchy_node':rec.get('Hierarchy node','')})\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)),exist_ok=True)\n    cols=['protein_id','contig_id','start','stop','strand','element_symbol','element_name','scope','type','subtype','class','subclass','method','coverage_percent','identity_percent','closest_reference','hierarchy_node']\n    with open(out_path,'w',newline='') as out:\n        wr=csv.DictWriter(out,fieldnames=cols); wr.writeheader(); wr.writerows(rows)\n    return {'status':'ok','table':os.path.abspath(out_path),'n_rows':len(rows),'n_input_hits':total,'n_amr':namr,'n_plus':nplus,'n_core_scope':ncore}\n",
+        "function_name": "amr_amrfinderplus_parse",
+        "min_coverage": 0.5,
+        "min_identity": 0.9,
+        "only_amr": true,
+        "out_file": "amr_hits.csv"
+      },
+      "ref": "custom:node_af0004",
+      "title": "AMRFinderPlus: Parse Report",
+      "kind": "script",
+      "label": "AMRFinderPlus: Parse Report",
+      "origin": "custom:node_af0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "AMRFinderPlus TSV report",
+          "role": "data"
+        },
+        {
+          "id": "only_amr",
+          "name": "only_amr",
+          "dtype": "bool",
+          "description": "retain only Type AMR rows",
+          "role": "param"
+        },
+        {
+          "id": "min_identity",
+          "name": "min_identity",
+          "dtype": "float",
+          "description": "minimum percent identity",
+          "role": "param"
+        },
+        {
+          "id": "min_coverage",
+          "name": "min_coverage",
+          "dtype": "float",
+          "description": "minimum percent reference coverage",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "standardized CSV output",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "parse status"
+        },
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "standardized hit CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "rows retained"
+        },
+        {
+          "id": "n_input_hits",
+          "name": "n_input_hits",
+          "dtype": "int",
+          "description": "input rows read"
+        },
+        {
+          "id": "n_amr",
+          "name": "n_amr",
+          "dtype": "int",
+          "description": "AMR rows observed"
+        },
+        {
+          "id": "n_plus",
+          "name": "n_plus",
+          "dtype": "int",
+          "description": "plus/non-AMR rows observed"
+        },
+        {
+          "id": "n_core_scope",
+          "name": "n_core_scope",
+          "dtype": "int",
+          "description": "core-scope rows observed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "protein_in.value",
+      "to": "scan.protein"
+    },
+    {
+      "from": "scan.table",
+      "to": "parse.report"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

@@ -1,0 +1,413 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_fd1ab88c4f304179",
+  "name": "biobank-scale-association-with-mixed-models",
+  "meta": {
+    "created": "2026-12-06T02:37:04.000Z",
+    "modified": "2026-12-06T02:37:04.000Z",
+    "author": "",
+    "tags": [
+      "gwas",
+      "mixed-models",
+      "regenie",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_prefix",
+      "ref": "sys:data:string",
+      "title": "cohort_pgen_prefix",
+      "desc": "Input: PLINK2 triple prefix (cohort.pgen/.pvar/.psam)",
+      "kind": "tool",
+      "label": "cohort_pgen_prefix",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/cohort"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_pheno",
+      "ref": "sys:data:string",
+      "title": "pheno_binary.csv",
+      "desc": "Input: case/control phenotype sheet",
+      "kind": "tool",
+      "label": "pheno_binary.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/pheno_binary.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "in_cov",
+      "ref": "sys:data:string",
+      "title": "covariates.csv",
+      "desc": "Input: covariate sheet (age,sex,pc1,pc2)",
+      "kind": "tool",
+      "label": "covariates.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/gwas-demo/covariates.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "step1",
+      "ref": "custom:node_gm0001",
+      "kind": "script",
+      "title": "REGENIE: Step 1 (ridge/LOCO)",
+      "label": "REGENIE: Step 1 (ridge/LOCO)",
+      "origin": "custom:node_gm0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "genotype",
+          "name": "genotype",
+          "dtype": "string",
+          "description": "pgen/bed prefix or bgen file",
+          "role": "param"
+        },
+        {
+          "id": "input_format",
+          "name": "input_format",
+          "dtype": "string",
+          "description": "pgen, bed, or bgen",
+          "role": "param"
+        },
+        {
+          "id": "phenotype",
+          "name": "phenotype",
+          "dtype": "file",
+          "description": "FID IID phenotype table",
+          "role": "data"
+        },
+        {
+          "id": "covariates",
+          "name": "covariates",
+          "dtype": "file",
+          "description": "optional covariate table",
+          "role": "data"
+        },
+        {
+          "id": "phenotype_cols",
+          "name": "phenotype_cols",
+          "dtype": "string",
+          "description": "comma-separated phenotype columns",
+          "role": "param"
+        },
+        {
+          "id": "covariate_cols",
+          "name": "covariate_cols",
+          "dtype": "string",
+          "description": "comma-separated covariate columns",
+          "role": "param"
+        },
+        {
+          "id": "binary",
+          "name": "binary",
+          "dtype": "bool",
+          "description": "binary trait mode",
+          "role": "param"
+        },
+        {
+          "id": "bsize",
+          "name": "bsize",
+          "dtype": "int",
+          "description": "genotype block size",
+          "role": "param"
+        },
+        {
+          "id": "lowmem",
+          "name": "lowmem",
+          "dtype": "bool",
+          "description": "use low-memory mode",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "thread count",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "execution status"
+        },
+        {
+          "id": "pred_list",
+          "name": "pred_list",
+          "dtype": "list",
+          "description": "step-1 prediction list"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "regenie log"
+        },
+        {
+          "id": "n_loco",
+          "name": "n_loco",
+          "dtype": "int",
+          "description": "LOCO files present"
+        },
+        {
+          "id": "n_phenotypes",
+          "name": "n_phenotypes",
+          "dtype": "int",
+          "description": "phenotypes in prediction list"
+        }
+      ],
+      "params": {
+        "code": "def regenie_step1(genotype='', input_format='pgen', phenotype='', covariates='', phenotype_cols='', covariate_cols='', binary=True, bsize=100, lowmem=True, threads=1, out_prefix='regenie_step1'):\n    import os, shutil, subprocess\n    if input_format not in ('pgen','bed','bgen'):\n        raise ValueError('input_format must be pgen, bed, or bgen')\n    if not genotype: raise ValueError('genotype prefix/file is required')\n    if int(bsize)<1: raise ValueError('bsize must be at least 1')\n    if int(threads)<1: raise ValueError('threads must be at least 1')\n    if not phenotype or not os.path.isfile(phenotype): raise ValueError('phenotype is not a file: '+str(phenotype))\n    if covariates and not os.path.isfile(covariates): raise ValueError('covariates is not a file: '+str(covariates))\n    if input_format=='bgen':\n        if not os.path.isfile(genotype): raise ValueError('bgen genotype is not a file: '+str(genotype))\n    else:\n        exts={'pgen':('.pgen','.pvar','.psam'),'bed':('.bed','.bim','.fam')}[input_format]\n        miss=[genotype+x for x in exts if not os.path.isfile(genotype+x)]\n        if miss: raise ValueError('incomplete '+input_format+' genotype triple; missing '+', '.join(miss))\n    exe=shutil.which('regenie')\n    if not exe: raise ValueError('regenie executable not found on PATH; run the gwas-models pack install.sh first')\n    work=os.environ.get('SORCERY_WORK_DIR','.'); prefix=os.path.join(work,out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(prefix)),exist_ok=True)\n    cmd=[exe,'--step','1','--'+input_format,genotype,'--phenoFile',phenotype,'--bsize',str(int(bsize)),'--threads',str(int(threads)),'--bt' if binary else '--qt','--out',prefix]\n    if covariates: cmd += ['--covarFile',covariates]\n    if phenotype_cols: cmd += ['--phenoColList',phenotype_cols]\n    if covariate_cols: cmd += ['--covarColList',covariate_cols]\n    if lowmem: cmd += ['--lowmem','--lowmem-prefix',prefix+'_tmp']\n    progress(20,'running regenie step 1')\n    try: subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n        raise RuntimeError('regenie step 1 failed: '+blob)\n    pred=prefix+'_pred.list'; log=prefix+'.log'\n    if not os.path.isfile(pred): raise RuntimeError('regenie finished but did not write '+pred)\n    loco=[]\n    with open(pred) as fh:\n        for line in fh:\n            parts=line.split()\n            if len(parts)>=2: loco.append(parts[-1])\n    return {'status':'ok','pred_list':pred,'log':log if os.path.isfile(log) else '','n_loco':int(sum(os.path.isfile(x) for x in loco)),'n_phenotypes':int(len(loco))}\n",
+        "function_name": "regenie_step1",
+        "input_format": "pgen",
+        "phenotype_cols": "pheno",
+        "covariate_cols": "age,sex,pc1,pc2",
+        "binary": true,
+        "bsize": 100,
+        "lowmem": true,
+        "threads": 2,
+        "out_prefix": "~/workspace/data/gwas-demo/results/short/T0546/regenie/step1"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "REGENIE: Step 1 (ridge/LOCO)",
+      "env": {
+        "python": "~/envs/gwas-models-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "step2",
+      "ref": "custom:node_gm0002",
+      "kind": "script",
+      "title": "REGENIE: Step 2 (association)",
+      "label": "REGENIE: Step 2 (association)",
+      "origin": "custom:node_gm0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "genotype",
+          "name": "genotype",
+          "dtype": "string",
+          "description": "pgen/bed prefix or bgen file",
+          "role": "param"
+        },
+        {
+          "id": "input_format",
+          "name": "input_format",
+          "dtype": "string",
+          "description": "pgen, bed, or bgen",
+          "role": "param"
+        },
+        {
+          "id": "phenotype",
+          "name": "phenotype",
+          "dtype": "file",
+          "description": "FID IID phenotype table",
+          "role": "data"
+        },
+        {
+          "id": "covariates",
+          "name": "covariates",
+          "dtype": "file",
+          "description": "optional covariate table",
+          "role": "data"
+        },
+        {
+          "id": "pred",
+          "name": "pred",
+          "dtype": "file",
+          "description": "step-1 *_pred.list file",
+          "role": "data"
+        },
+        {
+          "id": "binary",
+          "name": "binary",
+          "dtype": "bool",
+          "description": "binary trait mode",
+          "role": "param"
+        },
+        {
+          "id": "firth",
+          "name": "firth",
+          "dtype": "bool",
+          "description": "use approximate Firth correction",
+          "role": "param"
+        },
+        {
+          "id": "spa",
+          "name": "spa",
+          "dtype": "bool",
+          "description": "use SPA correction",
+          "role": "param"
+        },
+        {
+          "id": "bsize",
+          "name": "bsize",
+          "dtype": "int",
+          "description": "genotype block size",
+          "role": "param"
+        },
+        {
+          "id": "min_mac",
+          "name": "min_mac",
+          "dtype": "int",
+          "description": "minimum minor allele count",
+          "role": "param"
+        },
+        {
+          "id": "out_prefix",
+          "name": "out_prefix",
+          "dtype": "string",
+          "description": "output prefix",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "execution status"
+        },
+        {
+          "id": "association",
+          "name": "association",
+          "dtype": "file",
+          "description": "first raw .regenie output"
+        },
+        {
+          "id": "summary_table",
+          "name": "summary_table",
+          "dtype": "table",
+          "description": "concatenated association CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "association rows"
+        },
+        {
+          "id": "max_log10p",
+          "name": "max_log10p",
+          "dtype": "int",
+          "description": "maximum -log10 p-value"
+        },
+        {
+          "id": "log",
+          "name": "log",
+          "dtype": "file",
+          "description": "regenie log"
+        }
+      ],
+      "params": {
+        "code": "def regenie_step2(genotype='', input_format='pgen', phenotype='', covariates='', pred='', binary=True, firth=True, spa=False, bsize=200, min_mac=5, out_prefix='regenie_step2'):\n    import os, shutil, subprocess, glob, gzip\n    import pandas as pd\n    if input_format not in ('pgen','bed','bgen'): raise ValueError('input_format must be pgen, bed, or bgen')\n    if int(bsize)<1: raise ValueError('bsize must be at least 1')\n    if float(min_mac)<0: raise ValueError('min_mac must be non-negative')\n    if not genotype: raise ValueError('genotype prefix/file is required')\n    if not phenotype or not os.path.isfile(phenotype): raise ValueError('phenotype is not a file: '+str(phenotype))\n    if covariates and not os.path.isfile(covariates): raise ValueError('covariates is not a file: '+str(covariates))\n    if not pred or not os.path.isfile(pred): raise ValueError('pred is not a regenie step-1 prediction list file: '+str(pred))\n    if input_format=='bgen':\n        if not os.path.isfile(genotype): raise ValueError('bgen genotype is not a file: '+str(genotype))\n    else:\n        exts={'pgen':('.pgen','.pvar','.psam'),'bed':('.bed','.bim','.fam')}[input_format]\n        miss=[genotype+x for x in exts if not os.path.isfile(genotype+x)]\n        if miss: raise ValueError('incomplete '+input_format+' genotype triple; missing '+', '.join(miss))\n    exe=shutil.which('regenie')\n    if not exe: raise ValueError('regenie executable not found on PATH; run the gwas-models pack install.sh first')\n    work=os.environ.get('SORCERY_WORK_DIR','.'); prefix=os.path.join(work,out_prefix)\n    os.makedirs(os.path.dirname(os.path.abspath(prefix)),exist_ok=True)\n    cmd=[exe,'--step','2','--'+input_format,genotype,'--phenoFile',phenotype,'--pred',pred,'--bsize',str(int(bsize)),'--minMAC',str(min_mac),'--bt' if binary else '--qt','--out',prefix]\n    if covariates: cmd += ['--covarFile',covariates]\n    if firth: cmd += ['--firth','--approx']\n    if spa: cmd += ['--spa']\n    progress(20,'running regenie step 2')\n    try: subprocess.run(cmd,check=True,capture_output=True,text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1500:]\n        raise RuntimeError('regenie step 2 failed: '+blob)\n    files=[x for x in glob.glob(prefix+'*.regenie')+glob.glob(prefix+'*.regenie.gz') if os.path.isfile(x)]\n    if not files: raise RuntimeError('regenie completed but no .regenie result files were written')\n    frames=[]\n    for f in sorted(files):\n        frames.append(pd.read_csv(f,sep=r'\\s+',compression='gzip' if f.endswith('.gz') else 'infer'))\n    df=pd.concat(frames,ignore_index=True) if frames else pd.DataFrame()\n    summary=prefix+'_summary.csv'; df.to_csv(summary,index=False)\n    log=prefix+'.log'\n    mx=float(pd.to_numeric(df.get('LOG10P',pd.Series(dtype=float)),errors='coerce').max()) if len(df) else 0.0\n    return {'status':'ok','association':sorted(files)[0],'summary_table':summary,'n_rows':int(len(df)),'max_log10p':mx,'log':log if os.path.isfile(log) else ''}\n",
+        "function_name": "regenie_step2",
+        "input_format": "pgen",
+        "binary": true,
+        "firth": true,
+        "bsize": 200,
+        "min_mac": 5,
+        "out_prefix": "~/workspace/data/gwas-demo/results/short/T0546/regenie/step2"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "REGENIE: Step 2 (association)",
+      "env": {
+        "python": "~/envs/gwas-models-biostudio/bin/python"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_prefix.value",
+      "to": "step1.genotype"
+    },
+    {
+      "from": "in_pheno.value",
+      "to": "step1.phenotype"
+    },
+    {
+      "from": "in_cov.value",
+      "to": "step1.covariates"
+    },
+    {
+      "from": "in_prefix.value",
+      "to": "step2.genotype"
+    },
+    {
+      "from": "in_pheno.value",
+      "to": "step2.phenotype"
+    },
+    {
+      "from": "in_cov.value",
+      "to": "step2.covariates"
+    },
+    {
+      "from": "step1.pred_list",
+      "to": "step2.pred"
+    }
+  ]
+}

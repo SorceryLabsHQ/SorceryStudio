@@ -1,0 +1,4487 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_82a6402e55664cee",
+  "name": "rs-m0263-full-bulk-rna-seq-differential-expression-pi",
+  "meta": {
+    "created": "2026-12-06T01:50:01.000Z",
+    "modified": "2026-12-06T01:50:01.000Z",
+    "author": "",
+    "tags": [
+      "rna-seq",
+      "differential-expression",
+      "medium"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "ctrl_1_r1",
+      "ref": "sys:data:string",
+      "title": "ctrl_1_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for ctrl_1",
+      "kind": "tool",
+      "label": "ctrl_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_1_r2",
+      "ref": "sys:data:string",
+      "title": "ctrl_1_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for ctrl_1",
+      "kind": "tool",
+      "label": "ctrl_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_2_r1",
+      "ref": "sys:data:string",
+      "title": "ctrl_2_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for ctrl_2",
+      "kind": "tool",
+      "label": "ctrl_2_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_2_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_2_r2",
+      "ref": "sys:data:string",
+      "title": "ctrl_2_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for ctrl_2",
+      "kind": "tool",
+      "label": "ctrl_2_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_2_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_3_r1",
+      "ref": "sys:data:string",
+      "title": "ctrl_3_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for ctrl_3",
+      "kind": "tool",
+      "label": "ctrl_3_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_3_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_3_r2",
+      "ref": "sys:data:string",
+      "title": "ctrl_3_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for ctrl_3",
+      "kind": "tool",
+      "label": "ctrl_3_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_3_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_4_r1",
+      "ref": "sys:data:string",
+      "title": "ctrl_4_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for ctrl_4",
+      "kind": "tool",
+      "label": "ctrl_4_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_4_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_4_r2",
+      "ref": "sys:data:string",
+      "title": "ctrl_4_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for ctrl_4",
+      "kind": "tool",
+      "label": "ctrl_4_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_4_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_1_r1",
+      "ref": "sys:data:string",
+      "title": "treat_1_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for treat_1",
+      "kind": "tool",
+      "label": "treat_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_1_r2",
+      "ref": "sys:data:string",
+      "title": "treat_1_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for treat_1",
+      "kind": "tool",
+      "label": "treat_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_1_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_2_r1",
+      "ref": "sys:data:string",
+      "title": "treat_2_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for treat_2",
+      "kind": "tool",
+      "label": "treat_2_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_2_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_2_r2",
+      "ref": "sys:data:string",
+      "title": "treat_2_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for treat_2",
+      "kind": "tool",
+      "label": "treat_2_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_2_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_3_r1",
+      "ref": "sys:data:string",
+      "title": "treat_3_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for treat_3",
+      "kind": "tool",
+      "label": "treat_3_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_3_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_3_r2",
+      "ref": "sys:data:string",
+      "title": "treat_3_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for treat_3",
+      "kind": "tool",
+      "label": "treat_3_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_3_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_4_r1",
+      "ref": "sys:data:string",
+      "title": "treat_4_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for treat_4",
+      "kind": "tool",
+      "label": "treat_4_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_4_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_4_r2",
+      "ref": "sys:data:string",
+      "title": "treat_4_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for treat_4",
+      "kind": "tool",
+      "label": "treat_4_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_4_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "env",
+      "ref": "sys:data:string",
+      "title": "rna-biostudio",
+      "desc": "Conda env id for all RNA-seq bash nodes",
+      "kind": "tool",
+      "label": "rna-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "rna-biostudio"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "gtf",
+      "ref": "sys:data:string",
+      "title": "demo_rnaseq.gtf",
+      "desc": "Input: gene annotation GTF for featureCounts/tximport",
+      "kind": "tool",
+      "label": "demo_rnaseq.gtf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/demo_rnaseq.gtf"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "sample_info",
+      "ref": "sys:data:string",
+      "title": "sample_info.csv",
+      "desc": "Input: design sheet (sample,group) for DESeq2",
+      "kind": "tool",
+      "label": "sample_info.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/sample_info.csv"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "gmt",
+      "ref": "sys:data:string",
+      "title": "genes.gmt",
+      "desc": "Input: demo gene-set GMT for pathway enrichment",
+      "kind": "tool",
+      "label": "genes.gmt",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/genes.gmt"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "fastqc_ctrl_1",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/ctrl_1",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastqc_ctrl_2",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/ctrl_2",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastqc_ctrl_3",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/ctrl_3",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastqc_ctrl_4",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/ctrl_4",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastqc_treat_1",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/treat_1",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastqc_treat_2",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/treat_2",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastqc_treat_3",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/treat_3",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2100,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastqc_treat_4",
+      "ref": "custom:fastqc_quality_control",
+      "kind": "script",
+      "title": "FastQC Quality Control",
+      "label": "FastQC Quality Control",
+      "origin": "custom:fastqc_quality_control",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/fastqc",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/fastqc"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nOUTPUT_DIR=\"out/fastqc\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Build FASTQ list (R2 optional for single-end data)\nFASTQS=(\"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    FASTQS+=(\"$FASTQ_R2\")\nfi\n\necho \"Running FastQC on ${FASTQS[*]} ($THREADS threads)...\"\nfastqc \"${FASTQS[@]}\" -o \"$OUTPUT_DIR\" -t \"$THREADS\"\n\necho \"FastQC completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastqc_quality_control",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/qc/treat_4",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2400,
+        "y": 0
+      },
+      "desc": "FastQC Quality Control"
+    },
+    {
+      "id": "fastp_ctrl_1",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "ctrl_1",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/ctrl_1",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 2700,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastp_ctrl_2",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "ctrl_2",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/ctrl_2",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3000,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastp_ctrl_3",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "ctrl_3",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/ctrl_3",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3300,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastp_ctrl_4",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "ctrl_4",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/ctrl_4",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3600,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastp_treat_1",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "treat_1",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/treat_1",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 3900,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastp_treat_2",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "treat_2",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/treat_2",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 4200,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastp_treat_3",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "treat_3",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/treat_3",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 4500,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "fastp_treat_4",
+      "ref": "custom:fastp_trimming",
+      "kind": "script",
+      "title": "fastp Trimming",
+      "label": "fastp Trimming",
+      "origin": "custom:fastp_trimming",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/trimmed",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "trimmed_r1",
+          "name": "trimmed_r1",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R1.fastq.gz"
+        },
+        {
+          "id": "trimmed_r2",
+          "name": "trimmed_r2",
+          "dtype": "any",
+          "description": "out/trimmed/sample_trimmed_R2.fastq.gz"
+        },
+        {
+          "id": "report_html",
+          "name": "report_html",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.html"
+        },
+        {
+          "id": "report_json",
+          "name": "report_json",
+          "dtype": "any",
+          "description": "out/trimmed/sample_fastp.json"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/trimmed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nOUTPUT_DIR=\"out/trimmed\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ntrimmed_r1=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R1.fastq.gz\"\ntrimmed_r2=\"$OUTPUT_DIR/${SAMPLE_ID}_trimmed_R2.fastq.gz\"\nreport_html=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.html\"\nreport_json=\"$OUTPUT_DIR/${SAMPLE_ID}_fastp.json\"\n\necho \"Running fastp trimming for $SAMPLE_ID...\"\nif [ -n \"${FASTQ_R2:-}\" ]; then\n    fastp -i \"$FASTQ_R1\" -I \"$FASTQ_R2\" \\\n        -o \"$trimmed_r1\" -O \"$trimmed_r2\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\nelse\n    fastp -i \"$FASTQ_R1\" \\\n        -o \"$trimmed_r1\" \\\n        -h \"$report_html\" -j \"$report_json\" \\\n        -w \"$THREADS\"\n    trimmed_r2=\"\"\nfi\n\nif [ ! -s \"$trimmed_r1\" ]; then\n    echo \"ERROR: Trimmed FASTQ is empty! fastp may have failed.\" >&2\n    exit 1\nfi\n\necho \"fastp completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ trimmed_r1=$trimmed_r1\"\necho \"__BASH_OUTPUT__ trimmed_r2=$trimmed_r2\"\necho \"__BASH_OUTPUT__ report_html=$report_html\"\necho \"__BASH_OUTPUT__ report_json=$report_json\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "fastp_trimming",
+        "SAMPLE_ID": "treat_4",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/trimmed/treat_4",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 4800,
+        "y": 0
+      },
+      "desc": "fastp Trimming"
+    },
+    {
+      "id": "hidx",
+      "ref": "sys:data:string",
+      "title": "hisat2_index/demo_ref",
+      "desc": "Input: HISAT2 genome index prefix (demo reference)",
+      "kind": "tool",
+      "label": "hisat2_index/demo_ref",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/hisat2_index/demo_ref"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "hisat2_ctrl_1",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/ctrl_1.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 5100,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_ctrl_1",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/ctrl_1.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 5400,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "hisat2_ctrl_2",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/ctrl_2.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 5700,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_ctrl_2",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/ctrl_2.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 6000,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "hisat2_ctrl_3",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/ctrl_3.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 6300,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_ctrl_3",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/ctrl_3.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 6600,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "hisat2_ctrl_4",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/ctrl_4.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 6900,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_ctrl_4",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/ctrl_4.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 7200,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "hisat2_treat_1",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/treat_1.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 7500,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_treat_1",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/treat_1.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 7800,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "hisat2_treat_2",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/treat_2.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 8100,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_treat_2",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/treat_2.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 8400,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "hisat2_treat_3",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/treat_3.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 8700,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_treat_3",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/treat_3.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 9000,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "hisat2_treat_4",
+      "ref": "custom:hisat2_alignment",
+      "kind": "script",
+      "title": "HISAT2 Alignment",
+      "label": "HISAT2 Alignment",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "",
+        "OUTPUT_BAM": "~/workspace/data/rnaseq-demo/results/medium/T0263/aligned/treat_4.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 9300,
+        "y": 0
+      },
+      "desc": "HISAT2 Alignment"
+    },
+    {
+      "id": "fc_treat_4",
+      "ref": "custom:featurecounts_read_quantification",
+      "kind": "script",
+      "title": "featureCounts \u2014 Read Quantification",
+      "label": "featureCounts \u2014 Read Quantification",
+      "origin": "custom:featurecounts_read_quantification",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "INPUT_BAM",
+          "name": "INPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "annotation/hg38.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_COUNTS",
+          "name": "OUTPUT_COUNTS",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        },
+        {
+          "id": "PAIRED_END",
+          "name": "PAIRED_END",
+          "dtype": "any",
+          "description": "true",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_counts",
+          "name": "output_counts",
+          "dtype": "any",
+          "description": "out/counts/sample.counts.txt"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt.summary"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n \n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nINPUT_BAM=\"out/aligned/sample.bam\"\nGENOME_GTF=\"annotation/hg38.gtf\"\nOUTPUT_COUNTS=\"out/counts/sample.counts.txt\"\nSTRANDNESS=\"RF\"          # RF = reverse-stranded, FR = forward-stranded, NONE = unstranded\nTHREADS=4\nPAIRED_END=\"true\"\n \n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n \n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_COUNTS}\")\"\n \n# Map strandness to featureCounts -s flag (0=unstranded, 1=stranded, 2=reverse)\ncase \"${STRANDNESS}\" in\n    RF|rf|reverse) FC_STRAND=2 ;;\n    FR|fr|forward) FC_STRAND=1 ;;\n    *)             FC_STRAND=0 ;;\nesac\n \n# Paired-end flags\nif [ \"${PAIRED_END}\" = \"true\" ]; then\n    PE_FLAGS=\"-p --countReadPairs\"\nfi\n \necho \"Running featureCounts on $(basename \"${INPUT_BAM}\")...\"\n# shellcheck disable=SC2086\nfeatureCounts -T \"${THREADS}\" -s \"${FC_STRAND}\" ${PE_FLAGS} \\\n    -a \"${GENOME_GTF}\" \\\n    -o \"${OUTPUT_COUNTS}\" \\\n    \"${INPUT_BAM}\"\n \nif [ ! -s \"${OUTPUT_COUNTS}\" ]; then\n    echo \"ERROR: Counts file is empty! featureCounts may have failed.\" >&2\n    exit 1\nfi\n \necho \"featureCounts completed successfully\"\n \n# Output variables\necho \"__BASH_OUTPUT__ output_counts=${OUTPUT_COUNTS}\"\necho \"__BASH_OUTPUT__ summary_file=${OUTPUT_COUNTS}.summary\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "featurecounts_read_quantification",
+        "OUTPUT_COUNTS": "~/workspace/data/rnaseq-demo/results/medium/T0263/counts/treat_4.counts.txt",
+        "STRANDNESS": "FR",
+        "PAIRED_END": "true",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 9600,
+        "y": 0
+      },
+      "desc": "featureCounts \u2014 Read Quantification"
+    },
+    {
+      "id": "merge_fc",
+      "ref": "sys:script:python",
+      "title": "Merge featureCounts Tables",
+      "desc": "Adapter: merge 8 per-sample featureCounts tables into one featureCounts-format matrix (meta cols preserved)",
+      "kind": "script",
+      "label": "Merge featureCounts Tables",
+      "language": "python",
+      "in": [
+        {
+          "id": "c1",
+          "name": "c1",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "c2",
+          "name": "c2",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "c3",
+          "name": "c3",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "c4",
+          "name": "c4",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "c5",
+          "name": "c5",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "c6",
+          "name": "c6",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "c7",
+          "name": "c7",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "c8",
+          "name": "c8",
+          "dtype": "any",
+          "description": "featureCounts table",
+          "role": "data"
+        },
+        {
+          "id": "out_counts",
+          "name": "out_counts",
+          "dtype": "file",
+          "description": "merged featureCounts-format table",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "merged",
+          "name": "merged",
+          "dtype": "file",
+          "description": "merged table path"
+        },
+        {
+          "id": "n_genes",
+          "name": "n_genes",
+          "dtype": "int",
+          "description": "gene count"
+        },
+        {
+          "id": "n_samples",
+          "name": "n_samples",
+          "dtype": "int",
+          "description": "sample count"
+        }
+      ],
+      "params": {
+        "code": "def merge_featurecounts(c1='', c2='', c3='', c4='', c5='', c6='', c7='', c8='', out_counts='merged_counts.txt'):\n    import os\n    paths = [str(p) for p in (c1,c2,c3,c4,c5,c6,c7,c8) if p and os.path.isfile(str(p))]\n    if len(paths) < 2:\n        raise ValueError('merge_featurecounts: need >=2 featureCounts tables, got %d' % len(paths))\n    def read_fc(path):\n        header = None; rows = []\n        with open(path) as f:\n            for line in f:\n                if line.startswith('#'): continue\n                parts = line.rstrip('\n').split('\t')\n                if header is None: header = parts; continue\n                rows.append(parts)\n        return header, rows\n    header0, rows0 = read_fc(paths[0])\n    meta = header0[:6]\n    gene_order = [r[0] for r in rows0]\n    meta_by_gene = {r[0]: r[:6] for r in rows0}\n    samples = []; counts = {}\n    for idx, p in enumerate(paths):\n        h, rows = read_fc(p)\n        name = os.path.basename(h[-1]).replace('.bam','')\n        if name in samples: name = '%s_%d' % (name, idx)\n        samples.append(name)\n        counts[name] = {r[0]: r[-1] for r in rows}\n    os.makedirs(os.path.dirname(os.path.abspath(out_counts)), exist_ok=True)\n    with open(out_counts, 'w') as f:\n        f.write('# Merged featureCounts tables (%d samples)\n' % len(samples))\n        f.write('\t'.join(meta + samples) + '\n')\n        for g in gene_order:\n            vals = [counts[s].get(g, '0') for s in samples]\n            f.write('\t'.join(list(meta_by_gene[g]) + vals) + '\n')\n    print('merged %d tables -> %d genes x %d samples -> %s' % (len(paths), len(gene_order), len(samples), out_counts))\n    return {'merged': out_counts, 'n_genes': len(gene_order), 'n_samples': len(samples)}",
+        "function_name": "merge_featurecounts"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 9900,
+        "y": 0
+      }
+    },
+    {
+      "id": "proc",
+      "ref": "custom:process_featurecounts_count_matrix",
+      "kind": "script",
+      "title": "Process featureCounts \u2014 Count Matrix",
+      "label": "Process featureCounts \u2014 Count Matrix",
+      "origin": "custom:process_featurecounts_count_matrix",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "COUNTS_FILE",
+          "name": "COUNTS_FILE",
+          "dtype": "file",
+          "description": "out/counts/sample.counts.txt",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/processed",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts_matrix",
+          "name": "counts_matrix",
+          "dtype": "any",
+          "description": "out/processed/counts_matrix.csv"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/processed"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nCOUNTS_FILE=\"out/counts/sample.counts.txt\"\nOUTPUT_DIR=\"out/processed\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\ncounts_path=\"$OUTPUT_DIR/counts_matrix.csv\"\n\necho \"Processing featureCounts output: $COUNTS_FILE\"\nRscript - \"$COUNTS_FILE\" \"$counts_path\" <<'RS'\nargs <- commandArgs(trailingOnly = TRUE)\nCOUNTS_FILE <- args[1]\ncounts_path <- args[2]\n\ncounts_raw <- read.delim(COUNTS_FILE, comment.char = \"#\")\ngene_ids <- counts_raw$Geneid\ncount_cols <- colnames(counts_raw)[7:ncol(counts_raw)]\ncounts_matrix <- counts_raw[, count_cols, drop = FALSE]\nrownames(counts_matrix) <- gene_ids\ncolnames(counts_matrix) <- gsub(\"\\\\.bam$|\\\\.sorted\\\\.bam$\", \"\", basename(colnames(counts_matrix)))\nwrite.csv(counts_matrix, file = counts_path, row.names = TRUE)\ncat(\"Counts matrix:\", nrow(counts_matrix), \"genes x\", ncol(counts_matrix), \"samples\\n\")\nRS\n\nif [ ! -s \"$counts_path\" ]; then\n    echo \"ERROR: Counts matrix is empty! Processing may have failed.\" >&2\n    exit 1\nfi\n\necho \"Processing completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ counts_matrix=$counts_path\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "process_featurecounts_count_matrix",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/processed"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 10200,
+        "y": 0
+      },
+      "desc": "Process featureCounts \u2014 Count Matrix"
+    },
+    {
+      "id": "deseq",
+      "ref": "custom:deseq2_differential_expression",
+      "kind": "script",
+      "title": "DESeq2 \u2014 Differential Expression",
+      "label": "DESeq2 \u2014 Differential Expression",
+      "origin": "custom:deseq2_differential_expression",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "COUNTS_MATRIX",
+          "name": "COUNTS_MATRIX",
+          "dtype": "file",
+          "description": "out/processed/counts_matrix.csv",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_INFO",
+          "name": "SAMPLE_INFO",
+          "dtype": "file",
+          "description": "data/sample_info.csv",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/deseq2",
+          "role": "sink"
+        },
+        {
+          "id": "DESIGN",
+          "name": "DESIGN",
+          "dtype": "any",
+          "description": "~ dexamethasone",
+          "role": "data"
+        },
+        {
+          "id": "REF_COL",
+          "name": "REF_COL",
+          "dtype": "any",
+          "description": "dexamethasone",
+          "role": "data"
+        },
+        {
+          "id": "REF_LEVEL",
+          "name": "REF_LEVEL",
+          "dtype": "any",
+          "description": "untreated",
+          "role": "data"
+        },
+        {
+          "id": "TREATED_LEVEL",
+          "name": "TREATED_LEVEL",
+          "dtype": "any",
+          "description": "treated",
+          "role": "data"
+        },
+        {
+          "id": "ALPHA",
+          "name": "ALPHA",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "results_file",
+          "name": "results_file",
+          "dtype": "file",
+          "description": "out/deseq2/results.csv"
+        },
+        {
+          "id": "significant_file",
+          "name": "significant_file",
+          "dtype": "file",
+          "description": "out/deseq2/significant_results.csv"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/deseq2"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nCOUNTS_MATRIX=\"out/processed/counts_matrix.csv\"\nSAMPLE_INFO=\"data/sample_info.csv\"\nOUTPUT_DIR=\"out/deseq2\"\nDESIGN=\"~ dexamethasone\"\nREF_COL=\"dexamethasone\"\nREF_LEVEL=\"untreated\"\nTREATED_LEVEL=\"treated\"\nALPHA=0.05\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nresults_file=\"$OUTPUT_DIR/results.csv\"\nsig_file=\"$OUTPUT_DIR/significant_results.csv\"\n\necho \"Running DESeq2 differential expression (design: $DESIGN)...\"\nRscript - \"$COUNTS_MATRIX\" \"$SAMPLE_INFO\" \"$results_file\" \"$sig_file\" \"$DESIGN\" \"$REF_COL\" \"$REF_LEVEL\" \"$TREATED_LEVEL\" \"$ALPHA\" <<'RS'\nargs <- commandArgs(trailingOnly = TRUE)\nCOUNTS_MATRIX <- args[1]\nSAMPLE_INFO <- args[2]\nresults_file <- args[3]\nsig_file <- args[4]\nDESIGN <- args[5]\nREF_COL <- args[6]\nREF_LEVEL <- args[7]\nTREATED_LEVEL <- args[8]\nALPHA <- as.numeric(args[9])\n\nlibrary(DESeq2)\n\ncounts_data <- read.csv(COUNTS_MATRIX, row.names = 1, check.names = FALSE)\ncolData <- read.csv(SAMPLE_INFO, row.names = 1, check.names = FALSE)\n\ncommon <- intersect(colnames(counts_data), rownames(colData))\ncounts_data <- counts_data[, common, drop = FALSE]\ncolData <- colData[common, , drop = FALSE]\ncolData[[REF_COL]] <- relevel(factor(colData[[REF_COL]]), ref = REF_LEVEL)\n\ndds <- DESeqDataSetFromMatrix(countData = round(as.matrix(counts_data)),\n                              colData = colData,\n                              design = as.formula(DESIGN))\ndds <- DESeq(dds)\nres <- results(dds, contrast = c(REF_COL, TREATED_LEVEL, REF_LEVEL), alpha = ALPHA)\nres_df <- as.data.frame(res)\nres_df$gene <- rownames(res_df)\nres_sig <- res_df[which(res_df$padj < ALPHA), ]\n\nwrite.csv(res_df, file = results_file, row.names = FALSE)\nwrite.csv(res_sig, file = sig_file, row.names = FALSE)\ncat(\"DESeq2:\", nrow(res_df), \"total,\", nrow(res_sig), \"significant\\n\")\nRS\n\nif [ ! -s \"$results_file\" ]; then\n    echo \"ERROR: DESeq2 results file is empty! DESeq2 may have failed.\" >&2\n    exit 1\nfi\n\necho \"DESeq2 completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ results_file=$results_file\"\necho \"__BASH_OUTPUT__ significant_file=$sig_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "deseq2_differential_expression",
+        "DESIGN": "~ group",
+        "REF_COL": "group",
+        "REF_LEVEL": "control",
+        "TREATED_LEVEL": "treated",
+        "ALPHA": 0.1,
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/deseq2"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 10500,
+        "y": 0
+      },
+      "desc": "DESeq2 \u2014 Differential Expression"
+    },
+    {
+      "id": "qc",
+      "ref": "custom:rna_seq_deseq2_qc_plots",
+      "kind": "script",
+      "title": "RNA-seq: DESeq2 QC & Plots",
+      "label": "RNA-seq: DESeq2 QC & Plots",
+      "origin": "custom:rna_seq_deseq2_qc_plots",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "COUNTS_MATRIX",
+          "name": "COUNTS_MATRIX",
+          "dtype": "file",
+          "description": "out/processed/counts_matrix.csv",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_INFO",
+          "name": "SAMPLE_INFO",
+          "dtype": "file",
+          "description": "data/sample_info.csv",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/deseq2_viz",
+          "role": "sink"
+        },
+        {
+          "id": "DESIGN",
+          "name": "DESIGN",
+          "dtype": "any",
+          "description": "~ condition",
+          "role": "data"
+        },
+        {
+          "id": "REF_COL",
+          "name": "REF_COL",
+          "dtype": "any",
+          "description": "condition",
+          "role": "data"
+        },
+        {
+          "id": "REF_LEVEL",
+          "name": "REF_LEVEL",
+          "dtype": "any",
+          "description": "ctrl",
+          "role": "data"
+        },
+        {
+          "id": "TREATED_LEVEL",
+          "name": "TREATED_LEVEL",
+          "dtype": "any",
+          "description": "trt",
+          "role": "data"
+        },
+        {
+          "id": "ALPHA",
+          "name": "ALPHA",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param"
+        },
+        {
+          "id": "TOP_N",
+          "name": "TOP_N",
+          "dtype": "int",
+          "description": "50 (genes in heatmap)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "results_file",
+          "name": "results_file",
+          "dtype": "file",
+          "description": "DESeq2 results.csv"
+        },
+        {
+          "id": "normalized_counts",
+          "name": "normalized_counts",
+          "dtype": "any",
+          "description": "DESeq2 size-factor normalized counts"
+        },
+        {
+          "id": "vst_counts",
+          "name": "vst_counts",
+          "dtype": "any",
+          "description": "variance-stabilized counts"
+        },
+        {
+          "id": "volcano_png",
+          "name": "volcano_png",
+          "dtype": "any",
+          "description": "volcano plot"
+        },
+        {
+          "id": "ma_png",
+          "name": "ma_png",
+          "dtype": "any",
+          "description": "MA plot"
+        },
+        {
+          "id": "pca_png",
+          "name": "pca_png",
+          "dtype": "any",
+          "description": "PCA plot"
+        },
+        {
+          "id": "heatmap_png",
+          "name": "heatmap_png",
+          "dtype": "any",
+          "description": "top-gene heatmap"
+        },
+        {
+          "id": "sig_count",
+          "name": "sig_count",
+          "dtype": "int",
+          "description": "significant genes at ALPHA"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/deseq2_viz"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nCOUNTS_MATRIX=\"out/processed/counts_matrix.csv\"\nSAMPLE_INFO=\"data/sample_info.csv\"\nOUTPUT_DIR=\"out/deseq2_viz\"\nDESIGN=\"~ condition\"\nREF_COL=\"condition\"\nREF_LEVEL=\"ctrl\"\nTREATED_LEVEL=\"trt\"\nALPHA=0.05\nTOP_N=50\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nRscript - \"$COUNTS_MATRIX\" \"$SAMPLE_INFO\" \"$OUTPUT_DIR\" \"$DESIGN\" \"$REF_COL\" \"$REF_LEVEL\" \"$TREATED_LEVEL\" \"$ALPHA\" \"$TOP_N\" <<'RS'\nargs <- commandArgs(trailingOnly = TRUE)\nCOUNTS_MATRIX <- args[1]; SAMPLE_INFO <- args[2]; OUTPUT_DIR <- args[3]\nDESIGN <- args[4]; REF_COL <- args[5]; REF_LEVEL <- args[6]\nTREATED_LEVEL <- args[7]; ALPHA <- as.numeric(args[8]); TOP_N <- as.integer(args[9])\n\nlibrary(DESeq2); library(ggplot2); library(pheatmap)\n\ncounts <- read.csv(COUNTS_MATRIX, row.names = 1, check.names = FALSE)\ncolData <- read.csv(SAMPLE_INFO, row.names = 1, check.names = FALSE)\ncommon <- intersect(colnames(counts), rownames(colData))\ncounts <- counts[, common, drop = FALSE]; colData <- colData[common, , drop = FALSE]\ncolData[[REF_COL]] <- relevel(factor(colData[[REF_COL]]), ref = REF_LEVEL)\n\ndds <- DESeqDataSetFromMatrix(round(as.matrix(counts)), colData, as.formula(DESIGN))\ndds <- DESeq(dds)\nres <- results(dds, contrast = c(REF_COL, TREATED_LEVEL, REF_LEVEL), alpha = ALPHA)\nres_df <- as.data.frame(res); res_df$gene <- rownames(res_df)\nres_df <- res_df[!is.na(res_df$padj), ]\n\nwrite.csv(res_df, file.path(OUTPUT_DIR, \"results.csv\"), row.names = FALSE)\nwrite.csv(counts(dds, normalized = TRUE), file.path(OUTPUT_DIR, \"normalized_counts.csv\"))\nvsd <- tryCatch(vst(dds, blind = TRUE),\n                error = function(e) varianceStabilizingTransformation(dds, blind = TRUE))\nwrite.csv(assay(vsd), file.path(OUTPUT_DIR, \"vst_counts.csv\"))\n\nres_df$sig <- ifelse(res_df$padj < ALPHA & abs(res_df$log2FoldChange) > 1, \"sig\", \"ns\")\np <- ggplot(res_df, aes(log2FoldChange, -log10(padj), color = sig)) +\n     geom_point(size = 1.2) +\n     geom_vline(xintercept = c(-1, 1), linetype = 2) +\n     geom_hline(yintercept = -log10(ALPHA), linetype = 2) +\n     scale_color_manual(values = c(ns = \"grey60\", sig = \"firebrick\")) +\n     theme_bw() + labs(title = paste(TREATED_LEVEL, \"vs\", REF_LEVEL),\n                       x = \"log2 fold change\", y = \"-log10 padj\")\nggsave(file.path(OUTPUT_DIR, \"volcano.png\"), p, width = 6, height = 5)\n\npng(file.path(OUTPUT_DIR, \"ma_plot.png\"), width = 800, height = 600)\nplotMA(res, alpha = ALPHA); dev.off()\n\npng(file.path(OUTPUT_DIR, \"pca.png\"), width = 800, height = 600)\nprint(plotPCA(vsd, intgroup = REF_COL)); dev.off()\n\nmat <- assay(vsd)\ntop <- order(res$padj)[1:min(TOP_N, nrow(mat))]\npheatmap(mat[top, ], scale = \"row\", annotation_col = colData,\n         show_rownames = nrow(mat[top, ]) <= 60,\n         filename = file.path(OUTPUT_DIR, \"heatmap.png\"), width = 8, height = 7)\n\ncat(\"DESeq2 viz:\", sum(res_df$sig == \"sig\"), \"significant of\", nrow(res_df), \"\n\")\nRS\n\nsig_count=$(python3 -c \"import pandas as pd;print((pd.read_csv('$OUTPUT_DIR/results.csv').padj < $ALPHA).sum())\" 2>/dev/null || echo \"\")\n\n# Output variables\necho \"__BASH_OUTPUT__ results_file=$OUTPUT_DIR/results.csv\"\necho \"__BASH_OUTPUT__ normalized_counts=$OUTPUT_DIR/normalized_counts.csv\"\necho \"__BASH_OUTPUT__ vst_counts=$OUTPUT_DIR/vst_counts.csv\"\necho \"__BASH_OUTPUT__ volcano_png=$OUTPUT_DIR/volcano.png\"\necho \"__BASH_OUTPUT__ ma_png=$OUTPUT_DIR/ma_plot.png\"\necho \"__BASH_OUTPUT__ pca_png=$OUTPUT_DIR/pca.png\"\necho \"__BASH_OUTPUT__ heatmap_png=$OUTPUT_DIR/heatmap.png\"\necho \"__BASH_OUTPUT__ sig_count=$sig_count\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_deseq2_qc_plots",
+        "DESIGN": "~ group",
+        "REF_COL": "group",
+        "REF_LEVEL": "control",
+        "TREATED_LEVEL": "treated",
+        "ALPHA": 0.1,
+        "TOP_N": 100,
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/deseq2_qc"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 10800,
+        "y": 0
+      },
+      "desc": "RNA-seq: DESeq2 QC & Plots"
+    },
+    {
+      "id": "gsea",
+      "ref": "custom:rna_seq_pathway_enrichment_gseapy",
+      "kind": "script",
+      "title": "RNA-seq: Pathway Enrichment (gseapy)",
+      "label": "RNA-seq: Pathway Enrichment (gseapy)",
+      "origin": "custom:rna_seq_pathway_enrichment_gseapy",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "RESULTS_CSV",
+          "name": "RESULTS_CSV",
+          "dtype": "file",
+          "description": "out/deseq2_viz/results.csv",
+          "role": "data"
+        },
+        {
+          "id": "GMT_FILE",
+          "name": "GMT_FILE",
+          "dtype": "file",
+          "description": "pathways.gmt (MSigDB format; see RESOURCES.md)",
+          "role": "data"
+        },
+        {
+          "id": "GENE_COL",
+          "name": "GENE_COL",
+          "dtype": "any",
+          "description": "gene",
+          "role": "data"
+        },
+        {
+          "id": "RANK_COL",
+          "name": "RANK_COL",
+          "dtype": "any",
+          "description": "log2FoldChange (or stat)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq/enrichment",
+          "role": "sink"
+        },
+        {
+          "id": "PERMUTATIONS",
+          "name": "PERMUTATIONS",
+          "dtype": "int",
+          "description": "1000",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "enrichment_csv",
+          "name": "enrichment_csv",
+          "dtype": "any",
+          "description": "enrichment_results.csv (Term, ES, NES, p, FDR)"
+        },
+        {
+          "id": "nes_plot",
+          "name": "nes_plot",
+          "dtype": "any",
+          "description": "NES barplot PNG (top |NES| sets)"
+        },
+        {
+          "id": "ranked_list",
+          "name": "ranked_list",
+          "dtype": "list",
+          "description": "ranked .rnk used for GSEA"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/rnaseq/enrichment"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nRESULTS_CSV=\"out/deseq2_viz/results.csv\"\nGMT_FILE=\"pathways.gmt\"\nGENE_COL=\"gene\"\nRANK_COL=\"log2FoldChange\"\nOUTPUT_DIR=\"out/rnaseq/enrichment\"\nPERMUTATIONS=1000\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nif [ ! -f \"$GMT_FILE\" ]; then\n    echo \"ERROR: GMT gene-set file not found: $GMT_FILE\" >&2\n    echo \"Download MSigDB hallmarks \u2014 see RESOURCES.md.\" >&2\n    exit 1\nfi\n\npython3 - \"$RESULTS_CSV\" \"$GMT_FILE\" \"$GENE_COL\" \"$RANK_COL\" \"$OUTPUT_DIR\" \"$PERMUTATIONS\" <<'PY'\nimport sys, os\nimport pandas as pd\nimport gseapy as gp\nimport matplotlib\nmatplotlib.use(\"Agg\")\nimport matplotlib.pyplot as plt\n\nresults_csv, gmt, gene_col, rank_col, outdir, perms = sys.argv[1:7]\nres = pd.read_csv(results_csv)\nres = res.dropna(subset=[gene_col, rank_col])\nrnk = res[[gene_col, rank_col]].sort_values(rank_col, ascending=False)\nrnk_path = os.path.join(outdir, \"ranked_genes.rnk\")\nrnk.to_csv(rnk_path, sep=\"\\t\", index=False, header=False)\n\npre = gp.prerank(rnk=rnk_path, gene_sets=gmt, outdir=os.path.join(outdir, \"gseapy\"),\n                 permutation_num=int(perms), seed=42, min_size=3, max_size=2000,\n                 format=\"png\", no_plot=False)\ntbl = pre.res2d[[\"Term\", \"ES\", \"NES\", \"NOM p-val\", \"FDR q-val\"]]\ntbl = tbl.reindex(tbl.NES.abs().sort_values(ascending=False).index)\ntbl.to_csv(os.path.join(outdir, \"enrichment_results.csv\"), index=False)\n\ntop = tbl.head(20).iloc[::-1]\ncolors = [\"firebrick\" if n > 0 else \"steelblue\" for n in top.NES]\nplt.figure(figsize=(8, max(3, 0.35 * len(top))))\nplt.barh(top.Term, top.NES, color=colors)\nplt.xlabel(\"Normalized Enrichment Score\"); plt.title(\"GSEA (top |NES|)\")\nplt.tight_layout()\nplt.savefig(os.path.join(outdir, \"enrichment_nes.png\"), dpi=150)\nprint(f\"enrichment: {len(tbl)} sets tested\")\nPY\n\n# Output variables\necho \"__BASH_OUTPUT__ enrichment_csv=$OUTPUT_DIR/enrichment_results.csv\"\necho \"__BASH_OUTPUT__ nes_plot=$OUTPUT_DIR/enrichment_nes.png\"\necho \"__BASH_OUTPUT__ ranked_list=$OUTPUT_DIR/ranked_genes.rnk\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_pathway_enrichment_gseapy",
+        "GENE_COL": "gene",
+        "RANK_COL": "stat",
+        "PERMUTATIONS": 2000,
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/medium/T0263/gsea"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 11100,
+        "y": 0
+      },
+      "desc": "RNA-seq: Pathway Enrichment (gseapy)"
+    }
+  ],
+  "edges": [
+    {
+      "from": "ctrl_1_r1.value",
+      "to": "fastqc_ctrl_1.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_1_r2.value",
+      "to": "fastqc_ctrl_1.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_2_r1.value",
+      "to": "fastqc_ctrl_2.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_2_r2.value",
+      "to": "fastqc_ctrl_2.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_3_r1.value",
+      "to": "fastqc_ctrl_3.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_3_r2.value",
+      "to": "fastqc_ctrl_3.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_4_r1.value",
+      "to": "fastqc_ctrl_4.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_4_r2.value",
+      "to": "fastqc_ctrl_4.FASTQ_R2"
+    },
+    {
+      "from": "treat_1_r1.value",
+      "to": "fastqc_treat_1.FASTQ_R1"
+    },
+    {
+      "from": "treat_1_r2.value",
+      "to": "fastqc_treat_1.FASTQ_R2"
+    },
+    {
+      "from": "treat_2_r1.value",
+      "to": "fastqc_treat_2.FASTQ_R1"
+    },
+    {
+      "from": "treat_2_r2.value",
+      "to": "fastqc_treat_2.FASTQ_R2"
+    },
+    {
+      "from": "treat_3_r1.value",
+      "to": "fastqc_treat_3.FASTQ_R1"
+    },
+    {
+      "from": "treat_3_r2.value",
+      "to": "fastqc_treat_3.FASTQ_R2"
+    },
+    {
+      "from": "treat_4_r1.value",
+      "to": "fastqc_treat_4.FASTQ_R1"
+    },
+    {
+      "from": "treat_4_r2.value",
+      "to": "fastqc_treat_4.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_1_r1.value",
+      "to": "fastp_ctrl_1.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_1_r2.value",
+      "to": "fastp_ctrl_1.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_2_r1.value",
+      "to": "fastp_ctrl_2.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_2_r2.value",
+      "to": "fastp_ctrl_2.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_3_r1.value",
+      "to": "fastp_ctrl_3.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_3_r2.value",
+      "to": "fastp_ctrl_3.FASTQ_R2"
+    },
+    {
+      "from": "ctrl_4_r1.value",
+      "to": "fastp_ctrl_4.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_4_r2.value",
+      "to": "fastp_ctrl_4.FASTQ_R2"
+    },
+    {
+      "from": "treat_1_r1.value",
+      "to": "fastp_treat_1.FASTQ_R1"
+    },
+    {
+      "from": "treat_1_r2.value",
+      "to": "fastp_treat_1.FASTQ_R2"
+    },
+    {
+      "from": "treat_2_r1.value",
+      "to": "fastp_treat_2.FASTQ_R1"
+    },
+    {
+      "from": "treat_2_r2.value",
+      "to": "fastp_treat_2.FASTQ_R2"
+    },
+    {
+      "from": "treat_3_r1.value",
+      "to": "fastp_treat_3.FASTQ_R1"
+    },
+    {
+      "from": "treat_3_r2.value",
+      "to": "fastp_treat_3.FASTQ_R2"
+    },
+    {
+      "from": "treat_4_r1.value",
+      "to": "fastp_treat_4.FASTQ_R1"
+    },
+    {
+      "from": "treat_4_r2.value",
+      "to": "fastp_treat_4.FASTQ_R2"
+    },
+    {
+      "from": "fastp_ctrl_1.trimmed_r1",
+      "to": "hisat2_ctrl_1.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_ctrl_1.trimmed_r2",
+      "to": "hisat2_ctrl_1.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_ctrl_1.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_ctrl_1.output_bam",
+      "to": "fc_ctrl_1.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_ctrl_1.GENOME_GTF"
+    },
+    {
+      "from": "fastp_ctrl_2.trimmed_r1",
+      "to": "hisat2_ctrl_2.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_ctrl_2.trimmed_r2",
+      "to": "hisat2_ctrl_2.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_ctrl_2.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_ctrl_2.output_bam",
+      "to": "fc_ctrl_2.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_ctrl_2.GENOME_GTF"
+    },
+    {
+      "from": "fastp_ctrl_3.trimmed_r1",
+      "to": "hisat2_ctrl_3.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_ctrl_3.trimmed_r2",
+      "to": "hisat2_ctrl_3.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_ctrl_3.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_ctrl_3.output_bam",
+      "to": "fc_ctrl_3.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_ctrl_3.GENOME_GTF"
+    },
+    {
+      "from": "fastp_ctrl_4.trimmed_r1",
+      "to": "hisat2_ctrl_4.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_ctrl_4.trimmed_r2",
+      "to": "hisat2_ctrl_4.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_ctrl_4.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_ctrl_4.output_bam",
+      "to": "fc_ctrl_4.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_ctrl_4.GENOME_GTF"
+    },
+    {
+      "from": "fastp_treat_1.trimmed_r1",
+      "to": "hisat2_treat_1.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_treat_1.trimmed_r2",
+      "to": "hisat2_treat_1.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_treat_1.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_treat_1.output_bam",
+      "to": "fc_treat_1.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_treat_1.GENOME_GTF"
+    },
+    {
+      "from": "fastp_treat_2.trimmed_r1",
+      "to": "hisat2_treat_2.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_treat_2.trimmed_r2",
+      "to": "hisat2_treat_2.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_treat_2.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_treat_2.output_bam",
+      "to": "fc_treat_2.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_treat_2.GENOME_GTF"
+    },
+    {
+      "from": "fastp_treat_3.trimmed_r1",
+      "to": "hisat2_treat_3.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_treat_3.trimmed_r2",
+      "to": "hisat2_treat_3.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_treat_3.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_treat_3.output_bam",
+      "to": "fc_treat_3.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_treat_3.GENOME_GTF"
+    },
+    {
+      "from": "fastp_treat_4.trimmed_r1",
+      "to": "hisat2_treat_4.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "fastp_treat_4.trimmed_r2",
+      "to": "hisat2_treat_4.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "hidx.value",
+      "to": "hisat2_treat_4.GENOME_INDEX"
+    },
+    {
+      "from": "hisat2_treat_4.output_bam",
+      "to": "fc_treat_4.INPUT_BAM"
+    },
+    {
+      "from": "gtf.value",
+      "to": "fc_treat_4.GENOME_GTF"
+    },
+    {
+      "from": "fc_ctrl_1.output_counts",
+      "to": "merge_fc.c1"
+    },
+    {
+      "from": "fc_ctrl_2.output_counts",
+      "to": "merge_fc.c2"
+    },
+    {
+      "from": "fc_ctrl_3.output_counts",
+      "to": "merge_fc.c3"
+    },
+    {
+      "from": "fc_ctrl_4.output_counts",
+      "to": "merge_fc.c4"
+    },
+    {
+      "from": "fc_treat_1.output_counts",
+      "to": "merge_fc.c5"
+    },
+    {
+      "from": "fc_treat_2.output_counts",
+      "to": "merge_fc.c6"
+    },
+    {
+      "from": "fc_treat_3.output_counts",
+      "to": "merge_fc.c7"
+    },
+    {
+      "from": "fc_treat_4.output_counts",
+      "to": "merge_fc.c8"
+    },
+    {
+      "from": "merge_fc.merged",
+      "to": "proc.COUNTS_FILE"
+    },
+    {
+      "from": "proc.counts_matrix",
+      "to": "deseq.COUNTS_MATRIX"
+    },
+    {
+      "from": "sample_info.value",
+      "to": "deseq.SAMPLE_INFO"
+    },
+    {
+      "from": "proc.counts_matrix",
+      "to": "qc.COUNTS_MATRIX"
+    },
+    {
+      "from": "sample_info.value",
+      "to": "qc.SAMPLE_INFO"
+    },
+    {
+      "from": "deseq.results_file",
+      "to": "gsea.RESULTS_CSV"
+    },
+    {
+      "from": "gmt.value",
+      "to": "gsea.GMT_FILE"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_ctrl_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_ctrl_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_ctrl_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_ctrl_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_treat_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_treat_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_treat_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastqc_treat_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_ctrl_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_ctrl_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_ctrl_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_ctrl_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_treat_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_treat_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_treat_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fastp_treat_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_ctrl_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_ctrl_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_ctrl_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_ctrl_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_ctrl_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_ctrl_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_ctrl_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_ctrl_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_treat_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_treat_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_treat_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_treat_2.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_treat_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_treat_3.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "hisat2_treat_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "fc_treat_4.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "proc.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "deseq.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "qc.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "gsea.CONDA_ENV"
+    }
+  ]
+}

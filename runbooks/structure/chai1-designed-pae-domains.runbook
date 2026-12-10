@@ -1,0 +1,435 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249c4805ce3a422",
+  "name": "chai1-designed-pae-domains",
+  "meta": {
+    "created": "2026-12-06T05:12:24.412Z",
+    "modified": "2026-12-06T05:12:24.412Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: designed-protein sequence for Chai-1 prediction",
+      "id": "in_fasta",
+      "params": {
+        "value": "~/workspace/data/structure-demo/query.fasta"
+      },
+      "ref": "sys:data:string",
+      "title": "query.fasta",
+      "kind": "tool",
+      "label": "query.fasta",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: AlphaFold-style confidence JSON for the PAE analysis chain",
+      "id": "in_conf",
+      "params": {
+        "value": "~/workspace/data/structure-demo/demo_confidence.json"
+      },
+      "ref": "sys:data:string",
+      "title": "demo_confidence.json",
+      "kind": "tool",
+      "label": "demo_confidence.json",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Dry-run validated Chai-1 prediction of the designed protein (GPU stage \u2014 executed on the user's NVIDIA machine)",
+      "id": "predict",
+      "params": {
+        "code": "def spred_chai_predict(input_fasta=\"\", output_dir=\"chai_out\", use_msa_server=False, num_trunk_recycles=3, num_diffn_timesteps=200, num_diffn_samples=5, require_gpu=True, dry_run=False, out_report=\"chai_report.json\"):\n    \"\"\"Run Chai-1 through the `chai-lab fold` CLI with explicit Linux/CUDA requirements and honest handling of mmCIF/NPZ outputs.\"\"\"\n    import os, json, shutil, subprocess, platform\n    if not input_fasta or not os.path.isfile(input_fasta): raise ValueError(f\"input_fasta is not a file: {input_fasta!r}\")\n    if sum(1 for x in open(input_fasta) if x.startswith(\">\"))==0: raise ValueError(\"input_fasta contains no FASTA records\")\n    if int(num_trunk_recycles)<1 or int(num_diffn_timesteps)<1 or int(num_diffn_samples)<1: raise ValueError(\"recycles, diffusion timesteps, and diffusion samples must be positive\")\n    gpu=False\n    try:\n        import torch; gpu=bool(torch.cuda.is_available())\n    except Exception: gpu=False\n    if require_gpu and (not gpu or platform.system().lower()!=\"linux\") and not dry_run: raise RuntimeError(\"Chai-1 officially requires Linux with a CUDA GPU. This host does not expose that capability; install/run on a CUDA Linux worker or set require_gpu=False only if you have a supported custom build.\")\n    exe=shutil.which(\"chai-lab\")\n    if not exe and not dry_run: raise RuntimeError(\"chai-lab CLI was not found on PATH. Install with pip install chai_lab==0.6.1.\")\n    outdir=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),output_dir) if not os.path.isabs(output_dir) else output_dir\n    cmd=[exe or \"chai-lab\",\"fold\",input_fasta,outdir,\"--num-trunk-recycles\",str(int(num_trunk_recycles)),\"--num-diffn-timesteps\",str(int(num_diffn_timesteps)),\"--num-diffn-samples\",str(int(num_diffn_samples))]\n    if use_msa_server: cmd.append(\"--use-msa-server\")\n    report={\"tool\":\"chai-lab\",\"command\":cmd,\"input_fasta\":os.path.abspath(input_fasta),\"output_dir\":outdir,\"use_msa_server\":bool(use_msa_server),\"gpu_visible\":gpu,\"platform\":platform.system(),\"dry_run\":bool(dry_run),\"status\":\"planned\" if dry_run else \"pending\",\"output_contract\":\"Chai writes pred.model_idx_N.cif and scores.model_idx_N.npz; structures are mmCIF, not PDB.\"}\n    if not dry_run:\n        os.makedirs(outdir,exist_ok=True); progress(20,\"running Chai-1\")\n        proc=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)\n        report[\"subprocess_returncode\"]=proc.returncode; report[\"log_tail\"]=\"\\n\".join(proc.stdout.splitlines()[-80:])\n        if proc.returncode!=0: json.dump(report,open(os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report),\"w\"),indent=2); raise RuntimeError(\"chai-lab fold failed; inspect report log_tail. Verify CUDA torch, GPU memory, input FASTA chain types, and MSA/server settings.\")\n    models=[]\n    if os.path.isdir(outdir):\n        for f in os.listdir(outdir):\n            if f.startswith(\"pred.model_idx_\") and f.endswith(\".cif\"): models.append(os.path.join(outdir,f))\n    report[\"n_models\"]=len(models); report[\"models\"]=sorted(models); report[\"status\"]=\"planned\" if dry_run else \"complete\"\n    pr=os.path.join(os.environ.get(\"SORCERY_WORK_DIR\",\".\"),out_report); json.dump(report,open(pr,\"w\"),indent=2); display({\"status\":report[\"status\"],\"n_models\":len(models)}); progress(90,\"Chai report written\")\n    return {\"prediction_dir\":outdir,\"report\":pr,\"n_models\":len(models),\"status\":report[\"status\"]}",
+        "function_name": "spred_chai_predict",
+        "dry_run": true,
+        "num_diffn_samples": 3,
+        "out_report": "~/workspace/data/structure-results/st-s0210/predict_report.json",
+        "output_dir": "~/workspace/data/structure-results/st-s0210/prediction",
+        "require_gpu": true
+      },
+      "ref": "custom:node_sp0003",
+      "title": "Structure: Chai-1 Predict",
+      "kind": "script",
+      "label": "Structure: Chai-1 Predict",
+      "origin": "custom:node_sp0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "input_fasta",
+          "name": "input_fasta",
+          "dtype": "file",
+          "description": "Chai FASTA input",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "output directory",
+          "role": "sink"
+        },
+        {
+          "id": "use_msa_server",
+          "name": "use_msa_server",
+          "dtype": "bool",
+          "description": "use hosted MSA server",
+          "role": "param"
+        },
+        {
+          "id": "num_trunk_recycles",
+          "name": "num_trunk_recycles",
+          "dtype": "int",
+          "description": "trunk recycles",
+          "role": "param"
+        },
+        {
+          "id": "num_diffn_timesteps",
+          "name": "num_diffn_timesteps",
+          "dtype": "int",
+          "description": "diffusion timesteps",
+          "role": "param"
+        },
+        {
+          "id": "num_diffn_samples",
+          "name": "num_diffn_samples",
+          "dtype": "int",
+          "description": "diffusion samples",
+          "role": "param"
+        },
+        {
+          "id": "require_gpu",
+          "name": "require_gpu",
+          "dtype": "bool",
+          "description": "require Linux CUDA GPU",
+          "role": "param"
+        },
+        {
+          "id": "dry_run",
+          "name": "dry_run",
+          "dtype": "bool",
+          "description": "write command/report without running",
+          "role": "param"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "prediction_dir",
+          "name": "prediction_dir",
+          "dtype": "file",
+          "description": "prediction directory"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "run report"
+        },
+        {
+          "id": "n_models",
+          "name": "n_models",
+          "dtype": "int",
+          "description": "model count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "planned/complete"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Extract per-residue pLDDT and PAE tables from the confidence file",
+      "id": "extract",
+      "params": {
+        "code": "def spred_extract_confidence(confidence_file=\"\", chain_lengths=\"\", output_prefix=\"confidence\", out_residue_table=\"\", out_pae_table=\"\", out_report=\"confidence_report.json\"):\n    \"\"\"Extract pLDDT, PAE, pTM, ipTM, confidence bands, and interface PAE summaries from AlphaFold/ColabFold JSON or Boltz/Chai NPZ confidence artifacts.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    if not confidence_file or not os.path.isfile(confidence_file): raise ValueError(f\"confidence_file is not a file: {confidence_file!r}\")\n    progress(15,\"reading confidence artifact\")\n    ext=os.path.splitext(confidence_file)[1].lower(); data={}\n    if ext==\".json\":\n        raw=json.load(open(confidence_file))\n        for key in (\"plddt\",\"pae\",\"ptm\",\"iptm\",\"max_pae\",\"model_id\"):\n            if key in raw: data[key]=raw[key]\n        if \"atom_plddts\" in raw and \"plddt\" not in data: data[\"plddt\"]=raw[\"atom_plddts\"]\n        if \"predicted_aligned_error\" in raw and \"pae\" not in data: data[\"pae\"]=raw[\"predicted_aligned_error\"]\n    elif ext==\".npz\":\n        z=np.load(confidence_file,allow_pickle=True)\n        aliases={\"plddt\":[\"plddt\",\"plddts\",\"atom_plddts\"],\"pae\":[\"pae\",\"predicted_aligned_error\"],\"ptm\":[\"ptm\"],\"iptm\":[\"iptm\"]}\n        for dest,keys in aliases.items():\n            for k in keys:\n                if k in z:\n                    arr=z[k]; data[dest]=arr.tolist() if hasattr(arr,\"tolist\") else arr; break\n    else: raise ValueError(\"confidence_file must end in .json or .npz\")\n    if \"plddt\" not in data or \"pae\" not in data: raise ValueError(f\"confidence artifact lacks plddt and/or pae arrays; recognized keys were {sorted(data)}\")\n    plddt=np.asarray(data[\"plddt\"],dtype=float).reshape(-1); pae=np.asarray(data[\"pae\"],dtype=float)\n    if pae.ndim!=2 or pae.shape[0]!=pae.shape[1]: raise ValueError(f\"PAE must be a square matrix; got shape {pae.shape}\")\n    n=len(plddt)\n    if pae.shape[0]!=n: raise ValueError(f\"pLDDT length {n} does not match PAE dimension {pae.shape[0]}\")\n    bands=[]\n    for x in plddt:\n        bands.append(\"very_high\" if x>90 else \"confident\" if x>=70 else \"low\" if x>=50 else \"very_low\")\n    chain_lengths=str(chain_lengths or \"\").strip(); labels=[]; chains=[]\n    if chain_lengths:\n        pos=0\n        for part in chain_lengths.split(\",\"):\n            if not part.strip(): continue\n            if \":\" not in part: raise ValueError(\"chain_lengths must look like A:100,B:80\")\n            c,l=part.split(\":\",1); l=int(l)\n            for j in range(l): chains.append(c.strip()); labels.append(f\"{c.strip()}{j+1}\")\n        if len(labels)!=n: raise ValueError(f\"chain_lengths total {len(labels)} does not match residue count {n}\")\n    else:\n        chains=[\"A\"]*n; labels=[str(i+1) for i in range(n)]\n    rdf=pd.DataFrame({\"residue_index\":range(1,n+1),\"residue_label\":labels,\"chain\":chains,\"plddt\":plddt,\"plddt_band\":bands})\n    rows=[]\n    for i in range(n):\n        for j in range(n): rows.append({\"i\":i+1,\"j\":j+1,\"chain_i\":chains[i],\"chain_j\":chains[j],\"pae\":float(pae[i,j])})\n    padf=pd.DataFrame(rows)\n    interface_pairs=pae[np.asarray(chains)!=np.asarray(chains)[:,None]]\n    interface_mean=float(interface_pairs.mean()) if interface_pairs.size else None\n    counts={b:int(sum(x==b for x in bands)) for b in (\"very_high\",\"confident\",\"low\",\"very_low\")}\n    ptm=data.get(\"ptm\"); iptm=data.get(\"iptm\")\n    if hasattr(ptm,\"item\"): ptm=ptm.item()\n    if hasattr(iptm,\"item\"): iptm=iptm.item()\n    nchains=len(set(chains))\n    report={\"source\":os.path.abspath(confidence_file),\"n_residues\":int(n),\"n_chains\":int(nchains),\"mean_plddt\":float(plddt.mean()),\"plddt_band_counts\":counts,\"mean_pae\":float(pae.mean()),\"interface_mean_pae\":interface_mean,\"ptm\":None if ptm is None else float(ptm),\"iptm\":None if iptm is None else float(iptm),\"interpretation\":{\"plddt\":\"per-residue: >90 very high, 70-90 confident, 50-70 low, <50 very low/disorder-prone\",\"pae\":\"lower is better; <5 \u00c5 generally confident relative placement, >15 \u00c5 often means separate/mobile domains\",\"iptm\":\"interface confidence for complexes; ipTM is undefined/not meaningful for monomers\",\"units\":\"PAE is in Angstrom\"},\"caveat\":\"pLDDT and PAE are model confidence, not experimental accuracy or binding affinity.\"}\n    if nchains==1 and iptm is not None: report[\"iptm_caveat\"]=\"ipTM is not meaningful for a monomer even if a file contains a scalar.\"\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); prefix=os.path.join(wd,output_prefix) if output_prefix else wd\n    rt=out_residue_table or output_prefix+\"_residues.csv\"; pt=out_pae_table or output_prefix+\"_pae.csv\"; rp=out_report\n    prt=os.path.join(wd,rt) if not os.path.isabs(rt) else rt; ppt=os.path.join(wd,pt) if not os.path.isabs(pt) else pt; prp=os.path.join(wd,rp) if not os.path.isabs(rp) else rp\n    rdf.to_csv(prt,index=False); padf.to_csv(ppt,index=False); json.dump(report,open(prp,\"w\"),indent=2)\n    display({k:report[k] for k in (\"mean_plddt\",\"interface_mean_pae\",\"ptm\",\"iptm\")}); progress(90,\"confidence extraction complete\")\n    return {\"residue_table\":prt,\"pae_table\":ppt,\"report\":prp,\"mean_plddt\":report[\"mean_plddt\"],\"ptm\":report[\"ptm\"],\"iptm\":report[\"iptm\"],\"interface_mean_pae\":interface_mean,\"status\":\"ok\"}",
+        "function_name": "spred_extract_confidence",
+        "out_pae_table": "~/workspace/data/structure-results/st-s0210/pae_table.csv",
+        "out_report": "~/workspace/data/structure-results/st-s0210/confidence_report.json",
+        "out_residue_table": "~/workspace/data/structure-results/st-s0210/residue_table.csv",
+        "output_prefix": "st_s0210"
+      },
+      "ref": "custom:node_sp0004",
+      "title": "Structure: Extract Confidence",
+      "kind": "script",
+      "label": "Structure: Extract Confidence",
+      "origin": "custom:node_sp0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "confidence_file",
+          "name": "confidence_file",
+          "dtype": "file",
+          "description": "confidence .json or .npz",
+          "role": "data"
+        },
+        {
+          "id": "chain_lengths",
+          "name": "chain_lengths",
+          "dtype": "string",
+          "description": "optional chain lengths like A:100,B:80",
+          "role": "param"
+        },
+        {
+          "id": "output_prefix",
+          "name": "output_prefix",
+          "dtype": "string",
+          "description": "output prefix",
+          "role": "sink"
+        },
+        {
+          "id": "out_residue_table",
+          "name": "out_residue_table",
+          "dtype": "file",
+          "description": "residue CSV override",
+          "role": "sink"
+        },
+        {
+          "id": "out_pae_table",
+          "name": "out_pae_table",
+          "dtype": "file",
+          "description": "PAE long table CSV override",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "residue_table",
+          "name": "residue_table",
+          "dtype": "table",
+          "description": "per-residue pLDDT table"
+        },
+        {
+          "id": "pae_table",
+          "name": "pae_table",
+          "dtype": "table",
+          "description": "long-form PAE table"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "summary report"
+        },
+        {
+          "id": "mean_plddt",
+          "name": "mean_plddt",
+          "dtype": "float",
+          "description": "mean pLDDT"
+        },
+        {
+          "id": "ptm",
+          "name": "ptm",
+          "dtype": "float",
+          "description": "pTM or null"
+        },
+        {
+          "id": "iptm",
+          "name": "iptm",
+          "dtype": "float",
+          "description": "ipTM or null"
+        },
+        {
+          "id": "interface_mean_pae",
+          "name": "interface_mean_pae",
+          "dtype": "float",
+          "description": "mean interchain PAE or null"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 346
+      }
+    },
+    {
+      "desc": "Segment domains of the designed protein from the PAE matrix",
+      "id": "pae",
+      "params": {
+        "code": "def spred_pae_domain_segmentation(confidence_file=\"\", plddt_file=\"\", pae_cutoff=5.0, min_domain_length=4, out_domains=\"pae_domains.csv\", out_plot=\"pae_domains.png\", out_report=\"pae_domain_report.json\"):\n    \"\"\"Segment compact structural domains by connected components of mutually low pairwise PAE and report boundaries, internal PAE, pLDDT support, and caveats.\"\"\"\n    import os, json\n    import numpy as np\n    import pandas as pd\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as plt\n    if not confidence_file or not os.path.isfile(confidence_file): raise ValueError(f\"confidence_file is not a file: {confidence_file!r}\")\n    ext=os.path.splitext(confidence_file)[1].lower()\n    if ext==\".json\":\n        raw=json.load(open(confidence_file)); pae=np.asarray(raw.get(\"pae\",raw.get(\"predicted_aligned_error\",[])),float); plddt=np.asarray(raw.get(\"plddt\",raw.get(\"atom_plddts\",[])),float)\n    elif ext==\".npz\":\n        z=np.load(confidence_file,allow_pickle=True); pae=np.asarray(z[\"pae\"] if \"pae\" in z else z[\"predicted_aligned_error\"],float); plddt=np.asarray(z[\"plddt\"] if \"plddt\" in z else z[\"plddts\"],float)\n    else: raise ValueError(\"confidence_file must be .json or .npz\")\n    if pae.ndim!=2 or pae.shape[0]!=pae.shape[1]: raise ValueError(f\"PAE is not square: {pae.shape}\")\n    n=pae.shape[0]\n    if len(plddt)!=n: plddt=np.full(n,np.nan)\n    cutoff=float(pae_cutoff); adj=(np.minimum(pae,pae.T)<cutoff); np.fill_diagonal(adj,False)\n    seen=np.zeros(n,dtype=bool); comps=[]\n    for i in range(n):\n        if seen[i]: continue\n        stack=[i]; seen[i]=True; comp=[]\n        while stack:\n            x=stack.pop(); comp.append(x)\n            for y in np.where(adj[x])[0]:\n                if not seen[y]: seen[y]=True; stack.append(int(y))\n        comps.append(sorted(comp))\n    rows=[]; did=0; fragments=[]\n    for comp in sorted(comps,key=lambda c:c[0]):\n        if len(comp)<int(min_domain_length):\n            fragments.extend(comp); continue\n        did+=1; sub=pae[np.ix_(comp,comp)]; vals=sub[np.triu_indices(len(comp),1)]\n        rows.append({\"domain_id\":did,\"start\":int(comp[0]+1),\"end\":int(comp[-1]+1),\"length\":int(len(comp)),\"contiguous\":bool(comp==list(range(comp[0],comp[-1]+1))),\"mean_internal_pae\":float(vals.mean()) if len(vals) else 0.0,\"mean_plddt\":float(np.nanmean(plddt[comp])),\"residue_indices\":\";\".join(str(x+1) for x in comp)})\n    if not rows: raise ValueError(f\"no domains of length >= {min_domain_length} found at PAE cutoff {cutoff}; inspect the PAE plot or relax thresholds\")\n    df=pd.DataFrame(rows)\n    report={\"n_residues\":int(n),\"pae_cutoff\":float(cutoff),\"min_domain_length\":int(min_domain_length),\"n_domains\":int(len(df)),\"unassigned_fragment_count\":int(len(fragments)),\"domains\":rows,\"interpretation\":\"Domains are connected components of mutually low PAE, not necessarily sequence-contiguous Pfam domains. High inter-domain PAE (>15 \u00c5) suggests uncertain relative placement.\",\"caveat\":\"PAE segmentation is heuristic; inspect the heatmap and biological context before interpreting domain motions.\"}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); pd_=os.path.join(wd,out_domains); pp=os.path.join(wd,out_plot); pr=os.path.join(wd,out_report)\n    df.to_csv(pd_,index=False)\n    fig,ax=plt.subplots(figsize=(5,4)); im=ax.imshow(pae,cmap=\"viridis_r\",vmin=0,vmax=max(15,float(np.max(pae)))); ax.set_title(\"PAE with low-PAE domain blocks\"); fig.colorbar(im,ax=ax,label=\"PAE \u00c5\")\n    for r in rows:\n        if r[\"contiguous\"]: ax.add_patch(plt.Rectangle((r[\"start\"]-1.5,r[\"start\"]-1.5),r[\"length\"],r[\"length\"],fill=False,edgecolor=\"red\",lw=1.5))\n    fig.tight_layout(); fig.savefig(pp,dpi=170); plt.close(fig)\n    json.dump(report,open(pr,\"w\"),indent=2); display({\"n_domains\":len(df),\"cutoff\":cutoff}); progress(90,\"domain segmentation written\")\n    return {\"domain_table\":pd_,\"plot\":pp,\"report\":pr,\"n_domains\":len(df),\"status\":\"ok\"}",
+        "function_name": "spred_pae_domain_segmentation",
+        "min_domain_length": 20,
+        "out_domains": "~/workspace/data/structure-results/st-s0210/domains.csv",
+        "out_plot": "~/workspace/data/structure-results/st-s0210/domain_plot.png",
+        "out_report": "~/workspace/data/structure-results/st-s0210/domain_report.json",
+        "pae_cutoff": 8
+      },
+      "ref": "custom:node_sp0006",
+      "title": "Structure: PAE Domain Segmentation",
+      "kind": "script",
+      "label": "Structure: PAE Domain Segmentation",
+      "origin": "custom:node_sp0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "confidence_file",
+          "name": "confidence_file",
+          "dtype": "file",
+          "description": "confidence .json or .npz",
+          "role": "data"
+        },
+        {
+          "id": "plddt_file",
+          "name": "plddt_file",
+          "dtype": "file",
+          "description": "optional unused compatibility input",
+          "role": "data"
+        },
+        {
+          "id": "pae_cutoff",
+          "name": "pae_cutoff",
+          "dtype": "float",
+          "description": "mutual PAE cutoff \u00c5",
+          "role": "param"
+        },
+        {
+          "id": "min_domain_length",
+          "name": "min_domain_length",
+          "dtype": "int",
+          "description": "minimum residues per domain",
+          "role": "param"
+        },
+        {
+          "id": "out_domains",
+          "name": "out_domains",
+          "dtype": "file",
+          "description": "domain CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "PAE plot PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "domain_table",
+          "name": "domain_table",
+          "dtype": "table",
+          "description": "domain table"
+        },
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "PAE domain plot"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "segmentation report"
+        },
+        {
+          "id": "n_domains",
+          "name": "n_domains",
+          "dtype": "int",
+          "description": "domain count"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 666
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_fasta.value",
+      "to": "predict.input_fasta"
+    },
+    {
+      "from": "in_conf.value",
+      "to": "extract.confidence_file"
+    },
+    {
+      "from": "in_conf.value",
+      "to": "pae.confidence_file"
+    },
+    {
+      "from": "in_conf.value",
+      "to": "pae.plddt_file"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

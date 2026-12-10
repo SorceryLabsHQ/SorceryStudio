@@ -1,0 +1,193 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bfb89b98230bc",
+  "name": "mde-completed-rnaseq",
+  "meta": {
+    "created": "2026-12-06T15:31:45.721Z",
+    "modified": "2026-12-06T15:31:45.721Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "input_design_spec",
+      "params": {
+        "value": "two_sample_t"
+      },
+      "ref": "sys:data:string",
+      "title": "input_design_spec",
+      "desc": "Two-sample t-test design for the minimum-detectable-effect calculation",
+      "kind": "tool",
+      "label": "input_design_spec",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "mde",
+      "ref": "custom:node_pw0004",
+      "title": "Power: MDE for Completed",
+      "desc": "Minimum detectable effect at 80% power for the completed RNA-seq study (n=6/group), avoiding post-hoc observed power",
+      "kind": "script",
+      "label": "Power: MDE for Completed",
+      "origin": "custom:node_pw0004",
+      "language": "python",
+      "in": [
+        {
+          "id": "method",
+          "name": "method",
+          "dtype": "string",
+          "description": "two_sample_t, one_sample_t, paired_t, anova, proportions, or correlation",
+          "role": "param"
+        },
+        {
+          "id": "n",
+          "name": "n",
+          "dtype": "float",
+          "description": "completed/fixed independent-unit n; per group for two-sample methods, total for ANOVA/correlation",
+          "role": "param"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "analysis significance level",
+          "role": "param"
+        },
+        {
+          "id": "power",
+          "name": "power",
+          "dtype": "float",
+          "description": "target power at which MDE is evaluated",
+          "role": "param"
+        },
+        {
+          "id": "ratio",
+          "name": "ratio",
+          "dtype": "float",
+          "description": "n2/n1 ratio for two-sample methods",
+          "role": "param"
+        },
+        {
+          "id": "k_groups",
+          "name": "k_groups",
+          "dtype": "int",
+          "description": "ANOVA group count",
+          "role": "param"
+        },
+        {
+          "id": "alternative",
+          "name": "alternative",
+          "dtype": "string",
+          "description": "two-sided, larger, or smaller",
+          "role": "param"
+        },
+        {
+          "id": "prop1",
+          "name": "prop1",
+          "dtype": "float",
+          "description": "optional baseline proportion for translating Cohen h to proportion scale",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "MDE result csv",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "MDE report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "table",
+          "name": "table",
+          "dtype": "file",
+          "description": "MDE result csv"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "MDE report JSON"
+        },
+        {
+          "id": "mde",
+          "name": "mde",
+          "dtype": "float",
+          "description": "minimum detectable effect magnitude"
+        },
+        {
+          "id": "power",
+          "name": "power",
+          "dtype": "float",
+          "description": "target power used"
+        },
+        {
+          "id": "alpha",
+          "name": "alpha",
+          "dtype": "float",
+          "description": "alpha used"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok when solver completes"
+        }
+      ],
+      "params": {
+        "code": "def power_mde_completed(method=\"two_sample_t\", n=30.0, alpha=0.05, power=0.8, ratio=1.0, k_groups=2, alternative=\"two-sided\", prop1=0.0, out_file=\"mde_result.csv\", out_report=\"mde_report.json\"):\n    \"\"\"Compute the minimum detectable effect for a completed or fixed-n study at target power; this is honest design sensitivity and never post-hoc observed power.\"\"\"\n    import os\n    import json\n    import math\n    import numpy as np\n    import pandas as pd\n    from statsmodels.stats.power import TTestIndPower, TTestPower, FTestAnovaPower, NormalIndPower\n\n    method = str(method or \"\").strip().lower()\n    aliases = {\"ttest\": \"two_sample_t\", \"t\": \"two_sample_t\", \"paired\": \"paired_t\", \"proportion\": \"proportions\", \"two_proportions\": \"proportions\", \"corr\": \"correlation\"}\n    method = aliases.get(method, method)\n    if method not in (\"two_sample_t\", \"one_sample_t\", \"paired_t\", \"anova\", \"proportions\", \"correlation\"):\n        raise ValueError(\"method must be two_sample_t, one_sample_t, paired_t, anova, proportions, or correlation\")\n    n = float(n)\n    alpha = float(alpha)\n    power = float(power)\n    ratio = float(ratio)\n    k_groups = int(k_groups)\n    alternative = str(alternative or \"two-sided\").strip().lower()\n    if n <= 2:\n        raise ValueError(\"n must exceed 2; use the completed study's independent-unit count\")\n    if not (0 < alpha < 1):\n        raise ValueError(\"alpha must be in (0,1)\")\n    if not (0 < power < 1):\n        raise ValueError(\"power must be in (0,1); 0.8 is conventional but not a justification\")\n    if ratio <= 0:\n        raise ValueError(\"ratio must be positive\")\n    if k_groups < 2:\n        raise ValueError(\"k_groups must be at least 2\")\n    if alternative not in (\"two-sided\", \"larger\", \"smaller\"):\n        raise ValueError(\"alternative must be two-sided, larger, or smaller\")\n    if method == \"anova\" and n <= k_groups:\n        raise ValueError(\"total n must exceed k_groups for ANOVA\")\n    if method == \"correlation\" and n <= 3:\n        raise ValueError(\"correlation MDE requires n > 3\")\n\n    progress(30, \"solving for minimum detectable effect\")\n    try:\n        if method == \"two_sample_t\":\n            mde = TTestIndPower().solve_power(effect_size=None, nobs1=n, alpha=alpha, power=power, ratio=ratio, alternative=alternative)\n            units = \"Cohen d magnitude\"\n        elif method in (\"one_sample_t\", \"paired_t\"):\n            mde = TTestPower().solve_power(effect_size=None, nobs=n, alpha=alpha, power=power, alternative=alternative)\n            units = \"Cohen dz/d magnitude\"\n        elif method == \"anova\":\n            mde = FTestAnovaPower().solve_power(effect_size=None, nobs=n, alpha=alpha, power=power, k_groups=k_groups)\n            units = \"Cohen f magnitude\"\n        elif method == \"proportions\":\n            mde = NormalIndPower().solve_power(effect_size=None, nobs1=n, alpha=alpha, power=power, ratio=ratio, alternative=alternative)\n            units = \"Cohen h magnitude\"\n        else:\n            z_effect = NormalIndPower().solve_power(effect_size=None, nobs1=n - 3.0, alpha=alpha, power=power, ratio=0, alternative=alternative)\n            mde = float(np.tanh(float(z_effect)))\n            units = \"Pearson correlation magnitude\"\n    except Exception as exc:\n        raise ValueError(f\"MDE solver failed for method={method}: {exc}\") from exc\n    arr = np.asarray(mde, dtype=float).reshape(-1)\n    if arr.size != 1 or not np.isfinite(arr[0]):\n        raise ValueError(f\"MDE solver returned a non-finite result: {mde!r}\")\n    mde_value = float(abs(arr[0]))\n\n    prop1 = float(prop1)\n    p2_low = \"\"\n    p2_high = \"\"\n    if method == \"proportions\" and prop1 > 0:\n        if not (0 < prop1 < 1):\n            raise ValueError(\"prop1 must be inside (0,1) when supplied\")\n        theta1 = math.asin(math.sqrt(prop1))\n        theta_low = max(0.0, theta1 - mde_value / 2.0)\n        theta_high = min(math.pi / 2.0, theta1 + mde_value / 2.0)\n        p2_low = float(math.sin(theta_low) ** 2)\n        p2_high = float(math.sin(theta_high) ** 2)\n\n    out_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_file)\n    report_path = os.path.join(os.environ.get(\"SORCERY_WORK_DIR\", \".\"), out_report)\n    for path in (out_path, report_path):\n        os.makedirs(os.path.dirname(path) or \".\", exist_ok=True)\n    row = {\n        \"method\": method,\n        \"status\": \"ok\",\n        \"mde\": mde_value,\n        \"units\": units,\n        \"n\": n,\n        \"alpha\": alpha,\n        \"power\": power,\n        \"ratio\": ratio,\n        \"k_groups\": k_groups if method == \"anova\" else \"\",\n        \"alternative\": alternative,\n        \"prop1\": prop1 if method == \"proportions\" and prop1 > 0 else \"\",\n        \"prop2_lower_detectable\": p2_low,\n        \"prop2_upper_detectable\": p2_high,\n    }\n    pd.DataFrame([row]).to_csv(out_path, index=False)\n    report = dict(row)\n    report.update({\n        \"n_interpretation\": \"two_sample_t/proportions: n per group; one_sample_t/paired_t: subjects/pairs; anova: total n; correlation: total pairs\",\n        \"honesty_contract\": \"MDE/effect sensitivity for a completed or fixed-n study; this node never computes post-hoc observed power from the observed effect\",\n        \"interpretation\": \"effects smaller than mde had less than the target power under the stated design assumptions; report the effect CI whenever data exist\",\n    })\n    with open(report_path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(report, handle, indent=2, default=str)\n    progress(100, \"done\")\n    return {\"table\": out_path, \"report\": report_path, \"mde\": mde_value, \"power\": float(power), \"alpha\": float(alpha), \"status\": \"ok\"}\n",
+        "function_name": "power_mde_completed",
+        "n": 6,
+        "alpha": 0.05,
+        "power": 0.8,
+        "ratio": 1,
+        "alternative": "two-sided",
+        "out_file": "data/statistics-results/pow-s825-mde.csv",
+        "out_report": "data/statistics-results/pow-s825-mde-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_design_spec.value",
+      "to": "mde.method"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

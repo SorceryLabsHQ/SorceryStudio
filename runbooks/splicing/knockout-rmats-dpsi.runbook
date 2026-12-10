@@ -1,0 +1,820 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249e96b487f97b8",
+  "name": "knockout-rmats-dpsi",
+  "meta": {
+    "created": "2026-12-06T05:52:43.848Z",
+    "modified": "2026-12-06T05:52:43.848Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: conda env name for the self-activating bash nodes",
+      "id": "in_env",
+      "params": {
+        "value": "rna-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "rna-biostudio",
+      "kind": "tool",
+      "label": "rna-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: control replicate 1, mate 1 (simulated splicing reads)",
+      "id": "in_r1_wt",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/wt_1_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "wt_1_R1.fastq",
+      "kind": "tool",
+      "label": "wt_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: control replicate 1, mate 2",
+      "id": "in_r2_wt",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/wt_1_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "wt_1_R2.fastq",
+      "kind": "tool",
+      "label": "wt_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: knockout replicate 1, mate 1",
+      "id": "in_r1_ko",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/ko_1_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "ko_1_R1.fastq",
+      "kind": "tool",
+      "label": "ko_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "Input: knockout replicate 1, mate 2",
+      "id": "in_r2_ko",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/ko_1_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "ko_1_R2.fastq",
+      "kind": "tool",
+      "label": "ko_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 552
+      }
+    },
+    {
+      "desc": "Input: multi-exon annotation GTF for alignment and rMATS",
+      "id": "in_gtf",
+      "params": {
+        "value": "~/workspace/data/splicing-demo/splicing.gtf"
+      },
+      "ref": "sys:data:string",
+      "title": "splicing.gtf",
+      "kind": "tool",
+      "label": "splicing.gtf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 690
+      }
+    },
+    {
+      "desc": "Align control replicate 1 to the splicing-demo genome",
+      "id": "hisat2_wt",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "~/workspace/data/splicing-demo/index/splicing",
+        "OUTPUT_BAM": "~/workspace/data/splicing-results/sp-s0298/aligned/wt_1.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "ref": "custom:hisat2_alignment",
+      "title": "HISAT2 Alignment (wt_1)",
+      "kind": "script",
+      "label": "HISAT2 Alignment (wt_1)",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Align knockout replicate 1 to the splicing-demo genome",
+      "id": "hisat2_ko",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRIMMED_FASTQ_R1=\"data/sample_trimmed_R1.fastq.gz\"\nTRIMMED_FASTQ_R2=\"data/sample_trimmed_R2.fastq.gz\"\nGENOME_INDEX=\"hg38/hg38\"\nOUTPUT_BAM=\"out/aligned/sample.bam\"\nSTRANDNESS=\"RF\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$(dirname \"${OUTPUT_BAM}\")\"\n\necho \"Running HISAT2 alignment for $(basename \"${OUTPUT_BAM}\")...\"\nhisat2 -q --rna-strandness \"${STRANDNESS}\" -x \"${GENOME_INDEX}\" \\\n    -1 \"${TRIMMED_FASTQ_R1}\" -2 \"${TRIMMED_FASTQ_R2}\" -p \"${THREADS}\" \\\n    | samtools sort -@ \"${THREADS}\" -o \"${OUTPUT_BAM}\"\n\nif [ ! -s \"${OUTPUT_BAM}\" ]; then\n    echo \"ERROR: BAM file is empty! HISAT2/samtools may have failed.\" >&2\n    exit 1\nfi\n\necho \"HISAT2 alignment completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ output_bam=${OUTPUT_BAM}\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "hisat2_alignment",
+        "GENOME_INDEX": "~/workspace/data/splicing-demo/index/splicing",
+        "OUTPUT_BAM": "~/workspace/data/splicing-results/sp-s0298/aligned/ko_1.bam",
+        "STRANDNESS": "FR",
+        "THREADS": 2
+      },
+      "ref": "custom:hisat2_alignment",
+      "title": "HISAT2 Alignment (ko_1)",
+      "kind": "script",
+      "label": "HISAT2 Alignment (ko_1)",
+      "origin": "custom:hisat2_alignment",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R1",
+          "name": "TRIMMED_FASTQ_R1",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "TRIMMED_FASTQ_R2",
+          "name": "TRIMMED_FASTQ_R2",
+          "dtype": "any",
+          "description": "data/sample_trimmed_R2.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_INDEX",
+          "name": "GENOME_INDEX",
+          "dtype": "int",
+          "description": "hg38/hg38",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_BAM",
+          "name": "OUTPUT_BAM",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam",
+          "role": "sink"
+        },
+        {
+          "id": "STRANDNESS",
+          "name": "STRANDNESS",
+          "dtype": "string",
+          "description": "RF",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": "out/aligned/sample.bam"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 294
+      }
+    },
+    {
+      "desc": "rMATS differential splicing, control vs knockout",
+      "id": "rmats",
+      "params": {
+        "code": "def rmats_differential_splicing(bam_group1='', bam_group2='', gtf='', read_length=50, read_type='single', lib_type='fr-unstranded', variable_read_length=True, allow_clipping=False, paired_stats=False, cstat=0.0001, threads=2, output_dir='rmats_out'):\n    import os, subprocess, shutil, json, uuid\n    import pandas as pd\n    import os as _os\n    _envbin='~/envs/splicing-biostudio/bin'\n    if _os.path.isdir(_envbin) and _envbin not in _os.environ.get('PATH',''):\n        _os.environ['PATH']=_envbin+_os.pathsep+_os.environ.get('PATH','')\n\n    def _paths(value, label):\n        if isinstance(value, (list, tuple)):\n            out=[str(x).strip() for x in value if str(x).strip()]\n        else:\n            out=[x.strip() for x in str(value).replace(';', ',').split(',') if x.strip()]\n        if not out:\n            raise ValueError(label + ' must contain at least one BAM path (comma-separated paths or a list)')\n        for p in out:\n            if not os.path.isfile(p):\n                raise ValueError(label + ' input is not a file: ' + p)\n        return out\n\n    files1=_paths(bam_group1, 'bam_group1')\n    files2=_paths(bam_group2, 'bam_group2')\n    if not gtf or not os.path.isfile(gtf):\n        raise ValueError('gtf is not a file: ' + str(gtf))\n    if read_type not in ('single','paired'):\n        raise ValueError('read_type must be \"single\" or \"paired\"')\n    if lib_type not in ('fr-unstranded','fr-firststrand','fr-secondstrand'):\n        raise ValueError('lib_type must be fr-unstranded, fr-firststrand, or fr-secondstrand')\n    if int(read_length) < 1:\n        raise ValueError('read_length must be a positive integer matching the RNA-seq read length')\n    if not (0 <= float(cstat) < 1):\n        raise ValueError('cstat must be in [0,1)')\n    if int(threads) < 1:\n        raise ValueError('threads must be at least 1')\n\n    rmats=shutil.which('rmats.py') or shutil.which('rmats')\n    if not rmats:\n        raise ValueError('rmats.py executable not found on PATH; run the splicing pack install.sh first (bioconda rmats)')\n    samtools=shutil.which('samtools')\n\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    outdir=os.path.join(work, output_dir)\n    tmpdir=os.path.join(outdir, 'tmp')\n    shutil.rmtree(tmpdir, ignore_errors=True)\n    os.makedirs(tmpdir, exist_ok=True)\n\n    def _as_bam(path):\n        if path.lower().endswith('.bam'):\n            return os.path.abspath(path)\n        if not path.lower().endswith('.sam'):\n            raise ValueError('rMATS inputs must be BAM files; SAM is auto-converted but other formats are not supported: ' + path)\n        if not samtools:\n            raise ValueError('samtools is required to auto-convert SAM input to BAM; run the splicing pack install.sh first')\n        target=os.path.join(outdir, os.path.basename(path) + '.bam')\n        unsorted=target+'.unsorted.bam'\n        try:\n            subprocess.run([samtools,'view','-b','-o',unsorted,path], check=True, capture_output=True, text=True)\n            subprocess.run([samtools,'sort','-o',target,unsorted], check=True, capture_output=True, text=True)\n            subprocess.run([samtools,'index',target], check=False, capture_output=True, text=True)\n            try: os.remove(unsorted)\n            except OSError: pass\n        except subprocess.CalledProcessError as e:\n            blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1000:]\n            raise RuntimeError('samtools SAM-to-BAM conversion/sorting failed for '+path+': '+blob)\n        return target\n\n    progress(10, 'preparing rMATS BAM lists')\n    files1=[_as_bam(x) for x in files1]\n    files2=[_as_bam(x) for x in files2]\n    b1=os.path.join(outdir,'b1.txt'); b2=os.path.join(outdir,'b2.txt')\n    with open(b1,'w') as fh: fh.write(','.join(files1)+'\\n')\n    with open(b2,'w') as fh: fh.write(','.join(files2)+'\\n')\n\n    cmd=[rmats,'--b1',b1,'--b2',b2,'--gtf',gtf,'-t',read_type,'--readLength',str(int(read_length)),'--libType',lib_type,'--nthread',str(int(threads)),'--cstat',str(float(cstat)),'--od',outdir,'--tmp',tmpdir,'--task','both']\n    if variable_read_length:\n        cmd.append('--variable-read-length')\n    if allow_clipping:\n        cmd.append('--allow-clipping')\n    if paired_stats:\n        cmd.append('--paired-stats')\n    progress(25, 'running rMATS prep+post')\n    try:\n        proc=subprocess.run(cmd, check=True, capture_output=True, text=True)\n    except subprocess.CalledProcessError as e:\n        blob=((e.stderr or '')+' '+(e.stdout or '')).strip()[-1800:]\n        raise RuntimeError('rMATS failed: '+blob)\n    log=os.path.join(outdir,'rmats_run.log')\n    with open(log,'w') as fh:\n        fh.write('COMMAND\\t'+' '.join(cmd)+'\\nSTDOUT\\n'+(proc.stdout or '')+'\\nSTDERR\\n'+(proc.stderr or ''))\n\n    event_files=[]\n    for fn in sorted(os.listdir(outdir)):\n        if fn.endswith('.txt') and ('.MATS.' in fn or fn.startswith('fromGTF') or fn=='summary.txt'):\n            event_files.append(os.path.join(outdir,fn))\n    summary=os.path.join(outdir,'summary.txt')\n    stats={'engine':'rMATS-turbo','status':'completed','n_group1_bams':len(files1),'n_group2_bams':len(files2),'n_output_tables':len(event_files),'paired_stats':bool(paired_stats),'read_type':read_type}\n    if os.path.isfile(summary):\n        try:\n            lines=open(summary).read().splitlines()\n            stats['summary_lines']=len(lines)\n        except Exception:\n            pass\n    if not event_files:\n        raise RuntimeError('rMATS completed but no event output tables were found; inspect '+log)\n    progress(100, 'rMATS complete')\n    result={'rmats_dir':outdir,'summary_file':summary if os.path.isfile(summary) else '', 'event_files':event_files, 'n_event_files':len(event_files), 'stats':stats}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "rmats_differential_splicing",
+        "allow_clipping": false,
+        "cstat": 0.0001,
+        "lib_type": "fr-secondstrand",
+        "output_dir": "~/workspace/data/splicing-results/sp-s0298/rmats_out",
+        "paired_stats": false,
+        "read_length": 75,
+        "read_type": "paired",
+        "threads": 2,
+        "variable_read_length": true
+      },
+      "ref": "custom:node_sp0001",
+      "title": "rMATS: Differential Splicing",
+      "kind": "script",
+      "label": "rMATS: Differential Splicing",
+      "origin": "custom:node_sp0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "bam_group1",
+          "name": "bam_group1",
+          "dtype": "list",
+          "description": "group-1 BAM paths (list or comma-separated)",
+          "role": "data"
+        },
+        {
+          "id": "bam_group2",
+          "name": "bam_group2",
+          "dtype": "list",
+          "description": "group-2 BAM paths",
+          "role": "data"
+        },
+        {
+          "id": "gtf",
+          "name": "gtf",
+          "dtype": "file",
+          "description": "annotation GTF matching the alignment reference",
+          "role": "data"
+        },
+        {
+          "id": "read_length",
+          "name": "read_length",
+          "dtype": "int",
+          "description": "RNA-seq read length",
+          "role": "param"
+        },
+        {
+          "id": "read_type",
+          "name": "read_type",
+          "dtype": "string",
+          "description": "single or paired",
+          "role": "param"
+        },
+        {
+          "id": "lib_type",
+          "name": "lib_type",
+          "dtype": "string",
+          "description": "fr-unstranded/fr-firststrand/fr-secondstrand",
+          "role": "param"
+        },
+        {
+          "id": "variable_read_length",
+          "name": "variable_read_length",
+          "dtype": "bool",
+          "description": "allow reads differing from read_length",
+          "role": "param"
+        },
+        {
+          "id": "allow_clipping",
+          "name": "allow_clipping",
+          "dtype": "bool",
+          "description": "allow soft/hard clipped alignments",
+          "role": "param"
+        },
+        {
+          "id": "paired_stats",
+          "name": "paired_stats",
+          "dtype": "bool",
+          "description": "use paired statistical model",
+          "role": "param"
+        },
+        {
+          "id": "cstat",
+          "name": "cstat",
+          "dtype": "float",
+          "description": "null-model splicing difference cutoff",
+          "role": "param"
+        },
+        {
+          "id": "threads",
+          "name": "threads",
+          "dtype": "int",
+          "description": "worker threads",
+          "role": "param"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "rMATS output directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "rmats_dir",
+          "name": "rmats_dir",
+          "dtype": "file",
+          "description": "rMATS output directory"
+        },
+        {
+          "id": "summary_file",
+          "name": "summary_file",
+          "dtype": "file",
+          "description": "summary.txt if produced"
+        },
+        {
+          "id": "event_files",
+          "name": "event_files",
+          "dtype": "list",
+          "description": "MATS/fromGTF output tables"
+        },
+        {
+          "id": "n_event_files",
+          "name": "n_event_files",
+          "dtype": "int",
+          "description": "number of output tables"
+        },
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "dict",
+          "description": "run status and group sizes",
+          "fields": [
+            "engine",
+            "status",
+            "n_group1_bams",
+            "n_group2_bams",
+            "n_output_tables"
+          ]
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "out",
+          "name": "out",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "target",
+          "name": "target",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "env": {
+        "python_env": "conda:splicing-biostudio",
+        "python": "~/envs/splicing-biostudio/bin/python"
+      }
+    },
+    {
+      "desc": "Filter and normalize the rMATS event tables",
+      "id": "parse",
+      "params": {
+        "code": "def rmats_parse_output(rmats_path='', event_types='SE,MXE,A3SS,A5SS,RI', counting='JC', fdr_threshold=0.05, min_delta_psi=0.05, min_read_support=5, out_file='rmats_events.csv'):\n    import os, json, re\n    import pandas as pd\n    import numpy as np\n\n    if not rmats_path or not os.path.exists(rmats_path):\n        raise ValueError('rmats_path is not a file or directory: ' + str(rmats_path))\n    if counting not in ('JC','JCEC'):\n        raise ValueError('counting must be JC or JCEC')\n    if not (0 <= float(fdr_threshold) <= 1):\n        raise ValueError('fdr_threshold must be in [0,1]')\n    if float(min_delta_psi) < 0:\n        raise ValueError('min_delta_psi must be non-negative')\n    if int(min_read_support) < 0:\n        raise ValueError('min_read_support must be non-negative')\n    wanted=[x.strip().upper() for x in str(event_types).replace(';',',').split(',') if x.strip()]\n    valid=('SE','MXE','A3SS','A5SS','RI')\n    bad=[x for x in wanted if x not in valid]\n    if bad:\n        raise ValueError('event_types must be drawn from '+','.join(valid)+'; bad: '+','.join(bad))\n\n    def infer_type(path):\n        base=os.path.basename(path).upper()\n        for ev in valid:\n            if re.search(r'(^|[^A-Z0-9])'+re.escape(ev)+r'([^A-Z0-9]|$)', base):\n                return ev\n        return ''\n\n    files=[]\n    if os.path.isdir(rmats_path):\n        for ev in wanted:\n            cand=os.path.join(rmats_path, ev+'.MATS.'+counting+'.txt')\n            if os.path.isfile(cand):\n                files.append((ev,cand))\n        if not files:\n            for fn in sorted(os.listdir(rmats_path)):\n                ev=infer_type(fn)\n                if ev in wanted and ('MATS' in fn.upper()) and ((counting+'.txt') in fn.upper() or counting in fn.upper()):\n                    files.append((ev,os.path.join(rmats_path,fn)))\n    else:\n        ev=infer_type(rmats_path)\n        if ev and ev in wanted:\n            files.append((ev,rmats_path))\n    if not files:\n        raise ValueError('no rMATS event tables matching event types/counting were found at '+rmats_path)\n\n    def mean_csv(value):\n        vals=[]\n        for x in str(value).split(','):\n            try: vals.append(float(x))\n            except Exception: pass\n        return float(np.mean(vals)) if vals else np.nan\n\n    rows=[]\n    progress(30, 'parsing rMATS tables')\n    for ev,path in files:\n        try:\n            df=pd.read_csv(path, sep='\\t')\n        except Exception as exc:\n            raise ValueError('failed to parse rMATS table '+path+': '+str(exc))\n        required=['ID','GeneID','geneSymbol','chr','strand','IJC_SAMPLE_1','SJC_SAMPLE_1','IJC_SAMPLE_2','SJC_SAMPLE_2','IncLevel1','IncLevel2','IncLevelDifference']\n        missing=[c for c in required if c not in df.columns]\n        if missing:\n            raise ValueError('rMATS table '+path+' is missing required columns: '+','.join(missing))\n        coord_cols=[c for c in df.columns if c.lower().endswith(('start_0base','end','es','ee'))]\n        for _,r in df.iterrows():\n            inc1=mean_csv(r['IncLevel1']); inc2=mean_csv(r['IncLevel2'])\n            ijc1=mean_csv(r['IJC_SAMPLE_1']); ijc2=mean_csv(r['IJC_SAMPLE_2'])\n            sjc1=mean_csv(r['SJC_SAMPLE_1']); sjc2=mean_csv(r['SJC_SAMPLE_2'])\n            support=float(np.nanmean([ijc1+sjc1, ijc2+sjc2]))\n            coords=[]\n            for c in coord_cols:\n                try: coords.append(float(r[c]))\n                except Exception: pass\n            row={'event_type':ev,'event_id':str(r['ID']),'gene_id':str(r['GeneID']),'gene_symbol':str(r['geneSymbol']),'chr':str(r['chr']),'strand':str(r['strand']),'mean_inc_group1':inc1,'mean_inc_group2':inc2,'delta_psi':float(r['IncLevelDifference']) if pd.notna(r['IncLevelDifference']) else np.nan,'fdr':float(r['FDR']) if 'FDR' in df.columns and pd.notna(r['FDR']) else np.nan,'pvalue':float(r['PValue']) if 'PValue' in df.columns and pd.notna(r['PValue']) else np.nan,'inclusion_count':float(np.nanmean([ijc1,ijc2])),'skipping_count':float(np.nanmean([sjc1,sjc2])),'junction_read_support':support,'locus_start':min(coords) if coords else np.nan,'locus_end':max(coords) if coords else np.nan,'source_file':path}\n            row['significant']=bool(pd.notna(row['fdr']) and row['fdr'] <= float(fdr_threshold) and pd.notna(row['delta_psi']) and abs(row['delta_psi']) >= float(min_delta_psi) and row['junction_read_support'] >= int(min_read_support))\n            for c in coord_cols:\n                if c not in row:\n                    row[c]=r[c]\n            rows.append(row)\n    out=pd.DataFrame(rows)\n    if out.empty:\n        raise RuntimeError('event tables parsed successfully but contained zero events')\n    out=out.sort_values(['significant','fdr','event_type','event_id'], ascending=[False,True,True,True], na_position='last')\n    out_path=os.path.join(os.environ.get('SORCERY_WORK_DIR','.'), out_file)\n    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)\n    out.to_csv(out_path,index=False)\n    counts=out.groupby('event_type').size().to_dict()\n    summary={'status':'parsed','events_total':int(len(out)),'events_significant':int(out['significant'].sum()),'events_by_type':{str(k):int(v) for k,v in counts.items()},'counting':counting,'min_read_support':int(min_read_support)}\n    progress(100, 'parse complete')\n    result={'events_csv':out_path,'n_events':int(len(out)),'n_significant':int(out['significant'].sum()),'summary':summary}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "rmats_parse_output",
+        "counting": "JC",
+        "event_types": "SE,RI,A5SS,A3SS,MXE",
+        "fdr_threshold": 0.05,
+        "min_delta_psi": 0.1,
+        "min_read_support": 10,
+        "out_file": "~/workspace/data/splicing-results/sp-s0298/events_filtered.csv"
+      },
+      "ref": "custom:node_sp0002",
+      "title": "rMATS: Parse Output",
+      "kind": "script",
+      "label": "rMATS: Parse Output",
+      "origin": "custom:node_sp0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "rmats_path",
+          "name": "rmats_path",
+          "dtype": "file",
+          "description": "rMATS output directory or one MATS table",
+          "role": "data"
+        },
+        {
+          "id": "event_types",
+          "name": "event_types",
+          "dtype": "string",
+          "description": "comma-separated SE,MXE,A3SS,A5SS,RI",
+          "role": "param"
+        },
+        {
+          "id": "counting",
+          "name": "counting",
+          "dtype": "string",
+          "description": "JC or JCEC",
+          "role": "param"
+        },
+        {
+          "id": "fdr_threshold",
+          "name": "fdr_threshold",
+          "dtype": "float",
+          "description": "FDR significance threshold",
+          "role": "param"
+        },
+        {
+          "id": "min_delta_psi",
+          "name": "min_delta_psi",
+          "dtype": "float",
+          "description": "absolute delta-PSI threshold",
+          "role": "param"
+        },
+        {
+          "id": "min_read_support",
+          "name": "min_read_support",
+          "dtype": "int",
+          "description": "minimum mean junction support",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "standardized events CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "events_csv",
+          "name": "events_csv",
+          "dtype": "file",
+          "description": "standardized long event table"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "parsed event count"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "events passing thresholds"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "parse counts and status",
+          "fields": [
+            "status",
+            "events_total",
+            "events_significant",
+            "events_by_type"
+          ]
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "ev",
+          "name": "ev",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "desc": "MAJIQ-style PSI summary plot of the significant events",
+      "id": "plots",
+      "params": {
+        "code": "def splicing_psi_summary_plots(events_table='', event_id='', fdr_threshold=0.05, min_delta_psi=0.05, top_n=10, out_plot='splicing_psi_summary.png', out_table='splicing_plot_summary.csv'):\n    import os, json\n    import pandas as pd\n    import numpy as np\n    import matplotlib\n    matplotlib.use('Agg')\n    import matplotlib.pyplot as plt\n    from matplotlib.path import Path\n    from matplotlib.patches import PathPatch, Rectangle\n\n    if not events_table or not os.path.isfile(events_table):\n        raise ValueError('events_table is not a file: '+str(events_table))\n    df=pd.read_csv(events_table, sep=None, engine='python')\n    if df.empty:\n        raise ValueError('events_table contains zero rows')\n    required=['event_type','event_id','delta_psi']\n    missing=[c for c in required if c not in df.columns]\n    if missing:\n        raise ValueError('events_table missing required columns '+','.join(missing)+'; use rMATS Parse Output or a compatible PSI table')\n    if not (0 <= float(fdr_threshold) <= 1):\n        raise ValueError('fdr_threshold must be in [0,1]')\n    if float(min_delta_psi) < 0 or int(top_n) < 1:\n        raise ValueError('min_delta_psi must be non-negative and top_n positive')\n    df['abs_delta_psi']=pd.to_numeric(df['delta_psi'],errors='coerce').abs()\n    if 'fdr' not in df.columns: df['fdr']=np.nan\n    if 'significant' not in df.columns:\n        df['significant']=(pd.to_numeric(df['fdr'],errors='coerce') <= float(fdr_threshold)) & (df['abs_delta_psi'] >= float(min_delta_psi))\n    if event_id:\n        hits=df[df['event_id'].astype(str)==str(event_id)]\n        if hits.empty:\n            raise ValueError('event_id not found in events_table: '+str(event_id))\n        top=hits.iloc[0]\n    else:\n        top=df.sort_values(['significant','fdr','abs_delta_psi'],ascending=[False,True,False],na_position='last').iloc[0]\n\n    work=os.environ.get('SORCERY_WORK_DIR','.')\n    png=os.path.join(work,out_plot)\n    csvout=os.path.join(work,out_table)\n    os.makedirs(os.path.dirname(os.path.abspath(png)), exist_ok=True)\n    progress(30, 'drawing PSI summary panels')\n    fig,axes=plt.subplots(2,2,figsize=(13,9))\n    ax=axes[0,0]\n    vals=pd.to_numeric(df['delta_psi'],errors='coerce').dropna()\n    ax.hist(vals,bins=min(40,max(8,int(np.sqrt(len(vals)))+1)),color='#4C78A8',alpha=.85)\n    ax.axvline(float(min_delta_psi),color='red',ls='--',lw=1); ax.axvline(-float(min_delta_psi),color='red',ls='--',lw=1)\n    ax.set_xlabel('delta PSI'); ax.set_ylabel('events'); ax.set_title('PSI shift distribution')\n    ax=axes[0,1]\n    fdr=pd.to_numeric(df['fdr'],errors='coerce')\n    x=pd.to_numeric(df['delta_psi'],errors='coerce')\n    y=-np.log10(fdr.clip(lower=1e-300))\n    sig=df['significant'].astype(bool)\n    ax.scatter(x[~sig],y[~sig],s=18,color='#999999',alpha=.65,label='not significant')\n    ax.scatter(x[sig],y[sig],s=22,color='#D62728',alpha=.85,label='significant')\n    ax.axvline(float(min_delta_psi),color='black',ls=':',lw=1); ax.axvline(-float(min_delta_psi),color='black',ls=':',lw=1)\n    ax.set_xlabel('delta PSI'); ax.set_ylabel('-log10(FDR)'); ax.set_title('Differential splicing volcano'); ax.legend(frameon=False)\n    ax=axes[1,0]\n    if 'mean_inc_group1' in df.columns and 'mean_inc_group2' in df.columns:\n        g1=pd.to_numeric(df['mean_inc_group1'],errors='coerce'); g2=pd.to_numeric(df['mean_inc_group2'],errors='coerce')\n        ax.scatter(g1[~sig],g2[~sig],s=18,color='#999999',alpha=.65)\n        ax.scatter(g1[sig],g2[sig],s=22,color='#D62728',alpha=.85)\n        ax.plot([0,1],[0,1],color='black',ls=':',lw=1)\n        ax.set_xlim(-.02,1.02); ax.set_ylim(-.02,1.02)\n        ax.set_xlabel('mean PSI group 1'); ax.set_ylabel('mean PSI group 2'); ax.set_title('Inclusion-level concordance')\n    else:\n        counts=df['event_type'].value_counts()\n        ax.bar(range(len(counts)),counts.values,color='#4C78A8'); ax.set_xticks(range(len(counts))); ax.set_xticklabels(counts.index,rotation=45,ha='right'); ax.set_ylabel('events'); ax.set_title('Event types')\n    ax=axes[1,1]\n    try:\n        chrom=str(top.get('chr','locus')); start=float(top.get('locus_start',np.nan)); end=float(top.get('locus_end',np.nan))\n        inc=float(top.get('inclusion_count',np.nan)); skp=float(top.get('skipping_count',np.nan))\n        if not np.isfinite(start) or not np.isfinite(end) or end <= start:\n            raise ValueError('no coordinates')\n        mid=(start+end)/2.0; span=end-start\n        ax.plot([start,end],[0,0],color='black',lw=1.4)\n        for frac in (.2,.5,.8):\n            pos=start+span*frac\n            ax.add_patch(Rectangle((pos-span*.035,-.09),span*.07,.18,color='#4C78A8',alpha=.9))\n        def arc(x1,x2,h,lw,color):\n            verts=[(x1,0),(x1,h),(x2,h),(x2,0)]\n            codes=[Path.MOVETO,Path.CURVE4,Path.CURVE4,Path.CURVE4]\n            ax.add_patch(PathPatch(Path(verts,codes),fill=False,lw=lw,color=color,alpha=.85))\n        arc(start+span*.2,start+span*.8,.45,max(.6,min(7,skp/5 if np.isfinite(skp) else 1)),'#D62728')\n        arc(start+span*.2,start+span*.5,.28,max(.6,min(7,inc/5 if np.isfinite(inc) else 1)),'#2CA02C')\n        arc(start+span*.5,start+span*.8,.28,max(.6,min(7,inc/5 if np.isfinite(inc) else 1)),'#2CA02C')\n        ax.text(start,.58,'schematic sashimi-style junction arcs (line width ~ counts)',ha='left',fontsize=9)\n        ax.text(start,-.28,f\"{chrom}:{int(start)}-{int(end)}  inclusion={inc:g} skipping={skp:g}\",ha='left',fontsize=9)\n        ax.set_ylim(-.38,.72); ax.set_xlim(start-span*.06,end+span*.06)\n        ax.axis('off')\n    except Exception:\n        labels=df.sort_values('abs_delta_psi',ascending=False).head(int(top_n))['event_id'].astype(str)\n        values=df.sort_values('abs_delta_psi',ascending=False).head(int(top_n))['delta_psi']\n        ax.barh(range(len(labels)),values,color=['#D62728' if v>=0 else '#1F77B4' for v in values])\n        ax.set_yticks(range(len(labels))); ax.set_yticklabels(labels,fontsize=8); ax.axvline(0,color='black',lw=.8); ax.set_xlabel('delta PSI'); ax.set_title('Top absolute PSI shifts')\n    fig.suptitle('MAJIQ-style PSI evidence summary \u2014 schematic, not a MAJIQ run',fontsize=13)\n    fig.tight_layout(rect=(0,0,1,.96))\n    fig.savefig(png,dpi=180)\n    plt.close(fig)\n\n    summary=df.copy()\n    summary['plot_rank_abs_delta']=summary['abs_delta_psi'].rank(ascending=False,method='first')\n    summary=summary.sort_values('plot_rank_abs_delta').head(max(int(top_n),20))\n    summary.to_csv(csvout,index=False)\n    stats={'status':'completed','n_events':int(df.shape[0]),'n_significant':int(df['significant'].astype(bool).sum()),'plotted_event':str(top['event_id']),'visualization_note':'schematic sashimi-style count arcs; not a MAJIQ execution or coverage-track reconstruction'}\n    progress(100, 'plot complete')\n    result={'plot_file':png,'summary_csv':csvout,'n_events':int(df.shape[0]),'plotted_event':str(top['event_id']),'stats':stats}\n    print(json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "splicing_psi_summary_plots",
+        "fdr_threshold": 0.05,
+        "min_delta_psi": 0.1,
+        "out_plot": "~/workspace/data/splicing-results/sp-s0298/psi_plot.png",
+        "out_table": "~/workspace/data/splicing-results/sp-s0298/psi_summary.csv",
+        "top_n": 5
+      },
+      "ref": "custom:node_sp0006",
+      "title": "Splicing: MAJIQ-Style PSI Summary Plots",
+      "kind": "script",
+      "label": "Splicing: MAJIQ-Style PSI Summary Plots",
+      "origin": "custom:node_sp0006",
+      "language": "python",
+      "in": [
+        {
+          "id": "events_table",
+          "name": "events_table",
+          "dtype": "file",
+          "description": "standardized PSI/event table",
+          "role": "data"
+        },
+        {
+          "id": "event_id",
+          "name": "event_id",
+          "dtype": "string",
+          "description": "optional event to feature",
+          "role": "param"
+        },
+        {
+          "id": "fdr_threshold",
+          "name": "fdr_threshold",
+          "dtype": "float",
+          "description": "FDR significance threshold",
+          "role": "param"
+        },
+        {
+          "id": "min_delta_psi",
+          "name": "min_delta_psi",
+          "dtype": "float",
+          "description": "absolute delta-PSI threshold",
+          "role": "param"
+        },
+        {
+          "id": "top_n",
+          "name": "top_n",
+          "dtype": "int",
+          "description": "top events in fallback/summary views",
+          "role": "param"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "summary PNG",
+          "role": "sink"
+        },
+        {
+          "id": "out_table",
+          "name": "out_table",
+          "dtype": "file",
+          "description": "top-event summary CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "plot_file",
+          "name": "plot_file",
+          "dtype": "file",
+          "description": "multi-panel PNG"
+        },
+        {
+          "id": "summary_csv",
+          "name": "summary_csv",
+          "dtype": "file",
+          "description": "top events table"
+        },
+        {
+          "id": "n_events",
+          "name": "n_events",
+          "dtype": "int",
+          "description": "events plotted"
+        },
+        {
+          "id": "plotted_event",
+          "name": "plotted_event",
+          "dtype": "string",
+          "description": "featured event id"
+        },
+        {
+          "id": "stats",
+          "name": "stats",
+          "dtype": "dict",
+          "description": "plot status and counts",
+          "fields": [
+            "status",
+            "n_events",
+            "n_significant",
+            "visualization_note"
+          ]
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_env.value",
+      "to": "hisat2_wt.CONDA_ENV"
+    },
+    {
+      "from": "in_env.value",
+      "to": "hisat2_ko.CONDA_ENV"
+    },
+    {
+      "from": "in_r1_wt.value",
+      "to": "hisat2_wt.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "in_r2_wt.value",
+      "to": "hisat2_wt.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "in_r1_ko.value",
+      "to": "hisat2_ko.TRIMMED_FASTQ_R1"
+    },
+    {
+      "from": "in_r2_ko.value",
+      "to": "hisat2_ko.TRIMMED_FASTQ_R2"
+    },
+    {
+      "from": "in_gtf.value",
+      "to": "rmats.gtf"
+    },
+    {
+      "from": "hisat2_wt.output_bam",
+      "to": "rmats.bam_group1"
+    },
+    {
+      "from": "hisat2_ko.output_bam",
+      "to": "rmats.bam_group2"
+    },
+    {
+      "from": "rmats.rmats_dir",
+      "to": "parse.rmats_path"
+    },
+    {
+      "from": "parse.events_csv",
+      "to": "plots.events_table"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  },
+  "env": {
+    "python_env": "conda:splicing-biostudio",
+    "python": "~/envs/splicing-biostudio/bin/python"
+  }
+}

@@ -1,0 +1,862 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_d96f9f9c62994cf4",
+  "name": "strandedness-inference-then-quantification",
+  "meta": {
+    "created": "2026-12-06T01:50:01.000Z",
+    "modified": "2026-12-06T01:50:01.000Z",
+    "author": "",
+    "tags": [
+      "rna-seq",
+      "strandedness",
+      "salmon",
+      "short"
+    ]
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "ctrl_1_r1",
+      "ref": "sys:data:string",
+      "title": "ctrl_1_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for ctrl_1",
+      "kind": "tool",
+      "label": "ctrl_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "ctrl_1_r2",
+      "ref": "sys:data:string",
+      "title": "ctrl_1_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for ctrl_1",
+      "kind": "tool",
+      "label": "ctrl_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/ctrl_1_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_1_r1",
+      "ref": "sys:data:string",
+      "title": "treat_1_R1.fastq",
+      "desc": "Input: raw RNA-seq reads R1 for treat_1",
+      "kind": "tool",
+      "label": "treat_1_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_1_R1.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "treat_1_r2",
+      "ref": "sys:data:string",
+      "title": "treat_1_R2.fastq",
+      "desc": "Input: raw RNA-seq reads R2 for treat_1",
+      "kind": "tool",
+      "label": "treat_1_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/treat_1_R2.fastq"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "env",
+      "ref": "sys:data:string",
+      "title": "rna-biostudio",
+      "desc": "Conda env id for all RNA-seq bash nodes",
+      "kind": "tool",
+      "label": "rna-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "rna-biostudio"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "txfa",
+      "ref": "sys:data:string",
+      "title": "transcripts.fa",
+      "desc": "Input: transcriptome FASTA for the salmon index",
+      "kind": "tool",
+      "label": "transcripts.fa",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/transcripts.fa"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "gtf",
+      "ref": "sys:data:string",
+      "title": "demo_rnaseq.gtf",
+      "desc": "Input: gene annotation GTF for tximport",
+      "kind": "tool",
+      "label": "demo_rnaseq.gtf",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/demo_rnaseq.gtf"
+      },
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "sidx",
+      "ref": "custom:rna_seq_salmon_index",
+      "kind": "script",
+      "title": "RNA-seq: Salmon Index",
+      "label": "RNA-seq: Salmon Index",
+      "origin": "custom:rna_seq_salmon_index",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "TRANSCRIPTS_FA",
+          "name": "TRANSCRIPTS_FA",
+          "dtype": "file",
+          "description": "transcripts.fa (e.g. gencode transcripts)",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_INDEX",
+          "name": "OUTPUT_INDEX",
+          "dtype": "int",
+          "description": "salmon_idx",
+          "role": "sink"
+        },
+        {
+          "id": "KMER",
+          "name": "KMER",
+          "dtype": "int",
+          "description": "31",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "salmon_index",
+          "name": "salmon_index",
+          "dtype": "int",
+          "description": "salmon_idx"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nTRANSCRIPTS_FA=\"transcripts.fa\"\nOUTPUT_INDEX=\"salmon_idx\"\nKMER=31\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\nif [ ! -f \"$TRANSCRIPTS_FA\" ]; then\n    echo \"ERROR: transcripts FASTA not found: $TRANSCRIPTS_FA\" >&2\n    exit 1\nfi\n\necho \"Building salmon index at $OUTPUT_INDEX (k=$KMER)...\"\nsalmon index -t \"$TRANSCRIPTS_FA\" -i \"$OUTPUT_INDEX\" -p \"$THREADS\" -k \"$KMER\"\n\necho \"Salmon index ready\"\n\n# Output variables\necho \"__BASH_OUTPUT__ salmon_index=$OUTPUT_INDEX\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_salmon_index",
+        "OUTPUT_INDEX": "~/workspace/data/rnaseq-demo/results/short/T0289/salmon_idx",
+        "KMER": 31,
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "RNA-seq: Salmon Index"
+    },
+    {
+      "id": "strand",
+      "ref": "custom:rna_seq_infer_strandedness_salmon_libtype",
+      "kind": "script",
+      "title": "RNA-seq: Infer Strandedness (Salmon libtype)",
+      "label": "RNA-seq: Infer Strandedness (Salmon libtype)",
+      "origin": "custom:rna_seq_infer_strandedness_salmon_libtype",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "SALMON_INDEX",
+          "name": "SALMON_INDEX",
+          "dtype": "int",
+          "description": "salmon_idx (from Salmon Index node)",
+          "role": "param"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "file",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "file",
+          "description": "data/sample_R2.fastq.gz (empty for single-end)",
+          "role": "data"
+        },
+        {
+          "id": "NUM_READS",
+          "name": "NUM_READS",
+          "dtype": "int",
+          "description": "200000 (subsample size)",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq/strandness",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "libtype",
+          "name": "libtype",
+          "dtype": "any",
+          "description": "salmon expected_format (ISF/ISR/IU/...)"
+        },
+        {
+          "id": "featurecounts_strand",
+          "name": "featurecounts_strand",
+          "dtype": "string",
+          "description": "0/1/2 \u2014 wire to featureCounts STRANDNESS"
+        },
+        {
+          "id": "hisat2_strandness",
+          "name": "hisat2_strandness",
+          "dtype": "string",
+          "description": "FR/RF/empty \u2014 wire to HISAT2 STRANDNESS"
+        },
+        {
+          "id": "compatible_ratio",
+          "name": "compatible_ratio",
+          "dtype": "float",
+          "description": "fraction of reads matching detected type"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nSALMON_INDEX=\"salmon_idx\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nNUM_READS=200000\nOUTPUT_DIR=\"out/rnaseq/strandness\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\ntmpd=$(mktemp -d)\ntrap 'rm -rf \"$tmpd\"' EXIT\n\n# Subsample (same seed keeps R1/R2 pairing)\nseqtk sample -s42 \"$FASTQ_R1\" \"$NUM_READS\" | gzip > \"$tmpd/r1.fq.gz\"\nr2_arg=()\nif [ -n \"${FASTQ_R2:-}\" ] && [ \"$FASTQ_R2\" != \"null\" ]; then\n    seqtk sample -s42 \"$FASTQ_R2\" \"$NUM_READS\" | gzip > \"$tmpd/r2.fq.gz\"\n    r2_arg=(-2 \"$tmpd/r2.fq.gz\")\n    salmon quant -i \"$SALMON_INDEX\" -l A -1 \"$tmpd/r1.fq.gz\" \"${r2_arg[@]}\" \\\n        -o \"$tmpd/q\" -p \"$THREADS\" 2>/dev/null\nelse\n    salmon quant -i \"$SALMON_INDEX\" -l A -r \"$tmpd/r1.fq.gz\" \\\n        -o \"$tmpd/q\" -p \"$THREADS\" 2>/dev/null\nfi\n\nlibtype=$(python3 -c \"import json;print(json.load(open('$tmpd/q/lib_format_counts.json'))['expected_format'])\")\n\n# Map salmon format -> featureCounts -s / hisat2 --rna-strandness\ncase \"$libtype\" in\n    ISF|MSF|SF)  fc=1; hs=\"FR\" ;;\n    ISR|MSR|SR)  fc=2; hs=\"RF\" ;;\n    *)           fc=0; hs=\"\" ;;\nesac\ncompat=$(python3 -c \"import json;print(json.load(open('$tmpd/q/lib_format_counts.json')).get('compatible_fragment_ratio',''))\")\n\necho \"Detected library type: $libtype (compatible ratio: $compat)\"\necho \"  featureCounts -s $fc | hisat2 --rna-strandness ${hs:-<unset>}\"\n\n# Output variables\necho \"__BASH_OUTPUT__ libtype=$libtype\"\necho \"__BASH_OUTPUT__ featurecounts_strand=$fc\"\necho \"__BASH_OUTPUT__ hisat2_strandness=$hs\"\necho \"__BASH_OUTPUT__ compatible_ratio=$compat\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_infer_strandedness_salmon_libtype",
+        "NUM_READS": 5000,
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0289/strand",
+        "THREADS": 2
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      },
+      "desc": "RNA-seq: Infer Strandedness (Salmon libtype)"
+    },
+    {
+      "id": "squant_ctrl_1",
+      "ref": "custom:rna_seq_salmon_quant",
+      "kind": "script",
+      "title": "RNA-seq: Salmon Quant",
+      "label": "RNA-seq: Salmon Quant",
+      "origin": "custom:rna_seq_salmon_quant",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "SALMON_INDEX",
+          "name": "SALMON_INDEX",
+          "dtype": "int",
+          "description": "salmon_idx (from Salmon Index node)",
+          "role": "param"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "file",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "file",
+          "description": "data/sample_R2.fastq.gz (empty for single-end)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "LIBTYPE",
+          "name": "LIBTYPE",
+          "dtype": "any",
+          "description": "A (auto) | ISR | ISF | IU",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq/salmon",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "quant_sf",
+          "name": "quant_sf",
+          "dtype": "any",
+          "description": "out/rnaseq/salmon/sample/quant.sf"
+        },
+        {
+          "id": "quant_dir",
+          "name": "quant_dir",
+          "dtype": "file",
+          "description": "salmon output directory"
+        },
+        {
+          "id": "detected_libtype",
+          "name": "detected_libtype",
+          "dtype": "any",
+          "description": "ISF/ISR/IU etc. (with LIBTYPE=A)"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/rnaseq/salmon"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nSALMON_INDEX=\"salmon_idx\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nLIBTYPE=\"A\"\nOUTPUT_DIR=\"out/rnaseq/salmon\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nquant_dir=\"$OUTPUT_DIR/$SAMPLE_ID\"\nreads_args=(-1 \"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ] && [ \"$FASTQ_R2\" != \"null\" ]; then\n    reads_args+=(-2 \"$FASTQ_R2\")\nelse\n    reads_args=(-r \"$FASTQ_R1\")\nfi\n\necho \"Running salmon quant on $SAMPLE_ID (libtype $LIBTYPE)...\"\nsalmon quant -i \"$SALMON_INDEX\" -l \"$LIBTYPE\" \"${reads_args[@]}\" \\\n    -o \"$quant_dir\" -p \"$THREADS\" --validateMappings\n\nquant_sf=\"$quant_dir/quant.sf\"\nlibtype=$(python3 -c \"import json;print(json.load(open('$quant_dir/lib_format_counts.json')).get('expected_format',''))\" 2>/dev/null || echo \"\")\n\necho \"Salmon quant completed (detected libtype: ${libtype:-unknown})\"\n\n# Output variables\necho \"__BASH_OUTPUT__ quant_sf=$quant_sf\"\necho \"__BASH_OUTPUT__ quant_dir=$quant_dir\"\necho \"__BASH_OUTPUT__ detected_libtype=$libtype\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_salmon_quant",
+        "SAMPLE_ID": "ctrl_1",
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0289/salmon"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      },
+      "desc": "RNA-seq: Salmon Quant"
+    },
+    {
+      "id": "squant_treat_1",
+      "ref": "custom:rna_seq_salmon_quant",
+      "kind": "script",
+      "title": "RNA-seq: Salmon Quant",
+      "label": "RNA-seq: Salmon Quant",
+      "origin": "custom:rna_seq_salmon_quant",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "SALMON_INDEX",
+          "name": "SALMON_INDEX",
+          "dtype": "int",
+          "description": "salmon_idx (from Salmon Index node)",
+          "role": "param"
+        },
+        {
+          "id": "FASTQ_R1",
+          "name": "FASTQ_R1",
+          "dtype": "file",
+          "description": "data/sample_R1.fastq.gz",
+          "role": "data"
+        },
+        {
+          "id": "FASTQ_R2",
+          "name": "FASTQ_R2",
+          "dtype": "file",
+          "description": "data/sample_R2.fastq.gz (empty for single-end)",
+          "role": "data"
+        },
+        {
+          "id": "SAMPLE_ID",
+          "name": "SAMPLE_ID",
+          "dtype": "string",
+          "description": "sample",
+          "role": "param"
+        },
+        {
+          "id": "LIBTYPE",
+          "name": "LIBTYPE",
+          "dtype": "any",
+          "description": "A (auto) | ISR | ISF | IU",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq/salmon",
+          "role": "sink"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "4",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "quant_sf",
+          "name": "quant_sf",
+          "dtype": "any",
+          "description": "out/rnaseq/salmon/sample/quant.sf"
+        },
+        {
+          "id": "quant_dir",
+          "name": "quant_dir",
+          "dtype": "file",
+          "description": "salmon output directory"
+        },
+        {
+          "id": "detected_libtype",
+          "name": "detected_libtype",
+          "dtype": "any",
+          "description": "ISF/ISR/IU etc. (with LIBTYPE=A)"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/rnaseq/salmon"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nSALMON_INDEX=\"salmon_idx\"\nFASTQ_R1=\"data/sample_R1.fastq.gz\"\nFASTQ_R2=\"data/sample_R2.fastq.gz\"\nSAMPLE_ID=\"sample\"\nLIBTYPE=\"A\"\nOUTPUT_DIR=\"out/rnaseq/salmon\"\nTHREADS=4\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nquant_dir=\"$OUTPUT_DIR/$SAMPLE_ID\"\nreads_args=(-1 \"$FASTQ_R1\")\nif [ -n \"${FASTQ_R2:-}\" ] && [ \"$FASTQ_R2\" != \"null\" ]; then\n    reads_args+=(-2 \"$FASTQ_R2\")\nelse\n    reads_args=(-r \"$FASTQ_R1\")\nfi\n\necho \"Running salmon quant on $SAMPLE_ID (libtype $LIBTYPE)...\"\nsalmon quant -i \"$SALMON_INDEX\" -l \"$LIBTYPE\" \"${reads_args[@]}\" \\\n    -o \"$quant_dir\" -p \"$THREADS\" --validateMappings\n\nquant_sf=\"$quant_dir/quant.sf\"\nlibtype=$(python3 -c \"import json;print(json.load(open('$quant_dir/lib_format_counts.json')).get('expected_format',''))\" 2>/dev/null || echo \"\")\n\necho \"Salmon quant completed (detected libtype: ${libtype:-unknown})\"\n\n# Output variables\necho \"__BASH_OUTPUT__ quant_sf=$quant_sf\"\necho \"__BASH_OUTPUT__ quant_dir=$quant_dir\"\necho \"__BASH_OUTPUT__ detected_libtype=$libtype\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_salmon_quant",
+        "SAMPLE_ID": "treat_1",
+        "THREADS": 2,
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0289/salmon"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      },
+      "desc": "RNA-seq: Salmon Quant"
+    },
+    {
+      "id": "qlist",
+      "ref": "sys:script:python",
+      "title": "Write Quant List",
+      "desc": "Adapter: write salmon quant.sf paths one-per-line for the tximport node",
+      "kind": "script",
+      "label": "Write Quant List",
+      "language": "python",
+      "in": [
+        {
+          "id": "q1",
+          "name": "q1",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "q2",
+          "name": "q2",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "q3",
+          "name": "q3",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "q4",
+          "name": "q4",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "q5",
+          "name": "q5",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "q6",
+          "name": "q6",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "q7",
+          "name": "q7",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "q8",
+          "name": "q8",
+          "dtype": "any",
+          "description": "quant.sf path",
+          "role": "data"
+        },
+        {
+          "id": "out_list",
+          "name": "out_list",
+          "dtype": "file",
+          "description": "quant list file for tximport",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "list_file",
+          "name": "list_file",
+          "dtype": "file",
+          "description": "quant list path"
+        },
+        {
+          "id": "n_quants",
+          "name": "n_quants",
+          "dtype": "int",
+          "description": "entry count"
+        }
+      ],
+      "params": {
+        "code": "def write_quant_list(q1='', q2='', q3='', q4='', q5='', q6='', q7='', q8='', out_list='quant_list.txt'):\n    import os\n    paths = [str(p) for p in (q1,q2,q3,q4,q5,q6,q7,q8) if p and os.path.isfile(str(p))]\n    if not paths:\n        raise ValueError('write_quant_list: no quant.sf files resolved')\n    os.makedirs(os.path.dirname(os.path.abspath(out_list)), exist_ok=True)\n    with open(out_list, 'w') as f:\n        for p in paths: f.write(p + '\n')\n    print('quant list: %d entries -> %s' % (len(paths), out_list))\n    return {'list_file': out_list, 'n_quants': len(paths)}",
+        "function_name": "write_quant_list"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1500,
+        "y": 0
+      }
+    },
+    {
+      "id": "tximp",
+      "ref": "custom:rna_seq_salmon_to_gene_counts_tximport",
+      "kind": "script",
+      "title": "RNA-seq: Salmon to Gene Counts (tximport)",
+      "label": "RNA-seq: Salmon to Gene Counts (tximport)",
+      "origin": "custom:rna_seq_salmon_to_gene_counts_tximport",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data"
+        },
+        {
+          "id": "QUANT_LIST",
+          "name": "QUANT_LIST",
+          "dtype": "file",
+          "description": "quants.txt (one quant.sf path per line)",
+          "role": "data"
+        },
+        {
+          "id": "GENOME_GTF",
+          "name": "GENOME_GTF",
+          "dtype": "file",
+          "description": "genes.gtf",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq/tximport",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts_matrix",
+          "name": "counts_matrix",
+          "dtype": "any",
+          "description": "DESeq2-ready gene counts CSV"
+        },
+        {
+          "id": "abundance_tpm",
+          "name": "abundance_tpm",
+          "dtype": "any",
+          "description": "gene-level TPM matrix"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/rnaseq/tximport"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed"
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nQUANT_LIST=\"quants.txt\"\nGENOME_GTF=\"genes.gtf\"\nOUTPUT_DIR=\"out/rnaseq/tximport\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nif [ ! -f \"$QUANT_LIST\" ]; then\n    echo \"ERROR: quant list not found: $QUANT_LIST\" >&2\n    echo \"One salmon quant.sf path per line.\" >&2\n    exit 1\nfi\n\nRscript - \"$QUANT_LIST\" \"$GENOME_GTF\" \"$OUTPUT_DIR\" <<'RS'\nargs <- commandArgs(trailingOnly = TRUE)\nQUANT_LIST <- args[1]; GENOME_GTF <- args[2]; OUTPUT_DIR <- args[3]\nlibrary(tximport)\n\nlines <- readLines(QUANT_LIST)\nlines <- trimws(sub(\"#.*$\", \"\", lines)); lines <- lines[nzchar(lines)]\nfiles <- setNames(lines, basename(dirname(lines)))\n\ngtf <- read.delim(GENOME_GTF, header = FALSE, comment.char = \"#\", quote = \"\")\ntx_rows <- gtf[gtf$V3 == \"transcript\", \"V9\"]\nif (length(tx_rows) == 0) tx_rows <- gtf[gtf$V3 == \"exon\", \"V9\"]\ntx <- sub('.*transcript_id\\\\s+\"?([^\"; ]+)\"?.*', \"\\\\1\", tx_rows)\ngn <- sub('.*gene_id\\\\s+\"?([^\"; ]+)\"?.*',      \"\\\\1\", tx_rows)\ntx2gene <- unique(data.frame(tx = tx, gene = gn))\n\ntx2gene$tx <- sub(\"\\\\..*$\", \"\", tx2gene$tx)\ntx2gene <- unique(tx2gene)\n\ntxi <- tximport(files, type = \"salmon\", tx2gene = tx2gene,\n                ignoreTxVersion = TRUE, countsFromAbundance = \"lengthScaledTPM\")\ncounts <- round(txi$counts)\nwrite.csv(counts, file.path(OUTPUT_DIR, \"counts_matrix.csv\"))\nwrite.csv(txi$abundance, file.path(OUTPUT_DIR, \"abundance_tpm.csv\"))\ncat(\"tximport:\", nrow(counts), \"genes x\", ncol(counts), \"samples\n\")\nRS\n\n# Output variables\necho \"__BASH_OUTPUT__ counts_matrix=$OUTPUT_DIR/counts_matrix.csv\"\necho \"__BASH_OUTPUT__ abundance_tpm=$OUTPUT_DIR/abundance_tpm.csv\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_salmon_to_gene_counts_tximport",
+        "OUTPUT_DIR": "~/workspace/data/rnaseq-demo/results/short/T0289/tximport"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1800,
+        "y": 0
+      },
+      "desc": "RNA-seq: Salmon to Gene Counts (tximport)"
+    }
+  ],
+  "edges": [
+    {
+      "from": "txfa.value",
+      "to": "sidx.TRANSCRIPTS_FA"
+    },
+    {
+      "from": "ctrl_1_r1.value",
+      "to": "strand.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_1_r2.value",
+      "to": "strand.FASTQ_R2"
+    },
+    {
+      "from": "sidx.salmon_index",
+      "to": "strand.SALMON_INDEX"
+    },
+    {
+      "from": "ctrl_1_r1.value",
+      "to": "squant_ctrl_1.FASTQ_R1"
+    },
+    {
+      "from": "ctrl_1_r2.value",
+      "to": "squant_ctrl_1.FASTQ_R2"
+    },
+    {
+      "from": "sidx.salmon_index",
+      "to": "squant_ctrl_1.SALMON_INDEX"
+    },
+    {
+      "from": "strand.libtype",
+      "to": "squant_ctrl_1.LIBTYPE"
+    },
+    {
+      "from": "treat_1_r1.value",
+      "to": "squant_treat_1.FASTQ_R1"
+    },
+    {
+      "from": "treat_1_r2.value",
+      "to": "squant_treat_1.FASTQ_R2"
+    },
+    {
+      "from": "sidx.salmon_index",
+      "to": "squant_treat_1.SALMON_INDEX"
+    },
+    {
+      "from": "strand.libtype",
+      "to": "squant_treat_1.LIBTYPE"
+    },
+    {
+      "from": "squant_ctrl_1.quant_sf",
+      "to": "qlist.q1"
+    },
+    {
+      "from": "squant_treat_1.quant_sf",
+      "to": "qlist.q2"
+    },
+    {
+      "from": "qlist.list_file",
+      "to": "tximp.QUANT_LIST"
+    },
+    {
+      "from": "gtf.value",
+      "to": "tximp.GENOME_GTF"
+    },
+    {
+      "from": "env.value",
+      "to": "sidx.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "strand.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "squant_ctrl_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "squant_treat_1.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "tximp.CONDA_ENV"
+    }
+  ]
+}

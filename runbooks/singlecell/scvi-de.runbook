@@ -1,0 +1,525 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2489db1da24a067",
+  "name": "scvi-de",
+  "meta": {
+    "created": "2026-12-05T23:50:23.962Z",
+    "modified": "2026-12-05T23:50:23.962Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "in_h5ad",
+      "ref": "sys:data:string",
+      "title": "pbmc_tiny_h5ad",
+      "desc": "Input AnnData: 600-cell PBMC demo with cell_type labels",
+      "params": {
+        "value": "~/workspace/data/singlecell-dataset/inputs/demo_pbmc_tiny.h5ad"
+      },
+      "kind": "tool",
+      "label": "pbmc_tiny_h5ad",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "setup",
+      "ref": "custom:node_sv0001",
+      "title": "scVI: Setup AnnData",
+      "desc": "Register cell_type labels for scVI on the PBMC demo",
+      "params": {
+        "code": "def scvi_setup_anndata(h5ad=\"\", layer=\"counts\", batch_key=\"\", labels_key=\"\",\n                       categorical_covariate_keys=\"\", continuous_covariate_keys=\"\",\n                       out_file=\"scvi_setup.h5ad\", out_json=\"scvi_setup.json\"):\n    \"\"\"Validate and register an AnnData object for scVI, recording the exact\n    registration in uns['scvi_setup'] and in a JSON sidecar. The count layer\n    must contain non-negative integer UMI counts; batch/label keys are checked\n    before the expensive training stage.\"\"\"\n    import json\n    import os\n    import numpy as np\n    import scanpy as sc\n    import scvi\n    from scipy import sparse\n\n    def split_csv(value):\n        return [x.strip() for x in str(value or '').split(',') if x.strip()]\n    def out_path(path):\n        out = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n        os.makedirs(os.path.dirname(os.path.abspath(out)) or '.', exist_ok=True)\n        return out\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    adata.obs_names = adata.obs_names.astype(str)  # normalize nullable StringDtype index\n    adata.var_names = adata.var_names.astype(str)\n    for _c in adata.obs.columns:  # normalize nullable StringDtype obs columns \u2014 scvi internals compare by length/eq and break on them\n        if str(adata.obs[_c].dtype).startswith(\"string\"):\n            adata.obs[_c] = adata.obs[_c].astype(object).where(adata.obs[_c].notna(), None)\n    if layer:\n        if layer not in adata.layers:\n            raise ValueError(f\"layer '{layer}' not present (have {list(adata.layers)}); \"\n                             \"scVI needs a raw counts layer\")\n        x = adata.layers[layer]\n    else:\n        x = adata.X\n    xs = x[: min(200, adata.n_obs)]\n    data = xs.data if sparse.issparse(xs) else np.asarray(xs).ravel()\n    data = data[np.isfinite(data)]\n    if data.size == 0:\n        raise ValueError(f\"layer '{layer}' is empty in the first cells\")\n    if float(data.min()) < 0:\n        raise ValueError(f\"layer '{layer}' contains negative values; scVI requires raw counts\")\n    frac_noninteger = float(np.mean(np.abs(data - np.round(data)) > 1e-6))\n    if frac_noninteger > 0.01:\n        raise ValueError(f\"layer '{layer}' is {frac_noninteger:.1%} non-integer; \"\n                         \"pass layers['counts'], not log-normalized X\")\n    for key, label in ((batch_key, 'batch_key'), (labels_key, 'labels_key')):\n        if key and key not in adata.obs.columns:\n            raise ValueError(f\"{label} '{key}' not in obs (have {list(adata.obs.columns)})\")\n        if key and adata.obs[key].isna().any():\n            raise ValueError(f\"{label} '{key}' contains missing values\")\n    cat_covs = split_csv(categorical_covariate_keys) or None\n    cont_covs = split_csv(continuous_covariate_keys) or None\n    for keys, label in ((cat_covs, 'categorical_covariate_keys'), (cont_covs, 'continuous_covariate_keys')):\n        missing = [k for k in (keys or []) if k not in adata.obs.columns]\n        if missing:\n            raise ValueError(f\"{label} not found in obs: {missing}\")\n    progress(35, \"registering with scvi-tools\")\n    scvi.model.SCVI.setup_anndata(\n        adata, layer=layer or None, batch_key=batch_key or None,\n        labels_key=labels_key or None,\n        categorical_covariate_keys=cat_covs,\n        continuous_covariate_keys=cont_covs)\n    setup = {\n        'model': 'SCVI', 'layer': layer or None, 'batch_key': batch_key or None,\n        'labels_key': labels_key or None,\n        'categorical_covariate_keys': cat_covs or [],\n        'continuous_covariate_keys': cont_covs or [],\n        'n_cells': int(adata.n_obs), 'n_vars': int(adata.n_vars),\n        'n_batches': int(adata.obs[batch_key].astype(str).nunique()) if batch_key else 1,\n    }\n    adata.uns['scvi_setup'] = setup\n    progress(75, \"writing outputs\")\n    h5ad_out = out_path(out_file)\n    json_out = out_path(out_json)\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(h5ad_out)\n    with open(json_out, 'w') as fh:\n        json.dump(setup, fh, indent=2)\n    progress(100, \"done\")\n    return {\"h5ad\": h5ad_out, \"setup_json\": json_out,\n            \"n_cells\": int(adata.n_obs), \"n_vars\": int(adata.n_vars),\n            \"summary\": setup}\n",
+        "function_name": "scvi_setup_anndata",
+        "labels_key": "cell_type",
+        "layer": "",
+        "batch_key": "",
+        "out_file": "~/workspace/data/singlecell-dataset/results/short/sc-s01/setup.h5ad",
+        "out_json": "~/workspace/data/singlecell-dataset/results/short/sc-s01/setup.json"
+      },
+      "kind": "script",
+      "label": "scVI: Setup AnnData",
+      "origin": "custom:node_sv0001",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "input h5ad with raw counts layer",
+          "role": "data"
+        },
+        {
+          "id": "layer",
+          "name": "layer",
+          "dtype": "string",
+          "description": "counts layer name; empty uses X",
+          "role": "param"
+        },
+        {
+          "id": "batch_key",
+          "name": "batch_key",
+          "dtype": "string",
+          "description": "obs batch column",
+          "role": "param"
+        },
+        {
+          "id": "labels_key",
+          "name": "labels_key",
+          "dtype": "string",
+          "description": "optional obs label column",
+          "role": "param"
+        },
+        {
+          "id": "categorical_covariate_keys",
+          "name": "categorical_covariate_keys",
+          "dtype": "string",
+          "description": "comma-separated categorical obs covariates",
+          "role": "param"
+        },
+        {
+          "id": "continuous_covariate_keys",
+          "name": "continuous_covariate_keys",
+          "dtype": "string",
+          "description": "comma-separated continuous obs covariates",
+          "role": "param"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_json",
+          "name": "out_json",
+          "dtype": "file",
+          "description": "destination registration JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "h5ad carrying uns[scvi_setup]"
+        },
+        {
+          "id": "setup_json",
+          "name": "setup_json",
+          "dtype": "file",
+          "description": "registration JSON"
+        },
+        {
+          "id": "n_cells",
+          "name": "n_cells",
+          "dtype": "int",
+          "description": "cell count"
+        },
+        {
+          "id": "n_vars",
+          "name": "n_vars",
+          "dtype": "int",
+          "description": "gene count"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "registration summary"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "out",
+          "name": "out",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "train",
+      "ref": "custom:node_sv0002",
+      "title": "scVI: Train Model",
+      "desc": "Train a small scVI VAE on the tiny PBMC set",
+      "params": {
+        "code": "def scvi_train(h5ad=\"\", layer=\"counts\", batch_key=\"\", labels_key=\"\",\n               n_latent=10, n_hidden=128, n_layers=1, max_epochs=400,\n               batch_size=128, train_size=0.9, gene_likelihood=\"zinb\",\n               random_state=0, save_anndata=False,\n               out_file=\"scvi_trained.h5ad\", out_model_dir=\"scvi_model\"):\n    \"\"\"Train scVI on a raw-counts AnnData, write obsm['X_scVI'], and persist\n    the model directory for downstream posterior DE, label transfer, or query\n    mapping. Training is forced onto CPU so test and laptop runs do not depend\n    on CUDA; use a GPU-capable runtime manually for large atlases.\"\"\"\n    import os\n    import numpy as np\n    import scanpy as sc\n    import scvi\n    from scipy import sparse\n\n    def out_path(path):\n        out = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n        os.makedirs(os.path.dirname(os.path.abspath(out)) or '.', exist_ok=True)\n        return out\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if gene_likelihood not in {'zinb', 'nb', 'poisson', 'normal'}:\n        raise ValueError(\"gene_likelihood must be one of zinb, nb, poisson, normal\")\n    if int(n_latent) < 2 or int(n_hidden) < 8 or int(n_layers) < 1:\n        raise ValueError(\"n_latent >= 2, n_hidden >= 8, and n_layers >= 1 are required\")\n    if int(max_epochs) < 1 or int(batch_size) < 2 or not (0 < float(train_size) <= 1):\n        raise ValueError(\"max_epochs >= 1, batch_size >= 2, and 0 < train_size <= 1 are required\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    adata.obs_names = adata.obs_names.astype(str)  # normalize nullable StringDtype index\n    adata.var_names = adata.var_names.astype(str)\n    for _c in adata.obs.columns:  # normalize nullable StringDtype obs columns \u2014 scvi internals compare by length/eq and break on them\n        if str(adata.obs[_c].dtype).startswith(\"string\"):\n            adata.obs[_c] = adata.obs[_c].astype(object).where(adata.obs[_c].notna(), None)\n    if layer and layer not in adata.layers:\n        raise ValueError(f\"layer '{layer}' not present (have {list(adata.layers)})\")\n    if batch_key:\n        if batch_key not in adata.obs.columns:\n            raise ValueError(f\"batch_key '{batch_key}' not in obs (have {list(adata.obs.columns)})\")\n        if adata.obs[batch_key].astype(str).nunique() < 2:\n            raise ValueError(f\"batch_key '{batch_key}' has one level; omit it rather than correcting a singleton\")\n    if labels_key and labels_key not in adata.obs.columns:\n        raise ValueError(f\"labels_key '{labels_key}' not in obs\")\n    x = adata.layers[layer] if layer else adata.X\n    xs = x[: min(100, adata.n_obs)]\n    vals = xs.data if sparse.issparse(xs) else np.asarray(xs).ravel()\n    vals = vals[np.isfinite(vals)]\n    if vals.size == 0 or float(vals.min()) < 0 or float(np.mean(np.abs(vals - np.round(vals)) > 1e-6)) > 0.01:\n        raise ValueError(f\"layer '{layer}' does not look like non-negative integer raw counts\")\n    progress(15, \"registering\")\n    scvi.settings.seed = int(random_state)\n    scvi.model.SCVI.setup_anndata(\n        adata, layer=layer or None, batch_key=batch_key or None,\n        labels_key=labels_key or None)\n    progress(25, \"training scVI on CPU\")\n    model = scvi.model.SCVI(\n        adata, n_hidden=int(n_hidden), n_latent=int(n_latent),\n        n_layers=int(n_layers), gene_likelihood=gene_likelihood)\n    model.train(max_epochs=int(max_epochs), accelerator=\"cpu\",\n                train_size=float(train_size), batch_size=int(batch_size),\n                early_stopping=False)\n    progress(80, \"extracting latent representation\")\n    adata.obsm['X_scVI'] = model.get_latent_representation()\n    hist = getattr(model, 'history', {}) or {}\n    try:\n        n_epochs = int(len(hist.get('elbo_train', [])))\n    except Exception:\n        n_epochs = int(max_epochs)\n    summary = {'model': 'SCVI', 'n_cells': int(adata.n_obs), 'n_vars': int(adata.n_vars),\n               'n_latent': int(n_latent), 'n_hidden': int(n_hidden),\n               'gene_likelihood': gene_likelihood, 'batch_key': batch_key or None,\n               'labels_key': labels_key or None, 'layer': layer or None,\n               'epochs_ran': n_epochs, 'accelerator': 'cpu',\n               'is_trained': bool(model.is_trained)}\n    adata.uns['scvi_training'] = summary\n    h5ad_out = out_path(out_file)\n    model_dir = out_path(out_model_dir)\n    progress(88, \"saving model and h5ad\")\n    model.save(model_dir, overwrite=True, save_anndata=bool(save_anndata))\n    import anndata as _ad_w\n    _ad_w.settings.allow_write_nullable_strings = True\n    adata.write(h5ad_out)\n    progress(100, \"done\")\n    return {\"h5ad\": h5ad_out, \"model_dir\": model_dir,\n            \"latent_dim\": int(adata.obsm['X_scVI'].shape[1]),\n            \"n_epochs\": n_epochs, \"summary\": summary}\n",
+        "function_name": "scvi_train",
+        "max_epochs": 100,
+        "n_latent": 10,
+        "n_hidden": 64,
+        "n_layers": 1,
+        "save_anndata": true,
+        "out_file": "~/workspace/data/singlecell-dataset/results/short/sc-s01/trained.h5ad",
+        "out_model_dir": "~/workspace/data/singlecell-dataset/results/short/sc-s01/scvi_model",
+        "layer": ""
+      },
+      "kind": "script",
+      "label": "scVI: Train Model",
+      "origin": "custom:node_sv0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "input h5ad with raw counts layer",
+          "role": "data"
+        },
+        {
+          "id": "layer",
+          "name": "layer",
+          "dtype": "string",
+          "description": "counts layer name",
+          "role": "param"
+        },
+        {
+          "id": "batch_key",
+          "name": "batch_key",
+          "dtype": "string",
+          "description": "obs batch column",
+          "role": "param"
+        },
+        {
+          "id": "labels_key",
+          "name": "labels_key",
+          "dtype": "string",
+          "description": "optional obs label column",
+          "role": "param"
+        },
+        {
+          "id": "n_latent",
+          "name": "n_latent",
+          "dtype": "int",
+          "description": "latent dimensions",
+          "role": "param"
+        },
+        {
+          "id": "n_hidden",
+          "name": "n_hidden",
+          "dtype": "int",
+          "description": "hidden layer width",
+          "role": "param"
+        },
+        {
+          "id": "n_layers",
+          "name": "n_layers",
+          "dtype": "int",
+          "description": "encoder/decoder hidden layers",
+          "role": "param"
+        },
+        {
+          "id": "max_epochs",
+          "name": "max_epochs",
+          "dtype": "int",
+          "description": "maximum training epochs",
+          "role": "param"
+        },
+        {
+          "id": "batch_size",
+          "name": "batch_size",
+          "dtype": "int",
+          "description": "training minibatch size",
+          "role": "param"
+        },
+        {
+          "id": "train_size",
+          "name": "train_size",
+          "dtype": "float",
+          "description": "training fraction",
+          "role": "param"
+        },
+        {
+          "id": "gene_likelihood",
+          "name": "gene_likelihood",
+          "dtype": "string",
+          "description": "zinb, nb, poisson, or normal",
+          "role": "param"
+        },
+        {
+          "id": "random_state",
+          "name": "random_state",
+          "dtype": "int",
+          "description": "random seed",
+          "role": "param"
+        },
+        {
+          "id": "save_anndata",
+          "name": "save_anndata",
+          "dtype": "bool",
+          "description": "store training h5ad inside model directory",
+          "role": "sink"
+        },
+        {
+          "id": "out_file",
+          "name": "out_file",
+          "dtype": "file",
+          "description": "destination h5ad",
+          "role": "sink"
+        },
+        {
+          "id": "out_model_dir",
+          "name": "out_model_dir",
+          "dtype": "string",
+          "description": "destination scVI model directory",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "h5ad with obsm[X_scVI]"
+        },
+        {
+          "id": "model_dir",
+          "name": "model_dir",
+          "dtype": "file",
+          "description": "saved scVI model directory"
+        },
+        {
+          "id": "latent_dim",
+          "name": "latent_dim",
+          "dtype": "int",
+          "description": "latent dimensions written"
+        },
+        {
+          "id": "n_epochs",
+          "name": "n_epochs",
+          "dtype": "int",
+          "description": "epochs recorded in training history"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "training and registration summary"
+        },
+        {
+          "id": "out",
+          "name": "out",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "id": "de",
+      "ref": "custom:node_sv0003",
+      "title": "scVI: Differential Expression",
+      "desc": "Batch-aware DE between T_cells and B_cells",
+      "params": {
+        "code": "def scvi_differential_expression(h5ad=\"\", model_dir=\"\", groupby=\"\", group1=\"\", group2=\"\",\n                                 layer=\"counts\", batch_key=\"\", mode=\"change\", delta=0.25,\n                                 batch_correction=False, max_epochs=50, n_latent=10,\n                                 out_csv=\"scvi_de.csv\"):\n    \"\"\"Run scVI posterior differential expression for group1 versus group2.\n    Prefer a model_dir written by scVI Train; when model_dir is empty the node\n    trains a small in-memory model so tiny tests and exploratory runs remain\n    self-contained. In change mode, delta is the biologically meaningful\n    log-fold-change threshold used by scvi-tools.\"\"\"\n    import os\n    import numpy as np\n    import pandas as pd\n    import scanpy as sc\n    import scvi\n\n    def out_path(path):\n        out = os.path.join(os.environ.get('SORCERY_WORK_DIR', '.'), path)\n        os.makedirs(os.path.dirname(os.path.abspath(out)) or '.', exist_ok=True)\n        return out\n    def parse_groups(value):\n        vals = [x.strip() for x in str(value or '').split(',') if x.strip()]\n        return vals or None\n\n    if not h5ad or not os.path.isfile(h5ad):\n        raise ValueError(f\"h5ad is not a file: {h5ad}\")\n    if mode not in {'change', 'vanilla'}:\n        raise ValueError(\"mode must be 'change' or 'vanilla'\")\n    if float(delta) < 0:\n        raise ValueError(\"delta must be non-negative\")\n    progress(5, \"loading h5ad\")\n    adata = sc.read_h5ad(h5ad)\n    adata.obs_names = adata.obs_names.astype(str)  # normalize nullable StringDtype index\n    adata.var_names = adata.var_names.astype(str)\n    for _c in adata.obs.columns:  # normalize nullable StringDtype obs columns \u2014 scvi internals compare by length/eq and break on them\n        if str(adata.obs[_c].dtype).startswith(\"string\"):\n            adata.obs[_c] = adata.obs[_c].astype(object).where(adata.obs[_c].notna(), None)\n    if not groupby:\n        raise ValueError(f\"groupby is required \u2014 choose an obs column (have {list(adata.obs.columns)})\")\n    if groupby not in adata.obs.columns:\n        raise ValueError(f\"groupby '{groupby}' not in obs (have {list(adata.obs.columns)})\")\n    g1 = parse_groups(group1)\n    group_values = adata.obs[groupby].astype(str).to_numpy()\n    cats = sorted(map(str, pd.unique(group_values)))\n    if g1 is None:\n        raise ValueError(f\"group1 is required as a comma-separated value from {cats}\")\n    missing = sorted(set(g1) - set(cats))\n    if missing:\n        raise ValueError(f\"group1 value(s) {missing} absent from obs['{groupby}'] (have {cats})\")\n    g2 = parse_groups(group2)\n    if g2 is not None and len(g2) != 1:\n        raise ValueError(\"scvi-tools accepts at most one group2 value; leave group2 empty for versus-rest\")\n    group2_value = g2[0] if g2 else None\n    if group2_value is not None and group2_value not in set(cats):\n        raise ValueError(f\"group2 value '{group2_value}' absent from obs['{groupby}'] (have {cats})\")\n    if group2_value is not None and group2_value in set(g1):\n        raise ValueError(\"group1 and group2 must be disjoint; choose different labels or leave group2 empty for versus-rest\")\n\n    progress(20, \"loading or training scVI model\")\n    if model_dir:\n        if not os.path.isdir(model_dir):\n            raise ValueError(f\"model_dir is not a directory: {model_dir}\")\n        model = scvi.model.SCVI.load(model_dir, adata=adata, accelerator=\"cpu\")\n    else:\n        if layer and layer not in adata.layers:\n            raise ValueError(f\"layer '{layer}' not present; needed to train because model_dir is empty\")\n        scvi.model.SCVI.setup_anndata(\n            adata, layer=layer or None, batch_key=batch_key or None)\n        model = scvi.model.SCVI(adata, n_latent=int(n_latent))\n        model.train(max_epochs=int(max_epochs), accelerator=\"cpu\", early_stopping=False)\n\n    progress(65, \"posterior differential expression\")\n    # Construct population selections ourselves and pass them through\n    # scvi-tools' documented idx1/idx2 interface. _de_core otherwise evaluates\n    # obs[groupby] == group internally; pandas 3/nullable-string/categorical\n    # combinations can treat a one-label group as a length-one array and raise\n    # \"Lengths must match to compare\" against the n_obs axis. Explicit boolean\n    # masks are unambiguous and length-checked. Run one comparison per group1\n    # label, matching the upstream multi-group semantics rather than collapsing\n    # distinct labels into one population.\n    de_frames=[]\n    comparison_summaries=[]\n    for g1_value in g1:\n        idx1 = (group_values == g1_value).astype(bool, copy=False)\n        idx2 = (group_values == group2_value).astype(bool, copy=False) if group2_value is not None else ~idx1\n        n_group1 = int(np.count_nonzero(idx1))\n        n_group2 = int(np.count_nonzero(idx2))\n        if n_group1 == 0:\n            raise ValueError(f\"group1 value '{g1_value}' selects zero cells in obs['{groupby}']\")\n        if n_group2 == 0:\n            raise ValueError(\"group2 selects zero cells; leave it empty only when at least one cell is outside group1\")\n        if np.logical_and(idx1, idx2).any():\n            raise ValueError(\"group1 and group2 cell selections overlap\")\n        de_one = model.differential_expression(\n            idx1=idx1, idx2=idx2, mode=mode,\n            delta=float(delta), batch_correction=bool(batch_correction),\n            batch_size=128, silent=True)\n        if de_one is None or len(de_one) == 0:\n            raise ValueError(\"scVI differential_expression returned no rows; check groups and count registration\")\n        # idx-based DE internally labels the populations one/two. Restore the\n        # biologically meaningful labels in the tabular provenance.\n        group2_label = group2_value or 'Rest'\n        if 'group1' in de_one.columns:\n            de_one['group1'] = g1_value\n        if 'group2' in de_one.columns:\n            de_one['group2'] = group2_label\n        if 'comparison' in de_one.columns:\n            de_one['comparison'] = f\"{g1_value} vs {group2_label}\"\n        de_frames.append(de_one)\n        comparison_summaries.append({'group1': g1_value, 'group2': group2_label,\n                                     'n_group1_cells': n_group1, 'n_group2_cells': n_group2})\n    de = pd.concat(de_frames, axis=0) if len(de_frames) > 1 else de_frames[0]\n    csv_out = out_path(out_csv)\n    de.to_csv(csv_out)\n    prob_cols = [c for c in de.columns if 'prob' in c.lower() and ('de' in c.lower() or 'change' in c.lower())]\n    n_sig = int((de[prob_cols[0]] >= 0.95).sum()) if prob_cols else 0\n    summary = {'rows': int(len(de)), 'groupby': groupby, 'group1': g1,\n               'group2': group2_value or 'rest', 'mode': mode, 'delta': float(delta),\n               'comparisons': comparison_summaries,\n               'selection': 'explicit idx1/idx2 boolean masks',\n               'probability_column': prob_cols[0] if prob_cols else None,\n               'n_prob_ge_0.95': n_sig, 'model_dir_used': bool(model_dir)}\n    progress(100, \"done\")\n    return {\"csv_path\": csv_out, \"n_rows\": int(len(de)),\n            \"n_significant\": n_sig, \"summary\": summary}\n",
+        "function_name": "scvi_differential_expression",
+        "groupby": "cell_type",
+        "group1": "T_cells",
+        "group2": "B_cells",
+        "out_csv": "~/workspace/data/singlecell-dataset/results/short/sc-s01/de_T_vs_B.csv",
+        "layer": "",
+        "delta": 0.1
+      },
+      "kind": "script",
+      "label": "scVI: Differential Expression",
+      "origin": "custom:node_sv0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "h5ad",
+          "name": "h5ad",
+          "dtype": "file",
+          "description": "input h5ad matching the model var_names",
+          "role": "data"
+        },
+        {
+          "id": "model_dir",
+          "name": "model_dir",
+          "dtype": "file",
+          "description": "saved scVI model directory; empty trains a tiny in-memory model",
+          "role": "data"
+        },
+        {
+          "id": "groupby",
+          "name": "groupby",
+          "dtype": "string",
+          "description": "obs grouping column",
+          "role": "param"
+        },
+        {
+          "id": "group1",
+          "name": "group1",
+          "dtype": "string",
+          "description": "comma-separated numerator group(s)",
+          "role": "param"
+        },
+        {
+          "id": "group2",
+          "name": "group2",
+          "dtype": "string",
+          "description": "comma-separated denominator group(s); empty means rest",
+          "role": "param"
+        },
+        {
+          "id": "layer",
+          "name": "layer",
+          "dtype": "string",
+          "description": "counts layer for fallback training",
+          "role": "param"
+        },
+        {
+          "id": "batch_key",
+          "name": "batch_key",
+          "dtype": "string",
+          "description": "batch key for fallback training",
+          "role": "param"
+        },
+        {
+          "id": "mode",
+          "name": "mode",
+          "dtype": "string",
+          "description": "change or vanilla posterior DE mode",
+          "role": "param"
+        },
+        {
+          "id": "delta",
+          "name": "delta",
+          "dtype": "float",
+          "description": "log fold-change threshold in change mode",
+          "role": "param"
+        },
+        {
+          "id": "batch_correction",
+          "name": "batch_correction",
+          "dtype": "bool",
+          "description": "batch-correct posterior comparison",
+          "role": "param"
+        },
+        {
+          "id": "max_epochs",
+          "name": "max_epochs",
+          "dtype": "int",
+          "description": "fallback training epochs",
+          "role": "param"
+        },
+        {
+          "id": "n_latent",
+          "name": "n_latent",
+          "dtype": "int",
+          "description": "fallback latent dimensions",
+          "role": "param"
+        },
+        {
+          "id": "out_csv",
+          "name": "out_csv",
+          "dtype": "file",
+          "description": "destination DE CSV",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "csv_path",
+          "name": "csv_path",
+          "dtype": "file",
+          "description": "DE table CSV"
+        },
+        {
+          "id": "n_rows",
+          "name": "n_rows",
+          "dtype": "int",
+          "description": "tested feature rows"
+        },
+        {
+          "id": "n_significant",
+          "name": "n_significant",
+          "dtype": "int",
+          "description": "rows with posterior probability >=0.95 when available"
+        },
+        {
+          "id": "summary",
+          "name": "summary",
+          "dtype": "dict",
+          "description": "contrast and output summary"
+        },
+        {
+          "id": "out",
+          "name": "out",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_h5ad.value",
+      "to": "setup.h5ad"
+    },
+    {
+      "from": "setup.h5ad",
+      "to": "train.h5ad"
+    },
+    {
+      "from": "train.h5ad",
+      "to": "de.h5ad"
+    },
+    {
+      "from": "train.model_dir",
+      "to": "de.model_dir"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

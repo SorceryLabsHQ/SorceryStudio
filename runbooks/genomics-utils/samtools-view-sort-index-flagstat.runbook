@@ -1,0 +1,414 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a2499a6b14ebea02",
+  "name": "samtools-view-sort-index-flagstat",
+  "meta": {
+    "created": "2026-12-06T04:26:26.452Z",
+    "modified": "2026-12-06T04:26:26.452Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Conda env id shared by all genomics-utils bash nodes (intentional shared control)",
+      "id": "env",
+      "params": {
+        "value": "genomics-biostudio"
+      },
+      "ref": "sys:data:string",
+      "title": "genomics-biostudio",
+      "kind": "tool",
+      "label": "genomics-biostudio",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input aligned BAM for the chromosome extraction chain",
+      "id": "bam_in",
+      "params": {
+        "value": "~/workspace/data/chipseq-dataset/inputs/bams/chip_treat_rep1.bam"
+      },
+      "ref": "sys:data:string",
+      "title": "chip_treat_rep1.bam",
+      "kind": "tool",
+      "label": "chip_treat_rep1.bam",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Extract chromosome-specific reads at MAPQ 20",
+      "id": "view",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"input.bam\"\nOUTPUT=\"filtered.bam\"\nMAPQ=\"0\"\nFLAGS_REQUIRE=\"\"\nFLAGS_EXCLUDE=\"\"\nREGION=\"\"\nTHREADS=\"4\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nargs=(-@ \"$THREADS\")\n[ \"$MAPQ\" != \"0\" ] && args+=(-q \"$MAPQ\")\n[ -n \"$FLAGS_REQUIRE\" ] && args+=(-f \"$FLAGS_REQUIRE\")\n[ -n \"$FLAGS_EXCLUDE\" ] && args+=(-F \"$FLAGS_EXCLUDE\")\n[[ \"$OUTPUT\" == *.bam ]] && args+=(-b)\n[[ \"$OUTPUT\" == *.sam ]] && args+=(-h)\n[[ \"$OUTPUT\" == *.cram ]] && args+=(-C)\n\nif [ -n \"$REGION\" ]; then\n    samtools view \"${args[@]}\" -o \"$OUTPUT\" \"$INPUT\" \"$REGION\"\nelse\n    samtools view \"${args[@]}\" -o \"$OUTPUT\" \"$INPUT\"\nfi\ncount=$(samtools view -c \"$OUTPUT\" 2>/dev/null || wc -l < \"$OUTPUT\")\necho \"Wrote $count alignments -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ output_file=$OUTPUT\"\necho \"__BASH_OUTPUT__ alignment_count=$count\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "samtools_view_filter_bam",
+        "FLAGS_EXCLUDE": 1804,
+        "MAPQ": 20,
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1053/chr_subset.bam",
+        "REGION": "chr1",
+        "THREADS": 2
+      },
+      "ref": "custom:samtools_view_filter_bam",
+      "title": "samtools: View / Filter BAM",
+      "kind": "script",
+      "label": "samtools: View / Filter BAM",
+      "origin": "custom:samtools_view_filter_bam",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "file",
+          "description": "Input SAM/BAM",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output file (extension sets format)",
+          "role": "sink"
+        },
+        {
+          "id": "MAPQ",
+          "name": "MAPQ",
+          "dtype": "int",
+          "description": "Minimum mapping quality (-q)",
+          "role": "param"
+        },
+        {
+          "id": "FLAGS_REQUIRE",
+          "name": "FLAGS_REQUIRE",
+          "dtype": "any",
+          "description": "Keep reads with ALL these flags (-f), e.g. 2",
+          "role": "data"
+        },
+        {
+          "id": "FLAGS_EXCLUDE",
+          "name": "FLAGS_EXCLUDE",
+          "dtype": "any",
+          "description": "Drop reads with ANY of these flags (-F), e.g. 4",
+          "role": "data"
+        },
+        {
+          "id": "REGION",
+          "name": "REGION",
+          "dtype": "any",
+          "description": "Region e.g. chr1:1000-5000 (needs index) or leave empty",
+          "role": "data"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_file",
+          "name": "output_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "alignment_count",
+          "name": "alignment_count",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Coordinate-sort the chromosome subset",
+      "id": "sort",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"input.bam\"\nOUTPUT=\"sorted.bam\"\nSORT_ORDER=\"coordinate\"\nINDEX=\"true\"\nTHREADS=\"4\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nif [ \"$SORT_ORDER\" = \"queryname\" ]; then\n    samtools sort -n -@ \"$THREADS\" -o \"$OUTPUT\" \"$INPUT\"\nelse\n    samtools sort -@ \"$THREADS\" -o \"$OUTPUT\" \"$INPUT\"\nfi\nif [ \"$INDEX\" = \"true\" ] && [ \"$SORT_ORDER\" = \"coordinate\" ]; then\n    samtools index \"$OUTPUT\"\nfi\necho \"Sorted -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ output_bam=$OUTPUT\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "samtools_sort_bam_sam",
+        "INDEX": 0,
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1053/chr_subset_sorted.bam",
+        "SORT_ORDER": "coordinate",
+        "THREADS": 2
+      },
+      "ref": "custom:samtools_sort_bam_sam",
+      "title": "samtools: Sort BAM/SAM",
+      "kind": "script",
+      "label": "samtools: Sort BAM/SAM",
+      "origin": "custom:samtools_sort_bam_sam",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "file",
+          "description": "Input SAM/BAM/CRAM",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output BAM",
+          "role": "sink"
+        },
+        {
+          "id": "SORT_ORDER",
+          "name": "SORT_ORDER",
+          "dtype": "any",
+          "description": "coordinate | queryname",
+          "role": "data"
+        },
+        {
+          "id": "INDEX",
+          "name": "INDEX",
+          "dtype": "int",
+          "description": "Index the output BAM",
+          "role": "param"
+        },
+        {
+          "id": "THREADS",
+          "name": "THREADS",
+          "dtype": "int",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_bam",
+          "name": "output_bam",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Index the sorted chromosome subset",
+      "id": "index",
+      "ref": "custom:samtools_index_bam",
+      "title": "samtools: Index BAM",
+      "kind": "script",
+      "label": "samtools: Index BAM",
+      "origin": "custom:samtools_index_bam",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "file",
+          "description": "Coordinate-sorted BAM",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "index_file",
+          "name": "index_file",
+          "dtype": "file",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"sorted.bam\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nsamtools index \"$INPUT\"\necho \"Indexed $INPUT\"\n\necho \"__BASH_OUTPUT__ index_file=${INPUT}.bai\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "samtools_index_bam"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Alignment summary statistics for the chromosome subset",
+      "id": "flagstat",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables\nCONDA_ENV=\"genomics-biostudio\"\nINPUT=\"input.bam\"\nOUTPUT=\"flagstat.txt\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\nfi\n\nsamtools flagstat -@ 4 \"$INPUT\" > \"$OUTPUT\"\ntotal=$(head -1 \"$OUTPUT\" | cut -d' ' -f1)\nmapped=$(grep \" mapped (\" \"$OUTPUT\" | head -1 | cut -d' ' -f1)\necho \"flagstat: total=$total mapped=$mapped -> $OUTPUT\"\n\necho \"__BASH_OUTPUT__ report=$OUTPUT\"\necho \"__BASH_OUTPUT__ total_reads=$total\"\necho \"__BASH_OUTPUT__ mapped_reads=$mapped\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "samtools_flagstat",
+        "OUTPUT": "~/workspace/data/genomics-utils-results/gu-s1053/flagstat.txt"
+      },
+      "ref": "custom:samtools_flagstat",
+      "title": "samtools: Flagstat",
+      "kind": "script",
+      "label": "samtools: Flagstat",
+      "origin": "custom:samtools_flagstat",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "INPUT",
+          "name": "INPUT",
+          "dtype": "file",
+          "description": "Input BAM",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT",
+          "name": "OUTPUT",
+          "dtype": "file",
+          "description": "Output report",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "mapped_reads",
+          "name": "mapped_reads",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 164
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "env.value",
+      "to": "view.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "sort.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "index.CONDA_ENV"
+    },
+    {
+      "from": "env.value",
+      "to": "flagstat.CONDA_ENV"
+    },
+    {
+      "from": "bam_in.value",
+      "to": "view.INPUT"
+    },
+    {
+      "from": "view.output_file",
+      "to": "sort.INPUT"
+    },
+    {
+      "from": "sort.output_bam",
+      "to": "index.INPUT"
+    },
+    {
+      "from": "sort.output_bam",
+      "to": "flagstat.INPUT"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

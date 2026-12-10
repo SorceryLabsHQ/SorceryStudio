@@ -1,0 +1,813 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249cf39d97ce1cc",
+  "name": "mrna-display-enrich-boltz",
+  "meta": {
+    "created": "2026-12-06T05:24:07.257Z",
+    "modified": "2026-12-06T05:24:07.257Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: selected round-3 R1 reads (mRNA display NGS)",
+      "id": "in_r1_sel",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round3_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round3_R1.fastq",
+      "kind": "tool",
+      "label": "round3_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: selected round-3 R2 reads",
+      "id": "in_r2_sel",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round3_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round3_R2.fastq",
+      "kind": "tool",
+      "label": "round3_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: reference round-0 R1 reads (pre-selection library)",
+      "id": "in_r1_ref",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round0_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round0_R1.fastq",
+      "kind": "tool",
+      "label": "round0_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: reference round-0 R2 reads",
+      "id": "in_r2_ref",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round0_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round0_R2.fastq",
+      "kind": "tool",
+      "label": "round0_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "Extract and translate the coding region from the selected-round reads",
+      "id": "fastq_sel",
+      "params": {
+        "code": "def fastq_to_peptide_counts(r1_path=\"\", r2_path=\"\", expected_coding_len=108, start_site=\"CATATG\", stop_site=\"TCTAGA\", min_peptide_len=5, max_reads=0, output_path=\"\"):\n    import os, gzip, json\n    from collections import Counter\n\n    CODON_TABLE = {\n        'TTT': 'F', 'TTC': 'F', 'TTA': 'L', 'TTG': 'L', 'CTT': 'L', 'CTC': 'L', 'CTA': 'L', 'CTG': 'L',\n        'ATT': 'I', 'ATC': 'I', 'ATA': 'I', 'ATG': 'M', 'GTT': 'V', 'GTC': 'V', 'GTA': 'V', 'GTG': 'V',\n        'TCT': 'S', 'TCC': 'S', 'TCA': 'S', 'TCG': 'S', 'CCT': 'P', 'CCC': 'P', 'CCA': 'P', 'CCG': 'P',\n        'ACT': 'T', 'ACC': 'T', 'ACA': 'T', 'ACG': 'T', 'GCT': 'A', 'GCC': 'A', 'GCA': 'A', 'GCG': 'A',\n        'TAT': 'Y', 'TAC': 'Y', 'TAA': '*', 'TAG': '*', 'CAT': 'H', 'CAC': 'H', 'CAA': 'Q', 'CAG': 'Q',\n        'AAT': 'N', 'AAC': 'N', 'AAA': 'K', 'AAG': 'K', 'GAT': 'D', 'GAC': 'D', 'GAA': 'E', 'GAG': 'E',\n        'TGT': 'C', 'TGC': 'C', 'TGA': '*', 'TGG': 'W', 'CGT': 'R', 'CGC': 'R', 'CGA': 'R', 'CGG': 'R',\n        'AGT': 'S', 'AGC': 'S', 'AGA': 'R', 'AGG': 'R', 'GGT': 'G', 'GGC': 'G', 'GGA': 'G', 'GGG': 'G',\n    }\n\n    if not r1_path or not os.path.isfile(r1_path):\n        raise ValueError(f\"R1 FASTQ not found: {r1_path}\")\n\n    def _open(path):\n        return gzip.open(path, \"rt\") if path.endswith(\".gz\") else open(path)\n\n    def _extract_coding(seq, ndei, xbai, expected_len):\n        s = seq.upper()\n        ndei_pos = s.find(ndei)\n        if ndei_pos == -1:\n            for start in range(min(3, max(0, len(s) - len(ndei) + 1))):\n                mm = sum(1 for i in range(len(ndei)) if s[start + i] != ndei[i])\n                if mm <= 1:\n                    ndei_pos = start\n                    break\n        coding_start = (ndei_pos + len(ndei)) if ndei_pos != -1 else 0\n        expected_xbai = coding_start + expected_len\n        xbai_pos = s.find(xbai, coding_start)\n        if xbai_pos != -1 and abs(xbai_pos - expected_xbai) <= 10:\n            coding = s[coding_start:xbai_pos]\n        else:\n            coding = s[coding_start:min(coding_start + expected_len, len(s))]\n        if len(coding) % 3:\n            coding = coding[:len(coding) - (len(coding) % 3)]\n        return coding\n\n    counts = Counter()\n    total_reads = 0\n    num_translated = 0\n    with _open(r1_path) as f:\n        while True:\n            header = f.readline()\n            if not header:\n                break\n            seq = f.readline().strip()\n            f.readline()\n            f.readline()\n            if not seq:\n                continue\n            total_reads += 1\n            if max_reads and total_reads > max_reads:\n                total_reads -= 1\n                break\n            coding = _extract_coding(seq, start_site.upper(), stop_site.upper(), int(expected_coding_len))\n            if not coding:\n                continue\n            peptide = []\n            valid = True\n            for i in range(0, len(coding) - 2, 3):\n                aa = CODON_TABLE.get(coding[i:i+3], \"X\")\n                if aa == \"*\":\n                    valid = False\n                    break\n                peptide.append(aa)\n            if not valid or len(peptide) < int(min_peptide_len):\n                continue\n            counts[(\"\".join(peptide), coding)] += 1\n            num_translated += 1\n\n    records = [{\"peptide\": p, \"dna\": d, \"count\": c}\n               for (p, d), c in sorted(counts.items(), key=lambda kv: -kv[1])]\n    top_records = records[:1000]\n\n    tsv_path = \"\"\n    if output_path:\n        d = os.path.dirname(output_path)\n        if d:\n            os.makedirs(d, exist_ok=True)\n        with open(output_path, \"w\") as f:\n            f.write(\"peptide\\tdna\\tcount\\n\")\n            for r in records:\n                f.write(f\"{r['peptide']}\\t{r['dna']}\\t{r['count']}\\n\")\n        tsv_path = output_path\n\n    result = {\n        \"counts\": top_records,\n        \"num_unique_peptides\": len(records),\n        \"total_reads\": total_reads,\n        \"num_translated\": num_translated,\n        \"translation_rate\": round(num_translated / total_reads, 4) if total_reads else 0.0,\n        \"tsv_path\": tsv_path,\n        \"truncated_to\": len(top_records),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "fastq_to_peptide_counts",
+        "expected_coding_len": 30,
+        "output_path": "~/workspace/data/peptide-results/pp-s0235/selected_counts.tsv"
+      },
+      "ref": "custom:node_05268cc9",
+      "title": "mRNA Display: FASTQ to Peptide Counts (selected)",
+      "kind": "script",
+      "label": "mRNA Display: FASTQ to Peptide Counts (selected)",
+      "origin": "custom:node_05268cc9",
+      "language": "python",
+      "in": [
+        {
+          "id": "r1_path",
+          "name": "r1_path",
+          "dtype": "file",
+          "description": "data/round1_R1.fastq.gz \u2014 R1 FASTQ (.fastq/.fastq.gz) containing the coding region",
+          "role": "data"
+        },
+        {
+          "id": "r2_path",
+          "name": "r2_path",
+          "dtype": "file",
+          "description": "data/round1_R2.fastq.gz \u2014 optional R2 FASTQ (coding region is read from R1)",
+          "role": "data"
+        },
+        {
+          "id": "expected_coding_len",
+          "name": "expected_coding_len",
+          "dtype": "int",
+          "description": "108 \u2014 expected coding nt between sites (108 = 36 residues; used when XbaI is missing)",
+          "role": "param"
+        },
+        {
+          "id": "start_site",
+          "name": "start_site",
+          "dtype": "string",
+          "description": "CATATG \u2014 NdeI start site (fuzzy-matched, <=1 mismatch at read start)",
+          "role": "param"
+        },
+        {
+          "id": "stop_site",
+          "name": "stop_site",
+          "dtype": "string",
+          "description": "TCTAGA \u2014 XbaI stop site (trusted only near the expected position)",
+          "role": "param"
+        },
+        {
+          "id": "min_peptide_len",
+          "name": "min_peptide_len",
+          "dtype": "int",
+          "description": "5 \u2014 minimum peptide length in residues",
+          "role": "param"
+        },
+        {
+          "id": "max_reads",
+          "name": "max_reads",
+          "dtype": "int",
+          "description": "0 \u2014 stop after this many reads (0 = all)",
+          "role": "param"
+        },
+        {
+          "id": "output_path",
+          "name": "output_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 optional full TSV (returned counts list is capped at 1000)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "list",
+          "description": "[{\"peptide\": \"ACDEKV\", \"dna\": \"GCT...\", \"count\": 20}] \u2014 top records by count"
+        },
+        {
+          "id": "num_unique_peptides",
+          "name": "num_unique_peptides",
+          "dtype": "int",
+          "description": "15423 \u2014 unique (peptide, DNA) pairs found"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "1000000 \u2014 reads processed from the FASTQ"
+        },
+        {
+          "id": "num_translated",
+          "name": "num_translated",
+          "dtype": "int",
+          "description": "812345 \u2014 reads that produced a valid peptide"
+        },
+        {
+          "id": "translation_rate",
+          "name": "translation_rate",
+          "dtype": "float",
+          "description": "0.8123 \u2014 fraction of reads translated"
+        },
+        {
+          "id": "tsv_path",
+          "name": "tsv_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 full TSV written (empty when output_path is empty)"
+        },
+        {
+          "id": "truncated_to",
+          "name": "truncated_to",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "coding",
+          "name": "coding",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Extract and translate the coding region from the reference-round reads",
+      "id": "fastq_ref",
+      "params": {
+        "code": "def fastq_to_peptide_counts(r1_path=\"\", r2_path=\"\", expected_coding_len=108, start_site=\"CATATG\", stop_site=\"TCTAGA\", min_peptide_len=5, max_reads=0, output_path=\"\"):\n    import os, gzip, json\n    from collections import Counter\n\n    CODON_TABLE = {\n        'TTT': 'F', 'TTC': 'F', 'TTA': 'L', 'TTG': 'L', 'CTT': 'L', 'CTC': 'L', 'CTA': 'L', 'CTG': 'L',\n        'ATT': 'I', 'ATC': 'I', 'ATA': 'I', 'ATG': 'M', 'GTT': 'V', 'GTC': 'V', 'GTA': 'V', 'GTG': 'V',\n        'TCT': 'S', 'TCC': 'S', 'TCA': 'S', 'TCG': 'S', 'CCT': 'P', 'CCC': 'P', 'CCA': 'P', 'CCG': 'P',\n        'ACT': 'T', 'ACC': 'T', 'ACA': 'T', 'ACG': 'T', 'GCT': 'A', 'GCC': 'A', 'GCA': 'A', 'GCG': 'A',\n        'TAT': 'Y', 'TAC': 'Y', 'TAA': '*', 'TAG': '*', 'CAT': 'H', 'CAC': 'H', 'CAA': 'Q', 'CAG': 'Q',\n        'AAT': 'N', 'AAC': 'N', 'AAA': 'K', 'AAG': 'K', 'GAT': 'D', 'GAC': 'D', 'GAA': 'E', 'GAG': 'E',\n        'TGT': 'C', 'TGC': 'C', 'TGA': '*', 'TGG': 'W', 'CGT': 'R', 'CGC': 'R', 'CGA': 'R', 'CGG': 'R',\n        'AGT': 'S', 'AGC': 'S', 'AGA': 'R', 'AGG': 'R', 'GGT': 'G', 'GGC': 'G', 'GGA': 'G', 'GGG': 'G',\n    }\n\n    if not r1_path or not os.path.isfile(r1_path):\n        raise ValueError(f\"R1 FASTQ not found: {r1_path}\")\n\n    def _open(path):\n        return gzip.open(path, \"rt\") if path.endswith(\".gz\") else open(path)\n\n    def _extract_coding(seq, ndei, xbai, expected_len):\n        s = seq.upper()\n        ndei_pos = s.find(ndei)\n        if ndei_pos == -1:\n            for start in range(min(3, max(0, len(s) - len(ndei) + 1))):\n                mm = sum(1 for i in range(len(ndei)) if s[start + i] != ndei[i])\n                if mm <= 1:\n                    ndei_pos = start\n                    break\n        coding_start = (ndei_pos + len(ndei)) if ndei_pos != -1 else 0\n        expected_xbai = coding_start + expected_len\n        xbai_pos = s.find(xbai, coding_start)\n        if xbai_pos != -1 and abs(xbai_pos - expected_xbai) <= 10:\n            coding = s[coding_start:xbai_pos]\n        else:\n            coding = s[coding_start:min(coding_start + expected_len, len(s))]\n        if len(coding) % 3:\n            coding = coding[:len(coding) - (len(coding) % 3)]\n        return coding\n\n    counts = Counter()\n    total_reads = 0\n    num_translated = 0\n    with _open(r1_path) as f:\n        while True:\n            header = f.readline()\n            if not header:\n                break\n            seq = f.readline().strip()\n            f.readline()\n            f.readline()\n            if not seq:\n                continue\n            total_reads += 1\n            if max_reads and total_reads > max_reads:\n                total_reads -= 1\n                break\n            coding = _extract_coding(seq, start_site.upper(), stop_site.upper(), int(expected_coding_len))\n            if not coding:\n                continue\n            peptide = []\n            valid = True\n            for i in range(0, len(coding) - 2, 3):\n                aa = CODON_TABLE.get(coding[i:i+3], \"X\")\n                if aa == \"*\":\n                    valid = False\n                    break\n                peptide.append(aa)\n            if not valid or len(peptide) < int(min_peptide_len):\n                continue\n            counts[(\"\".join(peptide), coding)] += 1\n            num_translated += 1\n\n    records = [{\"peptide\": p, \"dna\": d, \"count\": c}\n               for (p, d), c in sorted(counts.items(), key=lambda kv: -kv[1])]\n    top_records = records[:1000]\n\n    tsv_path = \"\"\n    if output_path:\n        d = os.path.dirname(output_path)\n        if d:\n            os.makedirs(d, exist_ok=True)\n        with open(output_path, \"w\") as f:\n            f.write(\"peptide\\tdna\\tcount\\n\")\n            for r in records:\n                f.write(f\"{r['peptide']}\\t{r['dna']}\\t{r['count']}\\n\")\n        tsv_path = output_path\n\n    result = {\n        \"counts\": top_records,\n        \"num_unique_peptides\": len(records),\n        \"total_reads\": total_reads,\n        \"num_translated\": num_translated,\n        \"translation_rate\": round(num_translated / total_reads, 4) if total_reads else 0.0,\n        \"tsv_path\": tsv_path,\n        \"truncated_to\": len(top_records),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "fastq_to_peptide_counts",
+        "expected_coding_len": 30,
+        "output_path": "~/workspace/data/peptide-results/pp-s0235/reference_counts.tsv"
+      },
+      "ref": "custom:node_05268cc9",
+      "title": "mRNA Display: FASTQ to Peptide Counts (reference)",
+      "kind": "script",
+      "label": "mRNA Display: FASTQ to Peptide Counts (reference)",
+      "origin": "custom:node_05268cc9",
+      "language": "python",
+      "in": [
+        {
+          "id": "r1_path",
+          "name": "r1_path",
+          "dtype": "file",
+          "description": "data/round1_R1.fastq.gz \u2014 R1 FASTQ (.fastq/.fastq.gz) containing the coding region",
+          "role": "data"
+        },
+        {
+          "id": "r2_path",
+          "name": "r2_path",
+          "dtype": "file",
+          "description": "data/round1_R2.fastq.gz \u2014 optional R2 FASTQ (coding region is read from R1)",
+          "role": "data"
+        },
+        {
+          "id": "expected_coding_len",
+          "name": "expected_coding_len",
+          "dtype": "int",
+          "description": "108 \u2014 expected coding nt between sites (108 = 36 residues; used when XbaI is missing)",
+          "role": "param"
+        },
+        {
+          "id": "start_site",
+          "name": "start_site",
+          "dtype": "string",
+          "description": "CATATG \u2014 NdeI start site (fuzzy-matched, <=1 mismatch at read start)",
+          "role": "param"
+        },
+        {
+          "id": "stop_site",
+          "name": "stop_site",
+          "dtype": "string",
+          "description": "TCTAGA \u2014 XbaI stop site (trusted only near the expected position)",
+          "role": "param"
+        },
+        {
+          "id": "min_peptide_len",
+          "name": "min_peptide_len",
+          "dtype": "int",
+          "description": "5 \u2014 minimum peptide length in residues",
+          "role": "param"
+        },
+        {
+          "id": "max_reads",
+          "name": "max_reads",
+          "dtype": "int",
+          "description": "0 \u2014 stop after this many reads (0 = all)",
+          "role": "param"
+        },
+        {
+          "id": "output_path",
+          "name": "output_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 optional full TSV (returned counts list is capped at 1000)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "list",
+          "description": "[{\"peptide\": \"ACDEKV\", \"dna\": \"GCT...\", \"count\": 20}] \u2014 top records by count"
+        },
+        {
+          "id": "num_unique_peptides",
+          "name": "num_unique_peptides",
+          "dtype": "int",
+          "description": "15423 \u2014 unique (peptide, DNA) pairs found"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "1000000 \u2014 reads processed from the FASTQ"
+        },
+        {
+          "id": "num_translated",
+          "name": "num_translated",
+          "dtype": "int",
+          "description": "812345 \u2014 reads that produced a valid peptide"
+        },
+        {
+          "id": "translation_rate",
+          "name": "translation_rate",
+          "dtype": "float",
+          "description": "0.8123 \u2014 fraction of reads translated"
+        },
+        {
+          "id": "tsv_path",
+          "name": "tsv_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 full TSV written (empty when output_path is empty)"
+        },
+        {
+          "id": "truncated_to",
+          "name": "truncated_to",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "coding",
+          "name": "coding",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 346
+      }
+    },
+    {
+      "desc": "Enrichment statistics of selected vs reference peptide counts",
+      "id": "enrich",
+      "params": {
+        "code": "def peptide_enrichment(selected_counts={}, reference_counts={}, pseudocount=1.0, fdr_threshold=0.05, log2fc_threshold=1.0, top_n=50):\n    import math\n    from collections import Counter\n\n    def _to_counter(x):\n        if isinstance(x, dict):\n            return Counter({str(k): int(v) for k, v in x.items()})\n        c = Counter()\n        for rec in x or []:\n            if isinstance(rec, dict):\n                c[str(rec.get(\"peptide\", rec.get(\"sequence\", \"\")))] += int(rec.get(\"count\", 0))\n        return c\n\n    sel = _to_counter(selected_counts)\n    ref = _to_counter(reference_counts)\n    sel_total = sum(sel.values())\n    ref_total = sum(ref.values())\n    if sel_total == 0 or ref_total == 0:\n        raise ValueError(\"both selected and reference counts must be non-empty\")\n\n    def _fisher(a, b, c, d):\n        try:\n            from scipy.stats import fisher_exact\n            return float(fisher_exact([[a, b], [c, d]], alternative=\"two-sided\")[1])\n        except ImportError:\n            def _lfact(n):\n                return math.lgamma(n + 1)\n            row1, row2, col1 = a + b, c + d, a + c\n            p = 0.0\n            for x in range(max(0, col1 - row2), min(row1, col1) + 1):\n                y = col1 - x\n                p_num = _lfact(row1) + _lfact(row2) + _lfact(col1) + _lfact(row1 + row2 - col1)\n                p_den = _lfact(x) + _lfact(y) + _lfact(row1 - x) + _lfact(row2 - y)\n                p += math.exp(p_num - p_den)\n            return min(1.0, p)\n\n    peptides = sorted(set(sel) | set(ref))\n    rows = []\n    pvalues = []\n    for pep in peptides:\n        s = sel.get(pep, 0)\n        r = ref.get(pep, 0)\n        log2enr = math.log2((s + pseudocount) * ref_total / ((r + pseudocount) * sel_total))\n        pval = _fisher(s, r, sel_total - s, ref_total - r)\n        pvalues.append(pval)\n        rows.append({\n            \"peptide\": pep,\n            \"sel_count\": s,\n            \"ref_count\": r,\n            \"sel_freq\": round(s / sel_total, 8),\n            \"ref_freq\": round(r / ref_total, 8),\n            \"log2enr\": round(log2enr, 4),\n            \"p_value\": pval,\n        })\n\n    n = len(pvalues)\n    indexed = sorted(enumerate(pvalues), key=lambda x: x[1])\n    adjusted = [0.0] * n\n    prev = 1.0\n    for i in range(n - 1, -1, -1):\n        orig_idx, pval = indexed[i]\n        bh = min(pval * n / (i + 1), prev, 1.0)\n        adjusted[orig_idx] = bh\n        prev = bh\n    for row, fdr in zip(rows, adjusted):\n        row[\"fdr\"] = fdr\n        is_sig = fdr < float(fdr_threshold)\n        is_enriched = row[\"log2enr\"] >= float(log2fc_threshold)\n        if is_sig and is_enriched:\n            row[\"confidence\"] = \"high\" if row[\"log2enr\"] >= 2 * float(log2fc_threshold) else \"medium\"\n        elif is_enriched:\n            row[\"confidence\"] = \"low\"\n        else:\n            row[\"confidence\"] = \"none\"\n\n    def _norm(vals):\n        if not vals:\n            return []\n        lo, hi = min(vals), max(vals)\n        rng = hi - lo\n        return [(v - lo) / rng if rng else 0.0 for v in vals]\n\n    hits = [r for r in rows if r[\"confidence\"] != \"none\"]\n    if hits:\n        enr_n = _norm([h[\"log2enr\"] for h in hits])\n        sig_n = _norm([1.0 - h[\"fdr\"] for h in hits])\n        ab_n = _norm([math.log1p(h[\"sel_count\"]) for h in hits])\n        for i, h in enumerate(hits):\n            h[\"hit_score\"] = round(0.45 * enr_n[i] + 0.30 * sig_n[i] + 0.25 * ab_n[i], 4)\n        hits.sort(key=lambda h: -h[\"hit_score\"])\n        for i, h in enumerate(hits):\n            h[\"final_rank\"] = i + 1\n        hits = hits[:int(top_n)]\n\n    conf_counts = {\"high\": 0, \"medium\": 0, \"low\": 0, \"none\": 0}\n    for r in rows:\n        conf_counts[r[\"confidence\"]] += 1\n\n    result = {\n        \"hits\": hits,\n        \"num_tested\": len(rows),\n        \"num_hits\": sum(1 for r in rows if r[\"confidence\"] != \"none\"),\n        \"confidence_counts\": conf_counts,\n        \"sel_total\": sel_total,\n        \"ref_total\": ref_total,\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "peptide_enrichment",
+        "log2fc_threshold": 1,
+        "pseudocount": 1,
+        "top_n": 5
+      },
+      "ref": "custom:node_0e1f6147",
+      "title": "mRNA Display: Peptide Enrichment",
+      "kind": "script",
+      "label": "mRNA Display: Peptide Enrichment",
+      "origin": "custom:node_0e1f6147",
+      "language": "python",
+      "in": [
+        {
+          "id": "selected_counts",
+          "name": "selected_counts",
+          "dtype": "dict",
+          "description": "{\"ACDEKV\": 500} \u2014 eluate counts: {peptide: count} or [{peptide, count}] records",
+          "role": "data"
+        },
+        {
+          "id": "reference_counts",
+          "name": "reference_counts",
+          "dtype": "dict",
+          "description": "{\"ACDEKV\": 10} \u2014 input/reference counts in the same format",
+          "role": "data"
+        },
+        {
+          "id": "pseudocount",
+          "name": "pseudocount",
+          "dtype": "float",
+          "description": "1.0 \u2014 pseudocount added before the log2 frequency ratio",
+          "role": "param"
+        },
+        {
+          "id": "fdr_threshold",
+          "name": "fdr_threshold",
+          "dtype": "float",
+          "description": "0.05 \u2014 Benjamini-Hochberg FDR cutoff for significant",
+          "role": "param"
+        },
+        {
+          "id": "log2fc_threshold",
+          "name": "log2fc_threshold",
+          "dtype": "float",
+          "description": "1.0 \u2014 minimum log2 enrichment for a hit (1.0 = 2-fold)",
+          "role": "param"
+        },
+        {
+          "id": "top_n",
+          "name": "top_n",
+          "dtype": "int",
+          "description": "50 \u2014 maximum hits in the ranked list",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "hits",
+          "name": "hits",
+          "dtype": "list",
+          "description": "[{\"peptide\": \"pep0\", \"fdr\": 2e-26, \"confidence\": \"high\"}] \u2014 ranked hits with counts, log2enr, p_value, fdr, confidence, hit_score, final_rank"
+        },
+        {
+          "id": "num_tested",
+          "name": "num_tested",
+          "dtype": "int",
+          "description": "50 \u2014 peptides tested"
+        },
+        {
+          "id": "num_hits",
+          "name": "num_hits",
+          "dtype": "int",
+          "description": "5 \u2014 peptides with confidence != none"
+        },
+        {
+          "id": "confidence_counts",
+          "name": "confidence_counts",
+          "dtype": "dict",
+          "description": "{\"high\": 5, \"medium\": 0} \u2014 confidence tallies"
+        },
+        {
+          "id": "sel_total",
+          "name": "sel_total",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "ref_total",
+          "name": "ref_total",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "c",
+          "name": "c",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Write one Boltz YAML per enriched hit (capped at 5 for CPU prediction)",
+      "id": "yamls",
+      "params": {
+        "code": "def peptides_to_boltz_yamls(peptides=[], output_dir=\"out/peptides/boltz_yaml\", cyclic=False, cyclic_bond_type=\"head_to_tail\", crosslink_residue1=1, crosslink_residue2=0, prefix=\"pep\", max_peptides=0):\n    import os, json\n\n    RESIDUE_DB = {\n    \"A\": {\n        \"name\": \"Alanine\",\n        \"residue_smiles\": \"NC(C)C(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": 1.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ALA\"\n    },\n    \"C\": {\n        \"name\": \"Cysteine\",\n        \"residue_smiles\": \"NC(CS)C(=O)\",\n        \"mw\": 103.0092,\n        \"gravy\": 2.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"CYS\",\n        \"side_chain_atom\": \"SG\"\n    },\n    \"D\": {\n        \"name\": \"Aspartic acid\",\n        \"residue_smiles\": \"NC(CC(=O)O)C(=O)\",\n        \"mw\": 115.0269,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASP\"\n    },\n    \"E\": {\n        \"name\": \"Glutamic acid\",\n        \"residue_smiles\": \"NC(CCC(=O)O)C(=O)\",\n        \"mw\": 129.0426,\n        \"gravy\": -3.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLU\"\n    },\n    \"F\": {\n        \"name\": \"Phenylalanine\",\n        \"residue_smiles\": \"NC(Cc1ccccc1)C(=O)\",\n        \"mw\": 147.0684,\n        \"gravy\": 2.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"PHE\"\n    },\n    \"G\": {\n        \"name\": \"Glycine\",\n        \"residue_smiles\": \"NCC(=O)\",\n        \"mw\": 57.0215,\n        \"gravy\": -0.4,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLY\"\n    },\n    \"H\": {\n        \"name\": \"Histidine\",\n        \"residue_smiles\": \"NC(Cc1cnc[nH]1)C(=O)\",\n        \"mw\": 137.0589,\n        \"gravy\": -3.2,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"HIS\"\n    },\n    \"I\": {\n        \"name\": \"Isoleucine\",\n        \"residue_smiles\": \"NC(C(CC)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 4.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"ILE\"\n    },\n    \"K\": {\n        \"name\": \"Lysine\",\n        \"residue_smiles\": \"NC(CCCCN)C(=O)\",\n        \"mw\": 128.095,\n        \"gravy\": -3.9,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"LYS\"\n    },\n    \"L\": {\n        \"name\": \"Leucine\",\n        \"residue_smiles\": \"NC(CC(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"LEU\"\n    },\n    \"M\": {\n        \"name\": \"Methionine\",\n        \"residue_smiles\": \"NC(CCSC)C(=O)\",\n        \"mw\": 131.0405,\n        \"gravy\": 1.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"MET\"\n    },\n    \"N\": {\n        \"name\": \"Asparagine\",\n        \"residue_smiles\": \"NC(CC(=O)N)C(=O)\",\n        \"mw\": 114.0429,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ASN\"\n    },\n    \"P\": {\n        \"name\": \"Proline\",\n        \"residue_smiles\": \"N1CCC(C1)C(=O)\",\n        \"mw\": 97.0528,\n        \"gravy\": -1.6,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"PRO\"\n    },\n    \"Q\": {\n        \"name\": \"Glutamine\",\n        \"residue_smiles\": \"NC(CCC(=O)N)C(=O)\",\n        \"mw\": 128.0586,\n        \"gravy\": -3.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"GLN\"\n    },\n    \"R\": {\n        \"name\": \"Arginine\",\n        \"residue_smiles\": \"NC(CCCNC(=N)N)C(=O)\",\n        \"mw\": 156.1011,\n        \"gravy\": -4.5,\n        \"n_charged\": 1,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"ARG\"\n    },\n    \"S\": {\n        \"name\": \"Serine\",\n        \"residue_smiles\": \"NC(CO)C(=O)\",\n        \"mw\": 87.032,\n        \"gravy\": -0.8,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SER\"\n    },\n    \"T\": {\n        \"name\": \"Threonine\",\n        \"residue_smiles\": \"NC(C(C)O)C(=O)\",\n        \"mw\": 101.0477,\n        \"gravy\": -0.7,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 1,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"THR\"\n    },\n    \"V\": {\n        \"name\": \"Valine\",\n        \"residue_smiles\": \"NC(C(C)C)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 4.2,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"VAL\"\n    },\n    \"W\": {\n        \"name\": \"Tryptophan\",\n        \"residue_smiles\": \"NC(Cc1c[nH]c2ccccc12)C(=O)\",\n        \"mw\": 186.0793,\n        \"gravy\": -0.9,\n        \"n_charged\": 0,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TRP\"\n    },\n    \"Y\": {\n        \"name\": \"Tyrosine\",\n        \"residue_smiles\": \"NC(Cc1ccc(O)cc1)C(=O)\",\n        \"mw\": 163.0633,\n        \"gravy\": -1.3,\n        \"n_charged\": 1,\n        \"n_aromatic\": 1,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TYR\"\n    },\n    \"B\": {\n        \"name\": \"Sarcosine (N-methylglycine)\",\n        \"parent_canonical\": \"G\",\n        \"residue_smiles\": \"N(C)CC(=O)\",\n        \"mw\": 71.0371,\n        \"gravy\": -0.5,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 0,\n        \"ccd_code\": \"SAR\"\n    },\n    \"J\": {\n        \"name\": \"tert-Butylglycine\",\n        \"parent_canonical\": \"A\",\n        \"residue_smiles\": \"NC(C(C)(C)C)C(=O)\",\n        \"mw\": 113.0841,\n        \"gravy\": 3.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"TBG\"\n    },\n    \"Z\": {\n        \"name\": \"Norvaline\",\n        \"parent_canonical\": \"V\",\n        \"residue_smiles\": \"NC(CCC)C(=O)\",\n        \"mw\": 99.0684,\n        \"gravy\": 2.0,\n        \"n_charged\": 0,\n        \"n_aromatic\": 0,\n        \"n_polar\": 0,\n        \"n_hydrophobic\": 1,\n        \"ccd_code\": \"NVA\"\n    }\n}\n\n    def _entries(peps):\n        out = []\n        if isinstance(peps, str):\n            try:\n                peps = json.loads(peps)\n            except Exception:\n                peps = [t.strip() for t in peps.replace(\",\", \"\\n\").splitlines() if t.strip()]\n        if isinstance(peps, dict):\n            peps = [{\"id\": k, \"sequence\": v} for k, v in peps.items()]\n        for it in peps or []:\n            if isinstance(it, str):\n                out.append((\"\", it))\n            elif isinstance(it, dict):\n                seq = it.get(\"sequence\") or it.get(\"peptide\") or \"\"\n                pid = it.get(\"id\") or it.get(\"peptide_id\") or it.get(\"name\") or \"\"\n                out.append((str(pid), str(seq)))\n        return out\n\n    entries = _entries(peptides)\n    if not entries:\n        raise ValueError(\"peptides is empty - pass a list of sequences or records with a 'sequence'/'peptide' field\")\n    if int(max_peptides) > 0:\n        entries = entries[:int(max_peptides)]\n\n    os.makedirs(output_dir, exist_ok=True)\n\n    yaml_paths = {}\n    skipped = []\n    seen_ids = set()\n    for idx, (pid, seq) in enumerate(entries, start=1):\n        sequence = (seq or \"\").strip().upper()\n        if not sequence:\n            skipped.append({\"index\": idx, \"id\": pid, \"reason\": \"empty sequence\"})\n            continue\n        safe = \"\".join(c if c.isalnum() or c in \"-_.\" else \"_\" for c in (pid or f\"{prefix}{idx}\")).strip(\"_\") or f\"{prefix}{idx}\"\n        base = safe\n        n = 2\n        while safe in seen_ids:\n            safe = f\"{base}_{n}\"\n            n += 1\n        seen_ids.add(safe)\n\n        parent_seq = []\n        modifications = []\n        for i, code in enumerate(sequence, start=1):\n            r = RESIDUE_DB.get(code)\n            if r is None:\n                parent_seq.append(\"X\")\n                continue\n            parent = r.get(\"parent_canonical\") or code\n            ccd = r.get(\"ccd_code\")\n            if parent != code and ccd:\n                modifications.append({\"position\": i, \"ccd\": ccd})\n                parent_seq.append(parent)\n            else:\n                parent_seq.append(code)\n        parent_sequence = \"\".join(parent_seq)\n\n        protein = {\"id\": \"A\", \"sequence\": parent_sequence, \"msa\": \"empty\"}\n        if modifications:\n            protein[\"modifications\"] = modifications\n        yaml_dict = {\"version\": 1, \"sequences\": [{\"protein\": protein}]}\n\n        constraints = []\n        if cyclic and len(sequence) >= 2:\n            if cyclic_bond_type == \"head_to_tail\":\n                constraints.append({\"bond\": {\n                    \"atom1\": [\"A\", 1, \"N\"],\n                    \"atom2\": [\"A\", len(sequence), \"C\"],\n                    \"bond_type\": \"covalent\",\n                }})\n            elif cyclic_bond_type == \"thioether\":\n                pos1 = int(crosslink_residue1) if crosslink_residue1 else 1\n                pos2 = int(crosslink_residue2) if crosslink_residue2 else len(sequence)\n                for p in (pos1, pos2):\n                    if not (1 <= p <= len(sequence)):\n                        raise ValueError(f\"{safe}: crosslink position {p} out of range 1..{len(sequence)}\")\n                    if RESIDUE_DB.get(sequence[p-1], {}).get(\"side_chain_atom\") not in (\"SG\", \"S\"):\n                        raise ValueError(f\"{safe}: residue {sequence[p-1]} at position {p} cannot form a thioether bond (needs Cys)\")\n                constraints.append({\"bond\": {\n                    \"atom1\": [\"A\", pos1, \"SG\"],\n                    \"atom2\": [\"A\", pos2, \"SG\"],\n                    \"bond_type\": \"covalent\",\n                }})\n            else:\n                raise ValueError(f\"Unknown cyclic_bond_type: {cyclic_bond_type} (use head_to_tail or thioether)\")\n        if constraints:\n            yaml_dict[\"constraints\"] = constraints\n\n        try:\n            import yaml as _yaml\n            yaml_text = _yaml.dump(yaml_dict, default_flow_style=False, sort_keys=False)\n        except ImportError:\n            yaml_text = json.dumps(yaml_dict, indent=2)\n\n        path = os.path.join(output_dir, f\"{safe}.yaml\")\n        with open(path, \"w\") as f:\n            f.write(yaml_text)\n        yaml_paths[safe] = path\n\n    result = {\n        \"yaml_dir\": os.path.abspath(output_dir),\n        \"yaml_paths\": yaml_paths,\n        \"num_yamls\": len(yaml_paths),\n        \"peptide_ids\": list(yaml_paths.keys()),\n        \"skipped\": skipped,\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n",
+        "function_name": "peptides_to_boltz_yamls",
+        "max_peptides": 5,
+        "output_dir": "~/workspace/data/peptide-results/pp-s0235/boltz_yaml",
+        "prefix": "pep"
+      },
+      "ref": "custom:node_9f3b7c2d",
+      "title": "Peptide: Sequences to Boltz YAMLs",
+      "kind": "script",
+      "label": "Peptide: Sequences to Boltz YAMLs",
+      "origin": "custom:node_9f3b7c2d",
+      "language": "python",
+      "in": [
+        {
+          "id": "peptides",
+          "name": "peptides",
+          "dtype": "list",
+          "description": "[\"ACDEK\", \"MKTGC\"] or {\"p1\": \"ACDEK\"} or hit records [{peptide, ...}] - peptides to write YAMLs for",
+          "role": "data"
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "string",
+          "description": "out/peptides/boltz_yaml - directory the {id}.yaml files are written into",
+          "role": "sink"
+        },
+        {
+          "id": "cyclic",
+          "name": "cyclic",
+          "dtype": "bool",
+          "description": "false - apply a cyclisation/crosslink covalent constraint to every peptide",
+          "role": "param"
+        },
+        {
+          "id": "cyclic_bond_type",
+          "name": "cyclic_bond_type",
+          "dtype": "string",
+          "description": "head_to_tail - head_to_tail | thioether (thioether bonds two Cys side-chain sulfurs)",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue1",
+          "name": "crosslink_residue1",
+          "dtype": "int",
+          "description": "1 - first crosslinked position, 1-based (thioether only; 0 = first residue)",
+          "role": "param"
+        },
+        {
+          "id": "crosslink_residue2",
+          "name": "crosslink_residue2",
+          "dtype": "int",
+          "description": "0 - second crosslinked position, 1-based (thioether only; 0 = last residue)",
+          "role": "param"
+        },
+        {
+          "id": "prefix",
+          "name": "prefix",
+          "dtype": "string",
+          "description": "pep - filename/id prefix used when a peptide has no id",
+          "role": "param"
+        },
+        {
+          "id": "max_peptides",
+          "name": "max_peptides",
+          "dtype": "int",
+          "description": "0 - cap the number of YAMLs written (0 = all)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "yaml_dir",
+          "name": "yaml_dir",
+          "dtype": "file",
+          "description": "/abs/out/peptides/boltz_yaml - directory of YAMLs; wire to 'Boltz: Predict' YAML_PATH"
+        },
+        {
+          "id": "yaml_paths",
+          "name": "yaml_paths",
+          "dtype": "dict",
+          "description": "{\"pep1\": \"out/.../pep1.yaml\"} - peptide id -> YAML file path"
+        },
+        {
+          "id": "num_yamls",
+          "name": "num_yamls",
+          "dtype": "int",
+          "description": "3 - number of YAML files written"
+        },
+        {
+          "id": "peptide_ids",
+          "name": "peptide_ids",
+          "dtype": "list",
+          "description": "[\"pep1\", \"hit1\"] - ids used for the written YAMLs"
+        },
+        {
+          "id": "skipped",
+          "name": "skipped",
+          "dtype": "list",
+          "description": "[] - entries skipped because their sequence was empty"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "out",
+          "name": "out",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Boltz-2 structure prediction of the top hits on CPU (weights cached locally)",
+      "id": "boltz",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-peptide-biostudio}\"\nYAML_PATH=\"out/peptides/boltz_yaml/peptide.yaml\"\nOUTPUT_DIR=\"out/peptides/structures\"\nBOLTZ_BIN=\"boltz\"\nCACHE_DIR=\"$HOME/.boltz\"\nMODEL=\"boltz2\"\nACCELERATOR=\"gpu\"\nDEVICES=1\nSAMPLING_STEPS=200\nRECYCLING_STEPS=3\nOUTPUT_FORMAT=\"mmcif\"\nOVERRIDE=\"false\"\nEXTRA_ARGS=\"\"\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\nif [ ! -e \"$YAML_PATH\" ]; then\n    echo \"ERROR: YAML input not found: $YAML_PATH\" >&2\n    exit 1\nfi\n\nif ! command -v \"$BOLTZ_BIN\" &>/dev/null; then\n    echo \"ERROR: boltz executable not found: $BOLTZ_BIN\" >&2\n    exit 1\nfi\n\nmkdir -p \"$OUTPUT_DIR\" \"$CACHE_DIR\"\n\n# Build the boltz predict command\npredict_args=(predict \"$YAML_PATH\"\n    --out_dir \"$OUTPUT_DIR\"\n    --cache \"$CACHE_DIR\"\n    --accelerator \"$ACCELERATOR\"\n    --devices \"$DEVICES\"\n    --sampling_steps \"$SAMPLING_STEPS\"\n    --recycling_steps \"$RECYCLING_STEPS\"\n    --model \"$MODEL\"\n    --output_format \"$OUTPUT_FORMAT\")\nif [ \"$OVERRIDE\" = \"true\" ]; then\n    predict_args+=(--override)\nfi\nif [ -n \"${EXTRA_ARGS:-}\" ]; then\n    # shellcheck disable=SC2206\n    predict_args+=($EXTRA_ARGS)\nfi\n\necho \"Running Boltz prediction (${MODEL}, ${ACCELERATOR}, ${SAMPLING_STEPS} steps)...\"\n\"$BOLTZ_BIN\" \"${predict_args[@]}\"\n\n# Collect predicted structure files\nstructure_files=$(find \"$OUTPUT_DIR\" -type f \\( -name \"*.cif\" -o -name \"*.pdb\" \\) 2>/dev/null || true)\nnum_structures=$(echo \"$structure_files\" | grep -c . || true)\nif [ \"$num_structures\" -eq 0 ]; then\n    echo \"ERROR: no structure files produced \u2014 check the Boltz log above\" >&2\n    exit 1\nfi\n\necho \"Predicted $num_structures structure(s):\"\necho \"$structure_files\" | sed 's/^/  /'\n\n# Output variables\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ num_structures=$num_structures\"\necho \"__BASH_OUTPUT__ status=completed\"\n",
+        "function_name": "boltz_predict_structure",
+        "ACCELERATOR": "cpu",
+        "BOLTZ_BIN": "~/envs/peptide-biostudio/bin/boltz",
+        "CACHE_DIR": "~/.boltz",
+        "CONDA_ENV": "~/envs/peptide-biostudio",
+        "DEVICES": 1,
+        "MODEL": "boltz2",
+        "OUTPUT_DIR": "~/workspace/data/peptide-results/pp-s0235/boltz_out"
+      },
+      "ref": "custom:node_dae5b55d",
+      "title": "Boltz: Predict Structure",
+      "kind": "script",
+      "label": "Boltz: Predict Structure",
+      "origin": "custom:node_dae5b55d",
+      "language": "bash",
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "peptide-biostudio \u2014 conda env with boltz installed",
+          "role": "data"
+        },
+        {
+          "id": "YAML_PATH",
+          "name": "YAML_PATH",
+          "dtype": "file",
+          "description": "out/peptides/boltz_yaml/peptide.yaml \u2014 single YAML or directory of YAMLs",
+          "role": "data"
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/peptides/structures \u2014 Boltz writes boltz_results_*/predictions/ under it",
+          "role": "sink"
+        },
+        {
+          "id": "BOLTZ_BIN",
+          "name": "BOLTZ_BIN",
+          "dtype": "any",
+          "description": "boltz \u2014 boltz executable path (full path if not on PATH)",
+          "role": "data"
+        },
+        {
+          "id": "CACHE_DIR",
+          "name": "CACHE_DIR",
+          "dtype": "file",
+          "description": "$HOME/.boltz \u2014 weights cache (populated by the Model Setup node)",
+          "role": "data"
+        },
+        {
+          "id": "MODEL",
+          "name": "MODEL",
+          "dtype": "any",
+          "description": "boltz2 \u2014 boltz1 | boltz2",
+          "role": "data"
+        },
+        {
+          "id": "ACCELERATOR",
+          "name": "ACCELERATOR",
+          "dtype": "any",
+          "description": "gpu \u2014 gpu | cpu | tpu",
+          "role": "data"
+        },
+        {
+          "id": "DEVICES",
+          "name": "DEVICES",
+          "dtype": "int",
+          "description": "1 \u2014 number of GPUs/accelerators",
+          "role": "param"
+        },
+        {
+          "id": "SAMPLING_STEPS",
+          "name": "SAMPLING_STEPS",
+          "dtype": "int",
+          "description": "200 \u2014 diffusion sampling steps (more = slower, higher quality)",
+          "role": "param"
+        },
+        {
+          "id": "RECYCLING_STEPS",
+          "name": "RECYCLING_STEPS",
+          "dtype": "int",
+          "description": "3 \u2014 structure recycling iterations",
+          "role": "param"
+        },
+        {
+          "id": "OUTPUT_FORMAT",
+          "name": "OUTPUT_FORMAT",
+          "dtype": "any",
+          "description": "mmcif \u2014 mmcif | pdb",
+          "role": "sink"
+        },
+        {
+          "id": "OVERRIDE",
+          "name": "OVERRIDE",
+          "dtype": "any",
+          "description": "false \u2014 true = overwrite existing predictions",
+          "role": "data"
+        },
+        {
+          "id": "EXTRA_ARGS",
+          "name": "EXTRA_ARGS",
+          "dtype": "any",
+          "description": "--full_logging \u2014 extra boltz predict CLI flags",
+          "role": "data"
+        }
+      ],
+      "out": [
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/peptides/structures \u2014 prediction output directory"
+        },
+        {
+          "id": "num_structures",
+          "name": "num_structures",
+          "dtype": "int",
+          "description": "5 \u2014 number of structure files produced"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed \u2014 prediction status"
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 1200,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_r1_sel.value",
+      "to": "fastq_sel.r1_path"
+    },
+    {
+      "from": "in_r2_sel.value",
+      "to": "fastq_sel.r2_path"
+    },
+    {
+      "from": "in_r1_ref.value",
+      "to": "fastq_ref.r1_path"
+    },
+    {
+      "from": "in_r2_ref.value",
+      "to": "fastq_ref.r2_path"
+    },
+    {
+      "from": "fastq_sel.counts",
+      "to": "enrich.selected_counts"
+    },
+    {
+      "from": "fastq_ref.counts",
+      "to": "enrich.reference_counts"
+    },
+    {
+      "from": "enrich.hits",
+      "to": "yamls.peptides"
+    },
+    {
+      "from": "yamls.yaml_dir",
+      "to": "boltz.YAML_PATH"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

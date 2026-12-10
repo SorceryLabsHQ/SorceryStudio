@@ -1,0 +1,538 @@
+{
+  "env": {
+    "python_env": "conda:rna-biostudio",
+    "python": "~/envs/rna-biostudio/bin/python"
+  },
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24a16af896533bb",
+  "name": "de-genes-pathway-interpretation",
+  "meta": {
+    "created": "2026-12-06T06:42:10.441Z",
+    "modified": "2026-12-06T15:01:01.571Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "counts",
+      "kind": "tool",
+      "ref": "sys:data:string",
+      "label": "counts_matrix.csv",
+      "params": {
+        "value": "~/workspace/data/cross-genomics-demo/counts_matrix.csv"
+      },
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      },
+      "desc": "Demo RNA-seq gene counts matrix (40 genes x 8 samples)",
+      "title": "counts_matrix.csv",
+      "language": "",
+      "type": "tool"
+    },
+    {
+      "id": "samples",
+      "kind": "tool",
+      "ref": "sys:data:string",
+      "label": "sample_info.csv",
+      "params": {
+        "value": "~/workspace/data/rnaseq-demo/sample_info.csv"
+      },
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      },
+      "desc": "Sample sheet: 4 control vs 4 treated groups",
+      "title": "sample_info.csv",
+      "language": "",
+      "type": "tool"
+    },
+    {
+      "id": "deseq2",
+      "kind": "script",
+      "ref": "custom:deseq2_differential_expression",
+      "label": "DESeq2 \u2014 Differential Expression",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nCOUNTS_MATRIX=\"out/processed/counts_matrix.csv\"\nSAMPLE_INFO=\"data/sample_info.csv\"\nOUTPUT_DIR=\"out/deseq2\"\nDESIGN=\"~ dexamethasone\"\nREF_COL=\"dexamethasone\"\nREF_LEVEL=\"untreated\"\nTREATED_LEVEL=\"treated\"\nALPHA=0.05\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\n# Derived variables (lowercase = not detected as input handles)\nresults_file=\"$OUTPUT_DIR/results.csv\"\nsig_file=\"$OUTPUT_DIR/significant_results.csv\"\n\necho \"Running DESeq2 differential expression (design: $DESIGN)...\"\nRscript - \"$COUNTS_MATRIX\" \"$SAMPLE_INFO\" \"$results_file\" \"$sig_file\" \"$DESIGN\" \"$REF_COL\" \"$REF_LEVEL\" \"$TREATED_LEVEL\" \"$ALPHA\" <<'RS'\nargs <- commandArgs(trailingOnly = TRUE)\nCOUNTS_MATRIX <- args[1]\nSAMPLE_INFO <- args[2]\nresults_file <- args[3]\nsig_file <- args[4]\nDESIGN <- args[5]\nREF_COL <- args[6]\nREF_LEVEL <- args[7]\nTREATED_LEVEL <- args[8]\nALPHA <- as.numeric(args[9])\n\nlibrary(DESeq2)\n\ncounts_data <- read.csv(COUNTS_MATRIX, row.names = 1, check.names = FALSE)\ncolData <- read.csv(SAMPLE_INFO, row.names = 1, check.names = FALSE)\n\ncommon <- intersect(colnames(counts_data), rownames(colData))\ncounts_data <- counts_data[, common, drop = FALSE]\ncolData <- colData[common, , drop = FALSE]\ncolData[[REF_COL]] <- relevel(factor(colData[[REF_COL]]), ref = REF_LEVEL)\n\ndds <- DESeqDataSetFromMatrix(countData = round(as.matrix(counts_data)),\n                              colData = colData,\n                              design = as.formula(DESIGN))\ndds <- DESeq(dds)\nres <- results(dds, contrast = c(REF_COL, TREATED_LEVEL, REF_LEVEL), alpha = ALPHA)\nres_df <- as.data.frame(res)\nres_df$gene <- rownames(res_df)\nres_sig <- res_df[which(res_df$padj < ALPHA), ]\n\nwrite.csv(res_df, file = results_file, row.names = FALSE)\nwrite.csv(res_sig, file = sig_file, row.names = FALSE)\ncat(\"DESeq2:\", nrow(res_df), \"total,\", nrow(res_sig), \"significant\\n\")\nRS\n\nif [ ! -s \"$results_file\" ]; then\n    echo \"ERROR: DESeq2 results file is empty! DESeq2 may have failed.\" >&2\n    exit 1\nfi\n\necho \"DESeq2 completed successfully\"\n\n# Output variables\necho \"__BASH_OUTPUT__ results_file=$results_file\"\necho \"__BASH_OUTPUT__ significant_file=$sig_file\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "deseq2_differential_expression",
+        "ALPHA": 0.05,
+        "CONDA_ENV": "conda:rna-biostudio",
+        "DESIGN": "~group",
+        "OUTPUT_DIR": "~/workspace/data/cross-genomics-results/t0858/deseq2",
+        "REF_COL": "group",
+        "REF_LEVEL": "control",
+        "TREATED_LEVEL": "treated"
+      },
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "COUNTS_MATRIX",
+          "name": "COUNTS_MATRIX",
+          "dtype": "file",
+          "description": "out/processed/counts_matrix.csv",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "SAMPLE_INFO",
+          "name": "SAMPLE_INFO",
+          "dtype": "file",
+          "description": "data/sample_info.csv",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/deseq2",
+          "role": "sink",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "DESIGN",
+          "name": "DESIGN",
+          "dtype": "any",
+          "description": "~ dexamethasone",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "REF_COL",
+          "name": "REF_COL",
+          "dtype": "any",
+          "description": "dexamethasone",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "REF_LEVEL",
+          "name": "REF_LEVEL",
+          "dtype": "any",
+          "description": "untreated",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "TREATED_LEVEL",
+          "name": "TREATED_LEVEL",
+          "dtype": "any",
+          "description": "treated",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "ALPHA",
+          "name": "ALPHA",
+          "dtype": "float",
+          "description": "0.05",
+          "role": "param",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "out": [
+        {
+          "id": "results_file",
+          "name": "results_file",
+          "dtype": "file",
+          "description": "out/deseq2/results.csv",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "significant_file",
+          "name": "significant_file",
+          "dtype": "file",
+          "description": "out/deseq2/significant_results.csv",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/deseq2",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      },
+      "desc": "Differential expression on demo counts, treated vs control",
+      "title": "DESeq2 \u2014 Differential Expression",
+      "origin": "custom:deseq2_differential_expression",
+      "language": "bash",
+      "type": "script",
+      "env": {
+        "python_env": "conda:rna-biostudio",
+        "python": "~/envs/rna-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "gseapy",
+      "kind": "script",
+      "ref": "custom:rna_seq_pathway_enrichment_gseapy",
+      "label": "RNA-seq: Pathway Enrichment (gseapy)",
+      "params": {
+        "code": "#!/bin/bash\nset -euo pipefail\n\n# Input variables (will become input handles)\nCONDA_ENV=\"${CONDA_ENV:-rna-biostudio}\"\nRESULTS_CSV=\"out/deseq2_viz/results.csv\"\nGMT_FILE=\"pathways.gmt\"\nGENE_COL=\"gene\"\nRANK_COL=\"log2FoldChange\"\nOUTPUT_DIR=\"out/rnaseq/enrichment\"\nPERMUTATIONS=1000\n\n# Activate conda environment\nif command -v conda &>/dev/null; then\n    set +u\n    eval \"$(conda shell.bash hook)\"\n    conda activate \"$CONDA_ENV\"\n    set -u\n    echo \"Activated conda env: $CONDA_ENV\"\nelse\n    echo \"Conda not found \u2014 running in current environment\"\nfi\n\n# Create output directory\nmkdir -p \"$OUTPUT_DIR\"\n\nif [ ! -f \"$GMT_FILE\" ]; then\n    echo \"ERROR: GMT gene-set file not found: $GMT_FILE\" >&2\n    echo \"Download MSigDB hallmarks \u2014 see RESOURCES.md.\" >&2\n    exit 1\nfi\n\npython3 - \"$RESULTS_CSV\" \"$GMT_FILE\" \"$GENE_COL\" \"$RANK_COL\" \"$OUTPUT_DIR\" \"$PERMUTATIONS\" <<'PY'\nimport sys, os\nimport pandas as pd\nimport gseapy as gp\nimport matplotlib\nmatplotlib.use(\"Agg\")\nimport matplotlib.pyplot as plt\n\nresults_csv, gmt, gene_col, rank_col, outdir, perms = sys.argv[1:7]\nres = pd.read_csv(results_csv)\nres = res.dropna(subset=[gene_col, rank_col])\nrnk = res[[gene_col, rank_col]].sort_values(rank_col, ascending=False)\nrnk_path = os.path.join(outdir, \"ranked_genes.rnk\")\nrnk.to_csv(rnk_path, sep=\"\\t\", index=False, header=False)\n\npre = gp.prerank(rnk=rnk_path, gene_sets=gmt, outdir=os.path.join(outdir, \"gseapy\"),\n                 permutation_num=int(perms), seed=42, min_size=3, max_size=2000,\n                 format=\"png\", no_plot=False)\ntbl = pre.res2d[[\"Term\", \"ES\", \"NES\", \"NOM p-val\", \"FDR q-val\"]]\ntbl = tbl.reindex(tbl.NES.abs().sort_values(ascending=False).index)\ntbl.to_csv(os.path.join(outdir, \"enrichment_results.csv\"), index=False)\n\ntop = tbl.head(20).iloc[::-1]\ncolors = [\"firebrick\" if n > 0 else \"steelblue\" for n in top.NES]\nplt.figure(figsize=(8, max(3, 0.35 * len(top))))\nplt.barh(top.Term, top.NES, color=colors)\nplt.xlabel(\"Normalized Enrichment Score\"); plt.title(\"GSEA (top |NES|)\")\nplt.tight_layout()\nplt.savefig(os.path.join(outdir, \"enrichment_nes.png\"), dpi=150)\nprint(f\"enrichment: {len(tbl)} sets tested\")\nPY\n\n# Output variables\necho \"__BASH_OUTPUT__ enrichment_csv=$OUTPUT_DIR/enrichment_results.csv\"\necho \"__BASH_OUTPUT__ nes_plot=$OUTPUT_DIR/enrichment_nes.png\"\necho \"__BASH_OUTPUT__ ranked_list=$OUTPUT_DIR/ranked_genes.rnk\"\necho \"__BASH_OUTPUT__ output_dir=$OUTPUT_DIR\"\necho \"__BASH_OUTPUT__ status=completed\"",
+        "function_name": "rna_seq_pathway_enrichment_gseapy",
+        "CONDA_ENV": "conda:rna-biostudio",
+        "GENE_COL": "gene",
+        "GMT_FILE": "~/workspace/data/rnaseq-demo/genes.gmt",
+        "OUTPUT_DIR": "~/workspace/data/cross-genomics-results/t0858/gseapy",
+        "PERMUTATIONS": 100,
+        "RANK_COL": "log2FoldChange"
+      },
+      "in": [
+        {
+          "id": "CONDA_ENV",
+          "name": "CONDA_ENV",
+          "dtype": "any",
+          "description": "rna-biostudio",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "RESULTS_CSV",
+          "name": "RESULTS_CSV",
+          "dtype": "file",
+          "description": "out/deseq2_viz/results.csv",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "GMT_FILE",
+          "name": "GMT_FILE",
+          "dtype": "file",
+          "description": "pathways.gmt (MSigDB format; see RESOURCES.md)",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "GENE_COL",
+          "name": "GENE_COL",
+          "dtype": "any",
+          "description": "gene",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "RANK_COL",
+          "name": "RANK_COL",
+          "dtype": "any",
+          "description": "log2FoldChange (or stat)",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "OUTPUT_DIR",
+          "name": "OUTPUT_DIR",
+          "dtype": "file",
+          "description": "out/rnaseq/enrichment",
+          "role": "sink",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "PERMUTATIONS",
+          "name": "PERMUTATIONS",
+          "dtype": "int",
+          "description": "1000",
+          "role": "param",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "out": [
+        {
+          "id": "enrichment_csv",
+          "name": "enrichment_csv",
+          "dtype": "any",
+          "description": "enrichment_results.csv (Term, ES, NES, p, FDR)",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "nes_plot",
+          "name": "nes_plot",
+          "dtype": "any",
+          "description": "NES barplot PNG (top |NES| sets)",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "ranked_list",
+          "name": "ranked_list",
+          "dtype": "list",
+          "description": "ranked .rnk used for GSEA",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "output_dir",
+          "name": "output_dir",
+          "dtype": "file",
+          "description": "out/rnaseq/enrichment",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "any",
+          "description": "completed",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "output_open": true,
+        "x": 624,
+        "y": -53
+      },
+      "desc": "GSEA-style pathway enrichment on DE ranking (gseapy)",
+      "title": "RNA-seq: Pathway Enrichment (gseapy)",
+      "origin": "custom:rna_seq_pathway_enrichment_gseapy",
+      "language": "bash",
+      "type": "script",
+      "env": {
+        "python_env": "conda:rna-biostudio",
+        "python": "~/envs/rna-biostudio/bin/python"
+      }
+    },
+    {
+      "id": "reactome",
+      "kind": "script",
+      "ref": "custom:node_9852152a",
+      "label": "Reactome \u2014 Analyze",
+      "params": {
+        "code": "def reactome_analyze(identifiers: list='', species='Homo sapiens'):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n    def _as_list(v):\n        if isinstance(v, (list, tuple)):\n            return list(v)\n        s = str(v).strip()\n        if not s:\n            return []\n        if s.startswith(\"[\"):\n            return _json.loads(s)\n        return [x.strip() for x in s.split(\",\") if x.strip()]\n\n    kwargs = {}\n    kwargs[\"identifiers\"] = _as_list(identifiers)\n    kwargs[\"species\"] = species\n\n    res = execute_database_operation(\"reactome\", \"analyze\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('identifiers', 'species') if k in globals()}\n_res = reactome_analyze(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "reactome_analyze",
+        "species": "Homo sapiens"
+      },
+      "in": [
+        {
+          "id": "identifiers",
+          "name": "identifiers",
+          "dtype": "list",
+          "description": "List of protein/gene identifiers",
+          "role": "data",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "species",
+          "name": "species",
+          "dtype": "string",
+          "description": "Species name",
+          "role": "param",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from Reactome.analyze",
+          "required": false,
+          "multi": false
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "output_open": true,
+        "x": 958,
+        "y": -6
+      },
+      "desc": "Reactome pathway analysis of the ranked DE gene list",
+      "title": "Reactome \u2014 Analyze",
+      "origin": "custom:node_9852152a",
+      "language": "python",
+      "type": "script"
+    },
+    {
+      "id": "n_mxbyrl0agm10g0",
+      "kind": "tool",
+      "ref": "sys:data:string",
+      "label": "rnaseq_pipeline",
+      "params": {
+        "value": "~/envs/rna-biostudio"
+      },
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string",
+          "required": false,
+          "multi": false
+        }
+      ],
+      "ui": {
+        "x": 23.28125,
+        "y": -135.5
+      }
+    },
+    {
+      "id": "genes_csv",
+      "kind": "script",
+      "ref": "sys:script:python",
+      "label": "Adapter \u2014 DE genes to identifier list",
+      "params": {
+        "code": "def gene_list_from_csv(results_csv, gene_col=\"gene\"):\n    import pandas as pd\n    df = pd.read_csv(results_csv)\n    genes = df[gene_col].dropna().astype(str).unique().tolist()\n    print(f\"gene_list_from_csv: {len(genes)} genes from {results_csv}\")\n    return {\"identifiers\": genes}\n",
+        "function_name": "gene_list_from_csv"
+      },
+      "tags": [],
+      "tunables": [],
+      "env": {},
+      "in": [
+        {
+          "id": "results_csv",
+          "name": "results_csv",
+          "dtype": "any",
+          "description": "",
+          "role": "data"
+        },
+        {
+          "id": "gene_col",
+          "name": "gene_col",
+          "dtype": "string",
+          "description": "",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "identifiers",
+          "name": "identifiers",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "description": "Reads significant-results CSV, emits gene symbol list for Reactome",
+      "title": "Adapter \u2014 DE genes to identifier list",
+      "language": "python",
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 410
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_auto0",
+      "from": "counts.value",
+      "to": "deseq2.COUNTS_MATRIX"
+    },
+    {
+      "id": "e_auto1",
+      "from": "samples.value",
+      "to": "deseq2.SAMPLE_INFO"
+    },
+    {
+      "id": "e_auto2",
+      "from": "deseq2.results_file",
+      "to": "gseapy.RESULTS_CSV"
+    },
+    {
+      "id": "e_mxbyrv1sj8fp8d",
+      "from": "n_mxbyrl0agm10g0.value",
+      "to": "deseq2.CONDA_ENV"
+    },
+    {
+      "id": "e_mxbys343jzco0e",
+      "from": "n_mxbyrl0agm10g0.value",
+      "to": "gseapy.CONDA_ENV"
+    },
+    {
+      "from": "deseq2.significant_file",
+      "to": "genes_csv.results_csv"
+    },
+    {
+      "from": "genes_csv.identifiers",
+      "to": "reactome.identifiers"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": -299,
+      "y": 104
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

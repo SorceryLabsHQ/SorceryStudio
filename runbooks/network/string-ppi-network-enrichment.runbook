@@ -1,0 +1,274 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24bf65063129ff3",
+  "name": "string-ppi-network-enrichment",
+  "meta": {
+    "created": "2026-12-06T15:26:03.363Z",
+    "modified": "2026-12-06T15:26:03.363Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "id": "string_get",
+      "ref": "custom:node_8b96d1da",
+      "title": "STRING \u2014 Get Interactions",
+      "desc": "Fetch STRING PPI interactions for the hit list at high confidence (human)",
+      "kind": "script",
+      "label": "STRING \u2014 Get Interactions",
+      "origin": "custom:node_8b96d1da",
+      "language": "python",
+      "in": [
+        {
+          "id": "identifiers",
+          "name": "identifiers",
+          "dtype": "list",
+          "description": "List of protein identifiers (e.g., [\"TP53\", \"BRCA1\"])",
+          "role": "data"
+        },
+        {
+          "id": "species",
+          "name": "species",
+          "dtype": "int",
+          "description": "NCBI taxonomy ID (9606 for human)",
+          "role": "param"
+        },
+        {
+          "id": "score_threshold",
+          "name": "score_threshold",
+          "dtype": "int",
+          "description": "Minimum confidence score (0-1000)",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "success",
+          "name": "success",
+          "dtype": "bool",
+          "description": "Whether the query succeeded"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": "Raw result payload from STRING.get_interactions"
+        },
+        {
+          "id": "error",
+          "name": "error",
+          "dtype": "string",
+          "description": "Error message if the query failed"
+        }
+      ],
+      "params": {
+        "code": "def stringdb_get_interactions(identifiers: list='', species=9606, score_threshold=400):\n    import json as _json\n    from app.routes.ai_chat_agent.bio_fetchers import execute_database_operation\n    def _as_list(v):\n        if isinstance(v, (list, tuple)):\n            return list(v)\n        s = str(v).strip()\n        if not s:\n            return []\n        if s.startswith(\"[\"):\n            return _json.loads(s)\n        return [x.strip() for x in s.split(\",\") if x.strip()]\n\n    kwargs = {}\n    kwargs[\"identifiers\"] = _as_list(identifiers)\n    kwargs[\"species\"] = int(species)\n    kwargs[\"score_threshold\"] = int(score_threshold)\n\n    res = execute_database_operation(\"stringdb\", \"get_interactions\", **kwargs)\n    result = {\n        \"success\": bool(res.get(\"success\")) if isinstance(res, dict) else False,\n        \"result\": res.get(\"result\", res) if isinstance(res, dict) else res,\n        \"error\": res.get(\"error\", \"\") if isinstance(res, dict) else \"unexpected result\",\n    }\n    print(_json.dumps(result, indent=2, default=str))\n    return result\n\n_kw = {k: globals()[k] for k in ('identifiers', 'species', 'score_threshold') if k in globals()}\n_res = stringdb_get_interactions(**_kw)\nglobals().update(_res if isinstance(_res, dict) else {'result': _res})\n",
+        "function_name": "stringdb_get_interactions",
+        "species": 9606,
+        "score_threshold": 700
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "id": "input_genes",
+      "params": {
+        "value": [
+          "TP53",
+          "EGFR",
+          "AKT1",
+          "MYC",
+          "STAT3",
+          "JUN",
+          "BRCA1",
+          "CDK2",
+          "CDKN2A",
+          "PTEN"
+        ]
+      },
+      "ref": "sys:data:list",
+      "title": "input_hit_genes",
+      "desc": "50-gene upregulated hit list from the screen",
+      "kind": "tool",
+      "label": "input_hit_genes",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "list"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 548
+      }
+    },
+    {
+      "id": "input_genes_text",
+      "params": {
+        "value": "TP53,EGFR,AKT1,MYC,STAT3,JUN,BRCA1,CDK2,CDKN2A,PTEN"
+      },
+      "ref": "sys:data:string",
+      "title": "input_hit_genes_text",
+      "desc": "Hit-list gene symbols as space-separated string for the enrichment call",
+      "kind": "tool",
+      "label": "input_hit_genes_text",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 750
+      }
+    },
+    {
+      "id": "string_enrich",
+      "ref": "custom:node_st0002",
+      "title": "STRING: PPI Enrichment",
+      "desc": "Test whether the hit list is more interconnected than chance via STRING ppi_enrichment",
+      "kind": "script",
+      "label": "STRING: PPI Enrichment",
+      "origin": "custom:node_st0002",
+      "language": "python",
+      "in": [
+        {
+          "id": "identifiers",
+          "name": "identifiers",
+          "dtype": "string",
+          "description": "comma/newline-separated identifiers",
+          "role": "param"
+        },
+        {
+          "id": "species",
+          "name": "species",
+          "dtype": "int",
+          "description": "taxonomy id",
+          "role": "param"
+        },
+        {
+          "id": "required_score",
+          "name": "required_score",
+          "dtype": "int",
+          "description": "STRING threshold 0..1000",
+          "role": "param"
+        },
+        {
+          "id": "response_tsv",
+          "name": "response_tsv",
+          "dtype": "file",
+          "description": "optional local enrichment TSV",
+          "role": "data"
+        },
+        {
+          "id": "api_base",
+          "name": "api_base",
+          "dtype": "string",
+          "description": "STRING API base URL",
+          "role": "param"
+        },
+        {
+          "id": "out_statistic",
+          "name": "out_statistic",
+          "dtype": "file",
+          "description": "statistic CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_report",
+          "name": "out_report",
+          "dtype": "file",
+          "description": "report JSON",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "statistic_table",
+          "name": "statistic_table",
+          "dtype": "table",
+          "description": "enrichment statistics"
+        },
+        {
+          "id": "report",
+          "name": "report",
+          "dtype": "file",
+          "description": "interpretation report"
+        },
+        {
+          "id": "p_value",
+          "name": "p_value",
+          "dtype": "float",
+          "description": "enrichment p value"
+        },
+        {
+          "id": "edge_enrichment_ratio",
+          "name": "edge_enrichment_ratio",
+          "dtype": "float",
+          "description": "observed/expected edges"
+        },
+        {
+          "id": "significant",
+          "name": "significant",
+          "dtype": "bool",
+          "description": "significant at p<0.05"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "ok"
+        }
+      ],
+      "params": {
+        "code": "def string_ppi_enrichment(identifiers=\"\", species=9606, required_score=400, response_tsv=\"\", api_base=\"https://string-db.org\", out_statistic=\"ppi_enrichment.csv\", out_report=\"ppi_enrichment_report.json\"):\n    \"\"\"Fetch or parse STRING PPI-enrichment statistics and interpret whether observed edges exceed expectation with p < 0.05.\"\"\"\n    import os, json\n    import urllib.parse, urllib.request\n    import pandas as pd\n    if not (0 <= int(required_score) <= 1000): raise ValueError(\"required_score must use STRING's 0..1000 scale\")\n    if response_tsv:\n        if not os.path.isfile(response_tsv): raise ValueError(f\"response_tsv is not a file: {response_tsv!r}\")\n        text=open(response_tsv).read(); source=os.path.abspath(response_tsv); fetched=False\n    else:\n        ids=[x.strip() for x in identifiers.replace(\"\\n\",\",\").split(\",\") if x.strip()]\n        if not ids: raise ValueError(\"identifiers is empty; provide comma- or newline-separated gene/protein identifiers\")\n        q=urllib.parse.urlencode({\"identifiers\":\"\\r\".join(ids),\"species\":int(species),\"required_score\":int(required_score)})\n        url=api_base.rstrip(\"/\")+\"/api/tsv/enrichment?\"+q\n        progress(20,\"querying STRING enrichment API\")\n        try:\n            with urllib.request.urlopen(url,timeout=30) as r: text=r.read().decode(\"utf-8\")\n        except Exception as e:\n            raise RuntimeError(f\"STRING enrichment API request failed for {url.split('?')[0]}: {type(e).__name__}: {e}\") from e\n        source=url; fetched=True\n    from io import StringIO\n    df=pd.read_csv(StringIO(text),sep=\"\\t\")\n    required=[\"number_of_nodes\",\"number_of_edges\",\"average_node_degree\",\"local_clustering_coefficient\",\"expected_number_of_edges\",\"p_value\"]\n    missing=[c for c in required if c not in df.columns]\n    if missing: raise ValueError(f\"enrichment response missing columns {missing}; got {list(df.columns)}\")\n    if len(df)==0: raise RuntimeError(\"STRING enrichment returned zero rows\")\n    row=df.iloc[0].copy()\n    for c in required: row[c]=float(row[c])\n    ratio=float(row[\"number_of_edges\"]/row[\"expected_number_of_edges\"]) if row[\"expected_number_of_edges\"] else float(\"inf\")\n    significant=bool(row[\"p_value\"] < 0.05 and row[\"number_of_edges\"] > row[\"expected_number_of_edges\"])\n    interpretation=\"significant PPI-enriched module\" if significant else \"not a statistically enriched module at p<0.05\"\n    report={\"source\":source,\"fetched_live\":fetched,\"species\":int(species),\"required_score\":int(required_score),\"p_value\":float(row.p_value),\"significant_at_0_05\":significant,\"edge_enrichment_ratio\":ratio,\"interpretation\":interpretation,\"caveat\":\"This is enrichment against an expected random edge count for the selected STRING network; it is not pathway or GO enrichment.\"}\n    wd=os.environ.get(\"SORCERY_WORK_DIR\",\".\"); ps=os.path.join(wd,out_statistic); pr=os.path.join(wd,out_report)\n    out=pd.DataFrame([{c:row[c] for c in required}]); out[\"edge_enrichment_ratio\"]=ratio; out[\"significant_at_0_05\"]=significant; out.to_csv(ps,index=False)\n    json.dump(report,open(pr,\"w\"),indent=2); display(report); progress(90,\"enrichment statistic written\")\n    return {\"statistic_table\":ps,\"report\":pr,\"p_value\":float(row.p_value),\"edge_enrichment_ratio\":ratio,\"significant\":significant,\"status\":\"ok\"}",
+        "function_name": "string_ppi_enrichment",
+        "species": 9606,
+        "required_score": 700,
+        "out_statistic": "data/network-results/str-s836-ppi-enrichment.csv",
+        "out_report": "data/network-results/str-s836-ppi-enrichment-report.json"
+      },
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 952
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "input_genes.value",
+      "to": "string_get.identifiers"
+    },
+    {
+      "from": "input_genes_text.value",
+      "to": "string_enrich.identifiers"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

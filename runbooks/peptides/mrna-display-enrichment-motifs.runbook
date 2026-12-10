@@ -1,0 +1,662 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a249ce9d55e23783",
+  "name": "mrna-display-enrichment-motifs",
+  "meta": {
+    "created": "2026-12-06T05:23:27.189Z",
+    "modified": "2026-12-06T05:23:27.189Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Input: selected round-3 R1 reads (mRNA display NGS)",
+      "id": "in_r1_sel",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round3_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round3_R1.fastq",
+      "kind": "tool",
+      "label": "round3_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Input: selected round-3 R2 reads",
+      "id": "in_r2_sel",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round3_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round3_R2.fastq",
+      "kind": "tool",
+      "label": "round3_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 138
+      }
+    },
+    {
+      "desc": "Input: reference round-0 R1 reads (pre-selection library)",
+      "id": "in_r1_ref",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round0_R1.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round0_R1.fastq",
+      "kind": "tool",
+      "label": "round0_R1.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 276
+      }
+    },
+    {
+      "desc": "Input: reference round-0 R2 reads",
+      "id": "in_r2_ref",
+      "params": {
+        "value": "~/workspace/data/peptide-demo/round0_R2.fastq"
+      },
+      "ref": "sys:data:string",
+      "title": "round0_R2.fastq",
+      "kind": "tool",
+      "label": "round0_R2.fastq",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 414
+      }
+    },
+    {
+      "desc": "Extract and translate the coding region from the selected-round reads",
+      "id": "fastq_sel",
+      "params": {
+        "code": "def fastq_to_peptide_counts(r1_path=\"\", r2_path=\"\", expected_coding_len=108, start_site=\"CATATG\", stop_site=\"TCTAGA\", min_peptide_len=5, max_reads=0, output_path=\"\"):\n    import os, gzip, json\n    from collections import Counter\n\n    CODON_TABLE = {\n        'TTT': 'F', 'TTC': 'F', 'TTA': 'L', 'TTG': 'L', 'CTT': 'L', 'CTC': 'L', 'CTA': 'L', 'CTG': 'L',\n        'ATT': 'I', 'ATC': 'I', 'ATA': 'I', 'ATG': 'M', 'GTT': 'V', 'GTC': 'V', 'GTA': 'V', 'GTG': 'V',\n        'TCT': 'S', 'TCC': 'S', 'TCA': 'S', 'TCG': 'S', 'CCT': 'P', 'CCC': 'P', 'CCA': 'P', 'CCG': 'P',\n        'ACT': 'T', 'ACC': 'T', 'ACA': 'T', 'ACG': 'T', 'GCT': 'A', 'GCC': 'A', 'GCA': 'A', 'GCG': 'A',\n        'TAT': 'Y', 'TAC': 'Y', 'TAA': '*', 'TAG': '*', 'CAT': 'H', 'CAC': 'H', 'CAA': 'Q', 'CAG': 'Q',\n        'AAT': 'N', 'AAC': 'N', 'AAA': 'K', 'AAG': 'K', 'GAT': 'D', 'GAC': 'D', 'GAA': 'E', 'GAG': 'E',\n        'TGT': 'C', 'TGC': 'C', 'TGA': '*', 'TGG': 'W', 'CGT': 'R', 'CGC': 'R', 'CGA': 'R', 'CGG': 'R',\n        'AGT': 'S', 'AGC': 'S', 'AGA': 'R', 'AGG': 'R', 'GGT': 'G', 'GGC': 'G', 'GGA': 'G', 'GGG': 'G',\n    }\n\n    if not r1_path or not os.path.isfile(r1_path):\n        raise ValueError(f\"R1 FASTQ not found: {r1_path}\")\n\n    def _open(path):\n        return gzip.open(path, \"rt\") if path.endswith(\".gz\") else open(path)\n\n    def _extract_coding(seq, ndei, xbai, expected_len):\n        s = seq.upper()\n        ndei_pos = s.find(ndei)\n        if ndei_pos == -1:\n            for start in range(min(3, max(0, len(s) - len(ndei) + 1))):\n                mm = sum(1 for i in range(len(ndei)) if s[start + i] != ndei[i])\n                if mm <= 1:\n                    ndei_pos = start\n                    break\n        coding_start = (ndei_pos + len(ndei)) if ndei_pos != -1 else 0\n        expected_xbai = coding_start + expected_len\n        xbai_pos = s.find(xbai, coding_start)\n        if xbai_pos != -1 and abs(xbai_pos - expected_xbai) <= 10:\n            coding = s[coding_start:xbai_pos]\n        else:\n            coding = s[coding_start:min(coding_start + expected_len, len(s))]\n        if len(coding) % 3:\n            coding = coding[:len(coding) - (len(coding) % 3)]\n        return coding\n\n    counts = Counter()\n    total_reads = 0\n    num_translated = 0\n    with _open(r1_path) as f:\n        while True:\n            header = f.readline()\n            if not header:\n                break\n            seq = f.readline().strip()\n            f.readline()\n            f.readline()\n            if not seq:\n                continue\n            total_reads += 1\n            if max_reads and total_reads > max_reads:\n                total_reads -= 1\n                break\n            coding = _extract_coding(seq, start_site.upper(), stop_site.upper(), int(expected_coding_len))\n            if not coding:\n                continue\n            peptide = []\n            valid = True\n            for i in range(0, len(coding) - 2, 3):\n                aa = CODON_TABLE.get(coding[i:i+3], \"X\")\n                if aa == \"*\":\n                    valid = False\n                    break\n                peptide.append(aa)\n            if not valid or len(peptide) < int(min_peptide_len):\n                continue\n            counts[(\"\".join(peptide), coding)] += 1\n            num_translated += 1\n\n    records = [{\"peptide\": p, \"dna\": d, \"count\": c}\n               for (p, d), c in sorted(counts.items(), key=lambda kv: -kv[1])]\n    top_records = records[:1000]\n\n    tsv_path = \"\"\n    if output_path:\n        d = os.path.dirname(output_path)\n        if d:\n            os.makedirs(d, exist_ok=True)\n        with open(output_path, \"w\") as f:\n            f.write(\"peptide\\tdna\\tcount\\n\")\n            for r in records:\n                f.write(f\"{r['peptide']}\\t{r['dna']}\\t{r['count']}\\n\")\n        tsv_path = output_path\n\n    result = {\n        \"counts\": top_records,\n        \"num_unique_peptides\": len(records),\n        \"total_reads\": total_reads,\n        \"num_translated\": num_translated,\n        \"translation_rate\": round(num_translated / total_reads, 4) if total_reads else 0.0,\n        \"tsv_path\": tsv_path,\n        \"truncated_to\": len(top_records),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "fastq_to_peptide_counts",
+        "expected_coding_len": 30,
+        "output_path": "~/workspace/data/peptide-results/pp-s0233/selected_counts.tsv"
+      },
+      "ref": "custom:node_05268cc9",
+      "title": "mRNA Display: FASTQ to Peptide Counts (selected)",
+      "kind": "script",
+      "label": "mRNA Display: FASTQ to Peptide Counts (selected)",
+      "origin": "custom:node_05268cc9",
+      "language": "python",
+      "in": [
+        {
+          "id": "r1_path",
+          "name": "r1_path",
+          "dtype": "file",
+          "description": "data/round1_R1.fastq.gz \u2014 R1 FASTQ (.fastq/.fastq.gz) containing the coding region",
+          "role": "data"
+        },
+        {
+          "id": "r2_path",
+          "name": "r2_path",
+          "dtype": "file",
+          "description": "data/round1_R2.fastq.gz \u2014 optional R2 FASTQ (coding region is read from R1)",
+          "role": "data"
+        },
+        {
+          "id": "expected_coding_len",
+          "name": "expected_coding_len",
+          "dtype": "int",
+          "description": "108 \u2014 expected coding nt between sites (108 = 36 residues; used when XbaI is missing)",
+          "role": "param"
+        },
+        {
+          "id": "start_site",
+          "name": "start_site",
+          "dtype": "string",
+          "description": "CATATG \u2014 NdeI start site (fuzzy-matched, <=1 mismatch at read start)",
+          "role": "param"
+        },
+        {
+          "id": "stop_site",
+          "name": "stop_site",
+          "dtype": "string",
+          "description": "TCTAGA \u2014 XbaI stop site (trusted only near the expected position)",
+          "role": "param"
+        },
+        {
+          "id": "min_peptide_len",
+          "name": "min_peptide_len",
+          "dtype": "int",
+          "description": "5 \u2014 minimum peptide length in residues",
+          "role": "param"
+        },
+        {
+          "id": "max_reads",
+          "name": "max_reads",
+          "dtype": "int",
+          "description": "0 \u2014 stop after this many reads (0 = all)",
+          "role": "param"
+        },
+        {
+          "id": "output_path",
+          "name": "output_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 optional full TSV (returned counts list is capped at 1000)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "list",
+          "description": "[{\"peptide\": \"ACDEKV\", \"dna\": \"GCT...\", \"count\": 20}] \u2014 top records by count"
+        },
+        {
+          "id": "num_unique_peptides",
+          "name": "num_unique_peptides",
+          "dtype": "int",
+          "description": "15423 \u2014 unique (peptide, DNA) pairs found"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "1000000 \u2014 reads processed from the FASTQ"
+        },
+        {
+          "id": "num_translated",
+          "name": "num_translated",
+          "dtype": "int",
+          "description": "812345 \u2014 reads that produced a valid peptide"
+        },
+        {
+          "id": "translation_rate",
+          "name": "translation_rate",
+          "dtype": "float",
+          "description": "0.8123 \u2014 fraction of reads translated"
+        },
+        {
+          "id": "tsv_path",
+          "name": "tsv_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 full TSV written (empty when output_path is empty)"
+        },
+        {
+          "id": "truncated_to",
+          "name": "truncated_to",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "coding",
+          "name": "coding",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Extract and translate the coding region from the reference-round reads",
+      "id": "fastq_ref",
+      "params": {
+        "code": "def fastq_to_peptide_counts(r1_path=\"\", r2_path=\"\", expected_coding_len=108, start_site=\"CATATG\", stop_site=\"TCTAGA\", min_peptide_len=5, max_reads=0, output_path=\"\"):\n    import os, gzip, json\n    from collections import Counter\n\n    CODON_TABLE = {\n        'TTT': 'F', 'TTC': 'F', 'TTA': 'L', 'TTG': 'L', 'CTT': 'L', 'CTC': 'L', 'CTA': 'L', 'CTG': 'L',\n        'ATT': 'I', 'ATC': 'I', 'ATA': 'I', 'ATG': 'M', 'GTT': 'V', 'GTC': 'V', 'GTA': 'V', 'GTG': 'V',\n        'TCT': 'S', 'TCC': 'S', 'TCA': 'S', 'TCG': 'S', 'CCT': 'P', 'CCC': 'P', 'CCA': 'P', 'CCG': 'P',\n        'ACT': 'T', 'ACC': 'T', 'ACA': 'T', 'ACG': 'T', 'GCT': 'A', 'GCC': 'A', 'GCA': 'A', 'GCG': 'A',\n        'TAT': 'Y', 'TAC': 'Y', 'TAA': '*', 'TAG': '*', 'CAT': 'H', 'CAC': 'H', 'CAA': 'Q', 'CAG': 'Q',\n        'AAT': 'N', 'AAC': 'N', 'AAA': 'K', 'AAG': 'K', 'GAT': 'D', 'GAC': 'D', 'GAA': 'E', 'GAG': 'E',\n        'TGT': 'C', 'TGC': 'C', 'TGA': '*', 'TGG': 'W', 'CGT': 'R', 'CGC': 'R', 'CGA': 'R', 'CGG': 'R',\n        'AGT': 'S', 'AGC': 'S', 'AGA': 'R', 'AGG': 'R', 'GGT': 'G', 'GGC': 'G', 'GGA': 'G', 'GGG': 'G',\n    }\n\n    if not r1_path or not os.path.isfile(r1_path):\n        raise ValueError(f\"R1 FASTQ not found: {r1_path}\")\n\n    def _open(path):\n        return gzip.open(path, \"rt\") if path.endswith(\".gz\") else open(path)\n\n    def _extract_coding(seq, ndei, xbai, expected_len):\n        s = seq.upper()\n        ndei_pos = s.find(ndei)\n        if ndei_pos == -1:\n            for start in range(min(3, max(0, len(s) - len(ndei) + 1))):\n                mm = sum(1 for i in range(len(ndei)) if s[start + i] != ndei[i])\n                if mm <= 1:\n                    ndei_pos = start\n                    break\n        coding_start = (ndei_pos + len(ndei)) if ndei_pos != -1 else 0\n        expected_xbai = coding_start + expected_len\n        xbai_pos = s.find(xbai, coding_start)\n        if xbai_pos != -1 and abs(xbai_pos - expected_xbai) <= 10:\n            coding = s[coding_start:xbai_pos]\n        else:\n            coding = s[coding_start:min(coding_start + expected_len, len(s))]\n        if len(coding) % 3:\n            coding = coding[:len(coding) - (len(coding) % 3)]\n        return coding\n\n    counts = Counter()\n    total_reads = 0\n    num_translated = 0\n    with _open(r1_path) as f:\n        while True:\n            header = f.readline()\n            if not header:\n                break\n            seq = f.readline().strip()\n            f.readline()\n            f.readline()\n            if not seq:\n                continue\n            total_reads += 1\n            if max_reads and total_reads > max_reads:\n                total_reads -= 1\n                break\n            coding = _extract_coding(seq, start_site.upper(), stop_site.upper(), int(expected_coding_len))\n            if not coding:\n                continue\n            peptide = []\n            valid = True\n            for i in range(0, len(coding) - 2, 3):\n                aa = CODON_TABLE.get(coding[i:i+3], \"X\")\n                if aa == \"*\":\n                    valid = False\n                    break\n                peptide.append(aa)\n            if not valid or len(peptide) < int(min_peptide_len):\n                continue\n            counts[(\"\".join(peptide), coding)] += 1\n            num_translated += 1\n\n    records = [{\"peptide\": p, \"dna\": d, \"count\": c}\n               for (p, d), c in sorted(counts.items(), key=lambda kv: -kv[1])]\n    top_records = records[:1000]\n\n    tsv_path = \"\"\n    if output_path:\n        d = os.path.dirname(output_path)\n        if d:\n            os.makedirs(d, exist_ok=True)\n        with open(output_path, \"w\") as f:\n            f.write(\"peptide\\tdna\\tcount\\n\")\n            for r in records:\n                f.write(f\"{r['peptide']}\\t{r['dna']}\\t{r['count']}\\n\")\n        tsv_path = output_path\n\n    result = {\n        \"counts\": top_records,\n        \"num_unique_peptides\": len(records),\n        \"total_reads\": total_reads,\n        \"num_translated\": num_translated,\n        \"translation_rate\": round(num_translated / total_reads, 4) if total_reads else 0.0,\n        \"tsv_path\": tsv_path,\n        \"truncated_to\": len(top_records),\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "fastq_to_peptide_counts",
+        "expected_coding_len": 30,
+        "output_path": "~/workspace/data/peptide-results/pp-s0233/reference_counts.tsv"
+      },
+      "ref": "custom:node_05268cc9",
+      "title": "mRNA Display: FASTQ to Peptide Counts (reference)",
+      "kind": "script",
+      "label": "mRNA Display: FASTQ to Peptide Counts (reference)",
+      "origin": "custom:node_05268cc9",
+      "language": "python",
+      "in": [
+        {
+          "id": "r1_path",
+          "name": "r1_path",
+          "dtype": "file",
+          "description": "data/round1_R1.fastq.gz \u2014 R1 FASTQ (.fastq/.fastq.gz) containing the coding region",
+          "role": "data"
+        },
+        {
+          "id": "r2_path",
+          "name": "r2_path",
+          "dtype": "file",
+          "description": "data/round1_R2.fastq.gz \u2014 optional R2 FASTQ (coding region is read from R1)",
+          "role": "data"
+        },
+        {
+          "id": "expected_coding_len",
+          "name": "expected_coding_len",
+          "dtype": "int",
+          "description": "108 \u2014 expected coding nt between sites (108 = 36 residues; used when XbaI is missing)",
+          "role": "param"
+        },
+        {
+          "id": "start_site",
+          "name": "start_site",
+          "dtype": "string",
+          "description": "CATATG \u2014 NdeI start site (fuzzy-matched, <=1 mismatch at read start)",
+          "role": "param"
+        },
+        {
+          "id": "stop_site",
+          "name": "stop_site",
+          "dtype": "string",
+          "description": "TCTAGA \u2014 XbaI stop site (trusted only near the expected position)",
+          "role": "param"
+        },
+        {
+          "id": "min_peptide_len",
+          "name": "min_peptide_len",
+          "dtype": "int",
+          "description": "5 \u2014 minimum peptide length in residues",
+          "role": "param"
+        },
+        {
+          "id": "max_reads",
+          "name": "max_reads",
+          "dtype": "int",
+          "description": "0 \u2014 stop after this many reads (0 = all)",
+          "role": "param"
+        },
+        {
+          "id": "output_path",
+          "name": "output_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 optional full TSV (returned counts list is capped at 1000)",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "counts",
+          "name": "counts",
+          "dtype": "list",
+          "description": "[{\"peptide\": \"ACDEKV\", \"dna\": \"GCT...\", \"count\": 20}] \u2014 top records by count"
+        },
+        {
+          "id": "num_unique_peptides",
+          "name": "num_unique_peptides",
+          "dtype": "int",
+          "description": "15423 \u2014 unique (peptide, DNA) pairs found"
+        },
+        {
+          "id": "total_reads",
+          "name": "total_reads",
+          "dtype": "int",
+          "description": "1000000 \u2014 reads processed from the FASTQ"
+        },
+        {
+          "id": "num_translated",
+          "name": "num_translated",
+          "dtype": "int",
+          "description": "812345 \u2014 reads that produced a valid peptide"
+        },
+        {
+          "id": "translation_rate",
+          "name": "translation_rate",
+          "dtype": "float",
+          "description": "0.8123 \u2014 fraction of reads translated"
+        },
+        {
+          "id": "tsv_path",
+          "name": "tsv_path",
+          "dtype": "file",
+          "description": "out/peptides/counts.tsv \u2014 full TSV written (empty when output_path is empty)"
+        },
+        {
+          "id": "truncated_to",
+          "name": "truncated_to",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "coding",
+          "name": "coding",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 346
+      }
+    },
+    {
+      "desc": "Enrichment statistics of selected vs reference peptide counts",
+      "id": "enrich",
+      "params": {
+        "code": "def peptide_enrichment(selected_counts={}, reference_counts={}, pseudocount=1.0, fdr_threshold=0.05, log2fc_threshold=1.0, top_n=50):\n    import math\n    from collections import Counter\n\n    def _to_counter(x):\n        if isinstance(x, dict):\n            return Counter({str(k): int(v) for k, v in x.items()})\n        c = Counter()\n        for rec in x or []:\n            if isinstance(rec, dict):\n                c[str(rec.get(\"peptide\", rec.get(\"sequence\", \"\")))] += int(rec.get(\"count\", 0))\n        return c\n\n    sel = _to_counter(selected_counts)\n    ref = _to_counter(reference_counts)\n    sel_total = sum(sel.values())\n    ref_total = sum(ref.values())\n    if sel_total == 0 or ref_total == 0:\n        raise ValueError(\"both selected and reference counts must be non-empty\")\n\n    def _fisher(a, b, c, d):\n        try:\n            from scipy.stats import fisher_exact\n            return float(fisher_exact([[a, b], [c, d]], alternative=\"two-sided\")[1])\n        except ImportError:\n            def _lfact(n):\n                return math.lgamma(n + 1)\n            row1, row2, col1 = a + b, c + d, a + c\n            p = 0.0\n            for x in range(max(0, col1 - row2), min(row1, col1) + 1):\n                y = col1 - x\n                p_num = _lfact(row1) + _lfact(row2) + _lfact(col1) + _lfact(row1 + row2 - col1)\n                p_den = _lfact(x) + _lfact(y) + _lfact(row1 - x) + _lfact(row2 - y)\n                p += math.exp(p_num - p_den)\n            return min(1.0, p)\n\n    peptides = sorted(set(sel) | set(ref))\n    rows = []\n    pvalues = []\n    for pep in peptides:\n        s = sel.get(pep, 0)\n        r = ref.get(pep, 0)\n        log2enr = math.log2((s + pseudocount) * ref_total / ((r + pseudocount) * sel_total))\n        pval = _fisher(s, r, sel_total - s, ref_total - r)\n        pvalues.append(pval)\n        rows.append({\n            \"peptide\": pep,\n            \"sel_count\": s,\n            \"ref_count\": r,\n            \"sel_freq\": round(s / sel_total, 8),\n            \"ref_freq\": round(r / ref_total, 8),\n            \"log2enr\": round(log2enr, 4),\n            \"p_value\": pval,\n        })\n\n    n = len(pvalues)\n    indexed = sorted(enumerate(pvalues), key=lambda x: x[1])\n    adjusted = [0.0] * n\n    prev = 1.0\n    for i in range(n - 1, -1, -1):\n        orig_idx, pval = indexed[i]\n        bh = min(pval * n / (i + 1), prev, 1.0)\n        adjusted[orig_idx] = bh\n        prev = bh\n    for row, fdr in zip(rows, adjusted):\n        row[\"fdr\"] = fdr\n        is_sig = fdr < float(fdr_threshold)\n        is_enriched = row[\"log2enr\"] >= float(log2fc_threshold)\n        if is_sig and is_enriched:\n            row[\"confidence\"] = \"high\" if row[\"log2enr\"] >= 2 * float(log2fc_threshold) else \"medium\"\n        elif is_enriched:\n            row[\"confidence\"] = \"low\"\n        else:\n            row[\"confidence\"] = \"none\"\n\n    def _norm(vals):\n        if not vals:\n            return []\n        lo, hi = min(vals), max(vals)\n        rng = hi - lo\n        return [(v - lo) / rng if rng else 0.0 for v in vals]\n\n    hits = [r for r in rows if r[\"confidence\"] != \"none\"]\n    if hits:\n        enr_n = _norm([h[\"log2enr\"] for h in hits])\n        sig_n = _norm([1.0 - h[\"fdr\"] for h in hits])\n        ab_n = _norm([math.log1p(h[\"sel_count\"]) for h in hits])\n        for i, h in enumerate(hits):\n            h[\"hit_score\"] = round(0.45 * enr_n[i] + 0.30 * sig_n[i] + 0.25 * ab_n[i], 4)\n        hits.sort(key=lambda h: -h[\"hit_score\"])\n        for i, h in enumerate(hits):\n            h[\"final_rank\"] = i + 1\n        hits = hits[:int(top_n)]\n\n    conf_counts = {\"high\": 0, \"medium\": 0, \"low\": 0, \"none\": 0}\n    for r in rows:\n        conf_counts[r[\"confidence\"]] += 1\n\n    result = {\n        \"hits\": hits,\n        \"num_tested\": len(rows),\n        \"num_hits\": sum(1 for r in rows if r[\"confidence\"] != \"none\"),\n        \"confidence_counts\": conf_counts,\n        \"sel_total\": sel_total,\n        \"ref_total\": ref_total,\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "peptide_enrichment",
+        "log2fc_threshold": 1,
+        "pseudocount": 1,
+        "top_n": 20
+      },
+      "ref": "custom:node_0e1f6147",
+      "title": "mRNA Display: Peptide Enrichment",
+      "kind": "script",
+      "label": "mRNA Display: Peptide Enrichment",
+      "origin": "custom:node_0e1f6147",
+      "language": "python",
+      "in": [
+        {
+          "id": "selected_counts",
+          "name": "selected_counts",
+          "dtype": "dict",
+          "description": "{\"ACDEKV\": 500} \u2014 eluate counts: {peptide: count} or [{peptide, count}] records",
+          "role": "data"
+        },
+        {
+          "id": "reference_counts",
+          "name": "reference_counts",
+          "dtype": "dict",
+          "description": "{\"ACDEKV\": 10} \u2014 input/reference counts in the same format",
+          "role": "data"
+        },
+        {
+          "id": "pseudocount",
+          "name": "pseudocount",
+          "dtype": "float",
+          "description": "1.0 \u2014 pseudocount added before the log2 frequency ratio",
+          "role": "param"
+        },
+        {
+          "id": "fdr_threshold",
+          "name": "fdr_threshold",
+          "dtype": "float",
+          "description": "0.05 \u2014 Benjamini-Hochberg FDR cutoff for significant",
+          "role": "param"
+        },
+        {
+          "id": "log2fc_threshold",
+          "name": "log2fc_threshold",
+          "dtype": "float",
+          "description": "1.0 \u2014 minimum log2 enrichment for a hit (1.0 = 2-fold)",
+          "role": "param"
+        },
+        {
+          "id": "top_n",
+          "name": "top_n",
+          "dtype": "int",
+          "description": "50 \u2014 maximum hits in the ranked list",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "hits",
+          "name": "hits",
+          "dtype": "list",
+          "description": "[{\"peptide\": \"pep0\", \"fdr\": 2e-26, \"confidence\": \"high\"}] \u2014 ranked hits with counts, log2enr, p_value, fdr, confidence, hit_score, final_rank"
+        },
+        {
+          "id": "num_tested",
+          "name": "num_tested",
+          "dtype": "int",
+          "description": "50 \u2014 peptides tested"
+        },
+        {
+          "id": "num_hits",
+          "name": "num_hits",
+          "dtype": "int",
+          "description": "5 \u2014 peptides with confidence != none"
+        },
+        {
+          "id": "confidence_counts",
+          "name": "confidence_counts",
+          "dtype": "dict",
+          "description": "{\"high\": 5, \"medium\": 0} \u2014 confidence tallies"
+        },
+        {
+          "id": "sel_total",
+          "name": "sel_total",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "ref_total",
+          "name": "ref_total",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "c",
+          "name": "c",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 600,
+        "y": 0
+      }
+    },
+    {
+      "desc": "K-mer motif discovery on the enriched hit peptides (uniform background)",
+      "id": "motif",
+      "params": {
+        "code": "def motif_discovery(peptides=[], background=[], k_min=3, k_max=5, min_count=2, top_n=25):\n    import math\n    from collections import Counter\n\n    peptides = [str(p).upper() for p in (peptides or []) if p]\n    if not peptides:\n        raise ValueError(\"peptides list is empty\")\n    background = [str(p).upper() for p in (background or []) if p]\n\n    def _kmers(seq, k):\n        return [seq[i:i+k] for i in range(len(seq) - k + 1)]\n\n    results = []\n    for k in range(int(k_min), int(k_max) + 1):\n        fore_counts = Counter()\n        fore_len = 0\n        for p in peptides:\n            fore_counts.update(_kmers(p, k))\n            fore_len += max(0, len(p) - k + 1)\n        if fore_len == 0:\n            continue\n        if background:\n            bg_counts = Counter()\n            bg_len = 0\n            for p in background:\n                bg_counts.update(_kmers(p, k))\n                bg_len += max(0, len(p) - k + 1)\n        else:\n            bg_counts, bg_len = None, fore_len\n            uniform = 1.0 / (20 ** k)\n\n        for km, cnt in fore_counts.most_common():\n            if cnt < int(min_count):\n                continue\n            if background:\n                # +0.5 pseudocount keeps enrichment finite when a k-mer is\n                # absent from the background (otherwise it would be infinite)\n                bg_freq = (bg_counts.get(km, 0) + 0.5) / (bg_len + 0.5) if bg_len else uniform\n            else:\n                bg_freq = uniform\n            freq = cnt / fore_len\n            enrichment = freq / bg_freq if bg_freq > 0 else float(\"inf\")\n            log2_enr = math.log2(enrichment) if enrichment > 0 else 0.0\n            results.append({\n                \"kmer\": km, \"k\": k, \"count\": cnt,\n                \"freq\": round(freq, 5),\n                \"bg_freq\": round(bg_freq, 7),\n                \"log2_enrichment\": round(log2_enr, 2),\n            })\n\n    results.sort(key=lambda x: (-x[\"log2_enrichment\"], -x[\"count\"]))\n    motifs = results[:int(top_n)]\n\n    lengths = Counter(len(p) for p in peptides)\n    ref_len = lengths.most_common(1)[0][0]\n    aligned = [p for p in peptides if len(p) == ref_len]\n    alphabet = \"ACDEFGHIKLMNPQRSTVWYBJZ\"\n    pfm = {a: [0] * ref_len for a in alphabet}\n    for p in aligned:\n        for i, c in enumerate(p):\n            if c in pfm:\n                pfm[c][i] += 1\n    consensus = []\n    for i in range(ref_len):\n        col = {a: pfm[a][i] for a in alphabet}\n        best = max(col, key=col.get)\n        consensus.append(best if col[best] / max(1, len(aligned)) >= 0.5 else \"x\")\n    pfm = {a: pfm[a] for a in pfm if any(pfm[a])}\n\n    result = {\n        \"motifs\": motifs,\n        \"num_motifs\": len(results),\n        \"consensus\": \"\".join(consensus),\n        \"position_frequency_matrix\": pfm,\n        \"num_peptides\": len(peptides),\n        \"num_background\": len(background),\n        \"reference_length\": ref_len,\n    }\n    import json as _json\n    print(_json.dumps(result, indent=2, default=str))\n    return result",
+        "function_name": "motif_discovery",
+        "k_max": 4,
+        "k_min": 2,
+        "min_count": 2,
+        "top_n": 10
+      },
+      "ref": "custom:node_90bd9728",
+      "title": "Peptide: Motif Discovery",
+      "kind": "script",
+      "label": "Peptide: Motif Discovery",
+      "origin": "custom:node_90bd9728",
+      "language": "python",
+      "in": [
+        {
+          "id": "peptides",
+          "name": "peptides",
+          "dtype": "list",
+          "description": "[\"ACDEKWXY\", \"ACDEKFGH\"] \u2014 selected/enriched peptides (foreground)",
+          "role": "data"
+        },
+        {
+          "id": "background",
+          "name": "background",
+          "dtype": "list",
+          "description": "[\"GGGHHH\", \"PPQQRR\"] \u2014 background peptides (empty = uniform background)",
+          "role": "data"
+        },
+        {
+          "id": "k_min",
+          "name": "k_min",
+          "dtype": "int",
+          "description": "3 \u2014 shortest k-mer length",
+          "role": "param"
+        },
+        {
+          "id": "k_max",
+          "name": "k_max",
+          "dtype": "int",
+          "description": "5 \u2014 longest k-mer length",
+          "role": "param"
+        },
+        {
+          "id": "min_count",
+          "name": "min_count",
+          "dtype": "int",
+          "description": "2 \u2014 minimum foreground count for a k-mer",
+          "role": "param"
+        },
+        {
+          "id": "top_n",
+          "name": "top_n",
+          "dtype": "int",
+          "description": "25 \u2014 maximum motifs returned",
+          "role": "param"
+        }
+      ],
+      "out": [
+        {
+          "id": "motifs",
+          "name": "motifs",
+          "dtype": "list",
+          "description": "[{\"kmer\": \"ACD\", \"log2_enrichment\": 2.73}] \u2014 enriched k-mers with count, freq, bg_freq"
+        },
+        {
+          "id": "num_motifs",
+          "name": "num_motifs",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "consensus",
+          "name": "consensus",
+          "dtype": "string",
+          "description": "ACDEKxxx \u2014 consensus (x = position below 50% identity)"
+        },
+        {
+          "id": "position_frequency_matrix",
+          "name": "position_frequency_matrix",
+          "dtype": "dict",
+          "description": "{\"A\": [4, 0, 0]} \u2014 residue -> per-position counts"
+        },
+        {
+          "id": "num_peptides",
+          "name": "num_peptides",
+          "dtype": "int",
+          "description": "5 \u2014 foreground peptide count"
+        },
+        {
+          "id": "num_background",
+          "name": "num_background",
+          "dtype": "int",
+          "description": ""
+        },
+        {
+          "id": "reference_length",
+          "name": "reference_length",
+          "dtype": "string",
+          "description": ""
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 900,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_r1_sel.value",
+      "to": "fastq_sel.r1_path"
+    },
+    {
+      "from": "in_r2_sel.value",
+      "to": "fastq_sel.r2_path"
+    },
+    {
+      "from": "in_r1_ref.value",
+      "to": "fastq_ref.r1_path"
+    },
+    {
+      "from": "in_r2_ref.value",
+      "to": "fastq_ref.r2_path"
+    },
+    {
+      "from": "fastq_sel.counts",
+      "to": "enrich.selected_counts"
+    },
+    {
+      "from": "fastq_ref.counts",
+      "to": "enrich.reference_counts"
+    },
+    {
+      "from": "enrich.hits",
+      "to": "motif.peptides"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}

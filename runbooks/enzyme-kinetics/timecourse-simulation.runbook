@@ -1,0 +1,197 @@
+{
+  "format": "sorcery-runbook",
+  "format_version": 2,
+  "id": "rb_1a24be8a7a25ee611",
+  "name": "timecourse-simulation",
+  "meta": {
+    "created": "2026-12-06T15:11:08.194Z",
+    "modified": "2026-12-06T15:11:08.194Z",
+    "author": "",
+    "tags": []
+  },
+  "ports": "typed",
+  "nodes": [
+    {
+      "desc": "Fitted kinetic parameters (Vmax, Km) feeding the timecourse simulation",
+      "id": "in_params",
+      "params": {
+        "value": "data/enzyme-kinetics/mm_params.csv"
+      },
+      "ref": "sys:data:string",
+      "title": "mm_params.csv",
+      "kind": "tool",
+      "label": "mm_params.csv",
+      "language": "",
+      "in": [],
+      "out": [
+        {
+          "id": "value",
+          "dtype": "string"
+        }
+      ],
+      "type": "tool",
+      "ui": {
+        "output_open": true,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "desc": "Integrate Michaelis-Menten substrate depletion/product formation and export trajectory plus plot",
+      "id": "tc_sim",
+      "params": {
+        "code": "def kin_simulate_timecourse(parameters_csv='', s0=10.0, vmax=2.0, km=0.8, t_end=10.0, n_points=101, out_trajectory='mm_timecourse.csv', out_plot='mm_timecourse.png'):\n    import os\n    import numpy as np\n    import pandas as pd\n    from scipy.integrate import solve_ivp\n    import matplotlib\n    matplotlib.use('Agg',force=True)\n    import matplotlib.pyplot as plt\n    if parameters_csv:\n        if not os.path.isfile(parameters_csv): raise ValueError('parameters_csv is not a file: '+str(parameters_csv))\n        tab=pd.read_csv(parameters_csv)\n        if {'parameter','estimate'}<=set(tab.columns):\n            vals=dict(zip(tab['parameter'],tab['estimate'])); vmax=float(vals.get('Vmax',vmax)); km=float(vals.get('Km',km))\n    s0=float(s0); vmax=float(vmax); km=float(km); t_end=float(t_end); n_points=int(n_points)\n    if s0<0: raise ValueError('s0 must be nonnegative')\n    if vmax<=0 or km<=0: raise ValueError('vmax and km must be positive')\n    if t_end<=0: raise ValueError('t_end must be positive')\n    if n_points<5 or n_points>10000: raise ValueError('n_points must be between 5 and 10000')\n    def rhs(t,y):\n        s=max(float(y[0]),0.0); rate=vmax*s/(km+s)\n        return [-rate,rate]\n    sol=solve_ivp(rhs,(0,t_end),[s0,0.0],t_eval=np.linspace(0,t_end,n_points),rtol=1e-8,atol=1e-10)\n    if not sol.success: raise ValueError('timecourse integration failed: '+sol.message)\n    s=sol.y[0]; p=sol.y[1]; rate=vmax*np.maximum(s,0)/(km+np.maximum(s,0))\n    df=pd.DataFrame({'time':sol.t,'substrate':s,'product':p,'rate':rate})\n    def outpath(x):\n        if not x: raise ValueError('output filename cannot be empty')\n        q=x if os.path.isabs(x) else os.path.join(os.environ.get('SORCERY_WORK_DIR','.'),x)\n        os.makedirs(os.path.dirname(q) or '.',exist_ok=True); return q\n    tp,gp=outpath(out_trajectory),outpath(out_plot)\n    df.to_csv(tp,index=False)\n    fig,ax=plt.subplots(figsize=(7,5)); ax.plot(df['time'],df['substrate'],label='substrate'); ax.plot(df['time'],df['product'],label='product'); ax.set_xlabel('time'); ax.set_ylabel('amount/concentration'); ax.legend(); ax.set_title('Michaelis-Menten timecourse')\n    fig.tight_layout(); fig.savefig(gp,dpi=160); plt.close(fig)\n    return {'trajectory':tp,'plot':gp,'status':'ok','final_substrate':float(s[-1]),'product_formed':float(p[-1]),'n_points':len(df),'min_substrate':float(np.min(s))}\n",
+        "function_name": "kin_simulate_timecourse",
+        "km": 0.5,
+        "n_points": 200,
+        "out_plot": "~/workspace/data/enzyme-kinetics-results/t0816_timecourse_plot.png",
+        "out_trajectory": "~/workspace/data/enzyme-kinetics-results/t0816_timecourse_trajectory.csv",
+        "s0": 10,
+        "t_end": 60,
+        "vmax": 1
+      },
+      "ref": "custom:node_ki0003",
+      "title": "Kinetics: Timecourse Simulation",
+      "kind": "script",
+      "label": "Kinetics: Timecourse Simulation",
+      "origin": "custom:node_ki0003",
+      "language": "python",
+      "in": [
+        {
+          "id": "parameters_csv",
+          "name": "parameters_csv",
+          "dtype": "file",
+          "description": "optional Michaelis parameter CSV",
+          "role": "data"
+        },
+        {
+          "id": "s0",
+          "name": "s0",
+          "dtype": "float",
+          "description": "initial substrate",
+          "role": "param"
+        },
+        {
+          "id": "vmax",
+          "name": "vmax",
+          "dtype": "float",
+          "description": "Vmax override/default",
+          "role": "param"
+        },
+        {
+          "id": "km",
+          "name": "km",
+          "dtype": "float",
+          "description": "Km override/default",
+          "role": "param"
+        },
+        {
+          "id": "t_end",
+          "name": "t_end",
+          "dtype": "float",
+          "description": "simulation end time",
+          "role": "param"
+        },
+        {
+          "id": "n_points",
+          "name": "n_points",
+          "dtype": "int",
+          "description": "output time points",
+          "role": "param"
+        },
+        {
+          "id": "out_trajectory",
+          "name": "out_trajectory",
+          "dtype": "file",
+          "description": "timecourse CSV",
+          "role": "sink"
+        },
+        {
+          "id": "out_plot",
+          "name": "out_plot",
+          "dtype": "file",
+          "description": "timecourse PNG",
+          "role": "sink"
+        }
+      ],
+      "out": [
+        {
+          "id": "trajectory",
+          "name": "trajectory",
+          "dtype": "file",
+          "description": "timecourse CSV"
+        },
+        {
+          "id": "plot",
+          "name": "plot",
+          "dtype": "file",
+          "description": "timecourse plot PNG"
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "dtype": "string",
+          "description": "integration status"
+        },
+        {
+          "id": "final_substrate",
+          "name": "final_substrate",
+          "dtype": "float",
+          "description": "substrate at end"
+        },
+        {
+          "id": "product_formed",
+          "name": "product_formed",
+          "dtype": "float",
+          "description": "product at end"
+        },
+        {
+          "id": "n_points",
+          "name": "n_points",
+          "dtype": "int",
+          "description": "time points"
+        },
+        {
+          "id": "min_substrate",
+          "name": "min_substrate",
+          "dtype": "float",
+          "description": "minimum simulated substrate"
+        },
+        {
+          "id": "result",
+          "name": "result",
+          "dtype": "any",
+          "description": ""
+        },
+        {
+          "id": "q",
+          "name": "q",
+          "dtype": "any",
+          "description": ""
+        }
+      ],
+      "type": "script",
+      "ui": {
+        "output_open": true,
+        "x": 300,
+        "y": 0
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "in_params.value",
+      "to": "tc_sim.parameters_csv"
+    }
+  ],
+  "view": {
+    "pan": {
+      "x": 0,
+      "y": 0
+    },
+    "zoom": 1
+  },
+  "schema_hints": {
+    "execution_mode": "dag"
+  }
+}
