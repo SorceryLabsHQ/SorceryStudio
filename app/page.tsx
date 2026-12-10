@@ -97,14 +97,13 @@ export default function HomePage() {
               <span className="hidden sm:inline">Documentation</span>
             </div>
             <h1 className="mt-10 max-w-4xl font-serif text-[clamp(2.4rem,6vw,5rem)] font-semibold leading-[0.98] tracking-[-0.03em]">
-              Every analysis,
+              The agentic harness
               <br />
-              documented.
+              for computational biology.
             </h1>
             <p className="mt-6 max-w-xl text-[15px] leading-7 text-fd-muted-foreground">
-              Everything you need for the agentic bioinformatics harness —
-              Studio desktop app, Sorcery Bot mobile client, Sorcery Hub,
-              and your Labs account.
+              Docs for Sorcery Studio, Sorcery Bot, Sorcery Hub, and Labs —
+              AI builds the pipeline, you own every parameter.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
             <Link
