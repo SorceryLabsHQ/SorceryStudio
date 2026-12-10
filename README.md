@@ -14,10 +14,10 @@
 
 ## Contents
 
-- **[runbooks/](runbooks/)** — 468 example `.runbook` workflows across 59
-  domains (bulk RNA-seq, ChIP-seq, single-cell, spatial, GWAS, docking,
-  MD, metagenomics, pipelines, and more). See
-  [runbooks/README.md](runbooks/README.md) for the domain index.
+- **Domain folders** (`admet/`, `rna-seq/`, `docking/`, …) — 468 example
+  `.runbook` workflows across 59 domains (bulk RNA-seq, ChIP-seq,
+  single-cell, spatial, GWAS, docking, MD, metagenomics, pipelines, and
+  more). See the domain index below.
 - **Docs site** — the Next.js app in this repo powers the documentation
   site.
 
@@ -93,6 +93,21 @@
 Runbooks are portable JSON pipelines (`"format": "sorcery-runbook"`).
 Open one in Sorcery Studio, point `~/workspace/...` paths at your own
 data, and run.
+
+## Layout
+
+```
+<domain>/<name>.runbook
+```
+
+Each runbook is a JSON document describing a pipeline as typed nodes:
+inputs, tool calls, and parameters.
+
+## Paths
+
+Runbooks reference workspace files via `~/workspace/...` and tool
+environments via `~/envs/<env>/...` — placeholders, not literal paths.
+Point them at your own data when running.
 
 ---
 
