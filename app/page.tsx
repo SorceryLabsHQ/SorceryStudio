@@ -6,6 +6,37 @@ import Link from "next/link";
 import { HomeLayout } from "fumadocs-ui/layouts/home";
 import { baseOptions } from "@/lib/layout.shared";
 import { LABS_URL } from "@/lib/config";
+import { OG_IMAGE, SITE_URL, pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata({
+  title: "Sorcery Docs — The Agentic Bioinformatics Harness",
+  description:
+    "Everything you need for the agentic bioinformatics harness — Sorcery Studio desktop app, Sorcery Bot mobile client, Sorcery Hub, and your Labs account.",
+  path: "/",
+  keywords: ["sorcery studio docs", "bioinformatics documentation", "getting started"],
+});
+
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "Sorcery Docs",
+      url: SITE_URL,
+      publisher: { "@type": "Organization", name: "Sorcery Labs" },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "Sorcery Studio",
+      applicationCategory: "ScientificApplication",
+      operatingSystem: "macOS, Windows, Linux",
+      description:
+        "The agentic bioinformatics harness — AI builds the pipeline, you own every parameter.",
+      url: "https://sorcery-labs.com/studio",
+      image: `${SITE_URL}${OG_IMAGE.url}`,
+    },
+  ],
+};
 
 const PRODUCTS = [
   {
@@ -164,6 +195,10 @@ export default function HomePage() {
           ))}
         </nav>
       </footer>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
+      />
     </HomeLayout>
   );
 }
