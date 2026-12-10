@@ -45,7 +45,8 @@ const PRODUCTS = [
     description:
       "The desktop IDE — pipelines, notebooks, and visualization on one canvas, running entirely on your machine.",
     href: "/docs/sorcery-studio",
-    icon: "cards/icon-09",
+    logo: "/logos/sorcery-studio-logo.svg",
+    logoDark: "/logos/sorcery-studio-logo-dark.svg",
   },
   {
     index: "02",
@@ -53,7 +54,8 @@ const PRODUCTS = [
     description:
       "The mobile client — monitor and steer long-running analyses from your phone over the relay.",
     href: "/docs/sorcery-bot",
-    icon: "cards/icon-15",
+    logo: "/logos/ss-bot-light.svg",
+    logoDark: "/logos/ss-bot.svg",
   },
   {
     index: "03",
@@ -61,7 +63,8 @@ const PRODUCTS = [
     description:
       "The package registry — community node packs, tools, and published runbooks that extend the studio.",
     href: "/docs/sorcery-hub",
-    icon: "cards/icon-20",
+    logo: "/logos/ss-hub-light.svg",
+    logoDark: "/logos/ss-hub.svg",
   },
 ];
 
@@ -151,15 +154,15 @@ export default function HomePage() {
                   </span>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`/${p.icon}-light.svg`}
+                    src={p.logo}
                     alt=""
-                    className="h-9 w-9 object-contain opacity-80 dark:hidden"
+                    className="h-7 w-auto max-w-36 object-contain opacity-80 dark:hidden"
                   />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`/${p.icon}-dark.svg`}
+                    src={p.logoDark}
                     alt=""
-                    className="hidden h-9 w-9 object-contain opacity-80 dark:block"
+                    className="hidden h-7 w-auto max-w-36 object-contain opacity-80 dark:block"
                   />
                 </div>
                 <span className="mt-4 font-serif text-[22px] font-semibold tracking-tight group-hover:underline group-hover:underline-offset-4">
