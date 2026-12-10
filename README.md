@@ -7,9 +7,17 @@
 <p align="center"><b>The agentic harness for computational biology — AI builds the pipeline, you own every parameter.</b></p>
 
 <p align="center">
-  Documentation and example workflows for Sorcery Studio — the local-first
-  bioinformatics workbench. AI builds the pipeline, you see every tool and
-  tune every parameter. Your samples never leave your machine.
+  Clone this repo and open any <code>.runbook</code> file in Sorcery Studio
+  to run the pipeline — every tool and parameter is inspectable.
+</p>
+
+```bash
+git clone https://github.com/SorceryLabsHQ/sorcery-docs.git
+```
+
+<p align="center">
+  Then open a runbook in Sorcery Studio:
+  <code>sorcery-docs/rna-seq/qc-only-triage-of-incoming-sequencing-data.runbook</code>
 </p>
 
 <p align="center">
