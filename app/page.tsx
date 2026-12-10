@@ -175,6 +175,20 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+
+        <section>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/sorcery-studio.png"
+            alt="Sorcery Studio"
+            className="h-[50vh] w-screen max-w-none object-cover object-top"
+            style={{
+              position: "relative",
+              left: "50%",
+              transform: "translateX(-50%)",
+            }}
+          />
+        </section>
       </main>
 
       <footer className="flex flex-wrap items-center justify-between gap-4 border-x border-b border-fd-border px-6 py-5 sm:px-10">
