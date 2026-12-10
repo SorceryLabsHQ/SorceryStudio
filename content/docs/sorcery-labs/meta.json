@@ -3,5 +3,5 @@
   "description": "The cloud platform",
   "icon": "Cloud",
   "root": true,
-  "pages": ["index", "backend"]
+  "pages": ["index"]
 }

@@ -11,22 +11,41 @@ import { getAnalyticsConsent } from "@/lib/analytics-consent";
 import { LABS_URL } from "@/lib/config";
 import { applyAnalyticsConsent } from "@/lib/posthog";
 
+const CONSENT_EVENT = "sorcery-analytics-consent";
+
+function subscribeConsent(onStoreChange: () => void) {
+  window.addEventListener(CONSENT_EVENT, onStoreChange);
+  window.addEventListener("storage", onStoreChange);
+  return () => {
+    window.removeEventListener(CONSENT_EVENT, onStoreChange);
+    window.removeEventListener("storage", onStoreChange);
+  };
+}
+
+function consentUnset() {
+  return getAnalyticsConsent() === null;
+}
+
+function consentUnsetOnServer() {
+  return false;
+}
+
 /**
  * Analytics consent gate — shown once until the visitor picks. Capture is
  * on by default (lib/posthog.ts); this is an opt-out notice.
  */
 export function ConsentBanner() {
-  const [visible, setVisible] = React.useState(false);
-
-  React.useEffect(() => {
-    setVisible(getAnalyticsConsent() === null);
-  }, []);
+  const visible = React.useSyncExternalStore(
+    subscribeConsent,
+    consentUnset,
+    consentUnsetOnServer,
+  );
 
   if (!visible) return null;
 
   const choose = (consent: "accepted" | "declined") => {
     applyAnalyticsConsent(consent);
-    setVisible(false);
+    window.dispatchEvent(new Event(CONSENT_EVENT));
   };
 
   return (
