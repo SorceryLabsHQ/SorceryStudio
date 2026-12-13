@@ -43,7 +43,7 @@ jobs:
       - name: restart prod service + verify rollout
         env:
           ECS_CLUSTER: sorcery-${{ env.ENV }}
-          ECS_SERVICE: prod-sorcery-studio
+          ECS_SERVICE: prod-sorcery-docs
           HEALTH_HOST: docs.sorcery-labs.com
           IMAGE_TO_DEPLOY: ${{ steps.ecr.outputs.registry }}/sorcery/sorcery-studio:${{ github.sha }}
         run: |
