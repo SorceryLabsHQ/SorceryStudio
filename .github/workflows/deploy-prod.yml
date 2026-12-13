@@ -45,21 +45,17 @@ jobs:
           ECS_CLUSTER: sorcery-${{ env.ENV }}
           ECS_SERVICE: prod-sorcery-docs
           HEALTH_HOST: docs.sorcery-labs.com
-          IMAGE_TO_DEPLOY: ${{ steps.ecr.outputs.registry }}/sorcery/sorcery-studio:${{ github.sha }}
+          ECR_REPO: sorcery/sorcery-studio
         run: |
-          python3 - <<'PY'
-          import json, os, subprocess
-          def aws(*args):
-              return subprocess.check_output(['aws', *args], text=True)
-          service = json.loads(aws('ecs', 'describe-services', '--cluster', os.environ['ECS_CLUSTER'], '--services', os.environ['ECS_SERVICE']))['services'][0]
-          current = json.loads(aws('ecs', 'describe-task-definition', '--task-definition', service['taskDefinition']))['taskDefinition']
-          fields = ['family', 'taskRoleArn', 'executionRoleArn', 'networkMode', 'containerDefinitions', 'volumes', 'placementConstraints', 'requiresCompatibilities', 'cpu', 'memory', 'pidMode', 'ipcMode', 'proxyConfiguration', 'inferenceAccelerators', 'ephemeralStorage', 'runtimePlatform', 'enableFaultInjection']
-          definition = {k: current[k] for k in fields if k in current}
-          container = next(c for c in definition['containerDefinitions'] if c['name'] == os.environ['SERVICE_NAME'])
-          container['image'] = os.environ['IMAGE_TO_DEPLOY']
-          revision = aws('ecs', 'register-task-definition', '--cli-input-json', json.dumps(definition), '--query', 'taskDefinition.taskDefinitionArn', '--output', 'text').strip()
-          subprocess.run(['aws', 'ecs', 'update-service', '--cluster', os.environ['ECS_CLUSTER'], '--service', os.environ['ECS_SERVICE'], '--task-definition', revision], check=True, stdout=subprocess.DEVNULL)
-          PY
+          # task def is terraform-managed — env + secrets live there and
+          # the image is the mutable :prod tag this build just pushed.
+          prev=$(aws ecs list-tasks --cluster $ECS_CLUSTER --service-name $ECS_SERVICE \
+            --query 'taskArns[0]' --output text)
+          prev_digest=$(aws ecs describe-tasks --cluster $ECS_CLUSTER --tasks "$prev" \
+            --query 'tasks[0].containers[0].imageDigest' --output text 2>/dev/null || true)
+          echo "previous image digest: ${prev_digest:-none}"
+          aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE \
+            --force-new-deployment >/dev/null
           echo "waiting for rollout..."
           aws ecs wait services-stable --cluster $ECS_CLUSTER --services $ECS_SERVICE
           running=$(aws ecs describe-services --cluster $ECS_CLUSTER --services $ECS_SERVICE \
@@ -78,4 +74,15 @@ jobs:
             case "$site" in 2*|3*) exit 0;; esac
             sleep 10
           done
-          echo "service never became healthy"; exit 1
+          echo "service never became healthy"
+          if [ -n "$prev_digest" ] && [ "$prev_digest" != "None" ]; then
+            echo "rolling back: retagging $prev_digest -> $ECR_REPO:prod"
+            aws ecr batch-get-image --repository-name $ECR_REPO \
+              --image-ids imageDigest=$prev_digest \
+              --query 'images[0].imageManifest' --output text > /tmp/manifest.json
+            aws ecr put-image --repository-name $ECR_REPO \
+              --image-tag prod --image-manifest "$(cat /tmp/manifest.json)" >/dev/null
+            aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE \
+              --force-new-deployment >/dev/null
+          fi
+          exit 1
